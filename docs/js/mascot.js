@@ -80,41 +80,46 @@ function paint(to, f, x, y, lift = 0) {
 }
 const line = (to, len, r, mat, x, y, turn) => { const m = add(to, new T.CapsuleGeometry(r, len, 5, 10), mat, x, y, 0.004); m.rotation.z = turn; return m; };
 
-// Pom, Shelfie's own mascot: a round, droopy-eared creature with a sprout on its head, hugging a star.
-async function pom() {
-  const g = new T.Group(), head = new T.Group(), eyes = [], looks = [], kicks = [], both = (f) => [f(1), f(-1)];
-  const soft = { roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.25, envMapIntensity: 0.55 };
-  const coat = jelly(0xf28fb0, 0xffd9e6, soft), face = jelly(0xffffff, 0xffe4ec, { ...soft, vertexColors: true }), tip = jelly(0xb79be8, 0xe6dbff, soft), gold = jelly(0xffc94d, 0xffefb0, { roughness: 0.3 }), leaf = jelly(0x6cc28a, 0xc8f2d2, soft);
-  // One bean of a body with stubby feet and a puff of a tail.
-  const body = blend([ball(0, -0.52, 0, 0.47, 1.06, 0.94, 0.94), ball(0, -0.18, -0.02, 0.36, 1, 1, 0.92), ...both((s) => ball(s * 0.25, -0.88, 0.2, 0.17, 1, 0.72, 1.45)), ball(0, -0.52, -0.5, 0.15),
-    ...both((s) => limb([s * 0.36, -0.2, 0.06], [s * 0.4, -0.42, 0.34], 0.125, 0.12)), ...both((s) => limb([s * 0.4, -0.42, 0.34], [s * 0.2, -0.44, 0.52], 0.12, 0.115))], 0.1);
-  add(g, await mesh(body, [-0.75, -1.08, -0.75], [0.75, 0.3, 0.75], 0.034), coat);
-  // Distance to a five-pointed star: fold the plane until one edge is left.
-  const five = (x, y) => { const fold = (nx, ny) => { const k = 2 * Math.max(x * nx + y * ny, 0); x -= k * nx; y -= k * ny; }; x = Math.abs(x); fold(0.809, -0.588); fold(-0.809, -0.588); x = Math.abs(x); y -= 0.23; const ex = 0.588 * 0.5, ey = 0.809 * 0.5 - 1, h = Math.min(0.23, Math.max(0, (x * ex + y * ey) / (ex * ex + ey * ey))); return Math.hypot(x - ex * h, y - ey * h) * Math.sign(y * ex - x * ey); };
-  const star = add(g, await mesh((x, y, z) => { const q = Math.max(0, five(x, y) + 0.03), h = Math.max(0, Math.abs(z) - 0.03); return Math.hypot(q, h) - 0.05; }, [-0.34, -0.34, -0.13], [0.34, 0.34, 0.13], 0.022), gold, 0, -0.38, 0.6); star.rotation.z = 0.16;
-
-  // A wide head, flatter than a ball, with a pale mask over the lower half.
-  const skull = blend([ball(0, 0, 0, 0.7, 1.12, 0.92, 0.95), ...both((s) => ball(s * 0.34, -0.2, 0.26, 0.36))], 0.16);
-  const fm = await mesh(skull, [-0.95, -0.8, -0.8], [0.95, 0.8, 0.85], 0.034), P = fm.attributes.position, col = new Float32Array(P.count * 3), fur = new T.Color(0xf28fb0), pale = new T.Color(0xfff1ea), blush = new T.Color(0xff8fa3), c = new T.Color();
-  for (let i = 0; i < P.count; i++) {
-    const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), lobe = Math.min(Math.hypot((x - 0.24) / 0.4, (y + 0.09) / 0.36), Math.hypot(x / 0.5, (y + 0.28) / 0.34)), k = z > 0 ? 1 - Math.min(1, Math.max(0, (lobe - 0.94) / 0.1)) : 0;
-    c.copy(fur).lerp(pale, k).lerp(blush, k * Math.exp(-((Math.hypot(x - 0.46, (y + 0.24) * 1.3) / 0.13) ** 2)) * 0.6).toArray(col, i * 3);
-  }
-  fm.setAttribute('color', new T.BufferAttribute(col, 3)); add(head, fm, face);
-  // Ears hang from the sides and swing.
-  const ear = await mesh(blend([limb([0, 0, 0], [0.2, -0.2, 0], 0.13, 0.17), ball(0.27, -0.47, 0, 0.2, 0.95, 1.25, 0.6)], 0.14), [-0.2, -0.85, -0.25], [0.55, 0.2, 0.25], 0.03), pad = await mesh(ball(0, 0, 0, 0.15, 0.8, 1.25, 0.3), [-0.16, -0.22, -0.08], [0.16, 0.22, 0.08], 0.022);
+// A little vinyl angel in a bunny cap, sculpted here for Shelfie: big head, sideways glance, open arms, tiny wings.
+async function angel() {
+  const g = new T.Group(), head = new T.Group(), eyes = [], looks = [], ears = [], both = (f) => [f(1), f(-1)];
+  const vinyl = { roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 0.55 };
+  const skin = jelly(0xffd6bd, 0xffe9dc, vinyl), face = jelly(0xffffff, 0xffe9dc, { ...vinyl, vertexColors: true }), cap = jelly(0xf590b4, 0xffd3e2, vinyl), inner = jelly(0xfff4f6, 0xffffff, vinyl), wing = jelly(0xffffff, 0xffffff, vinyl);
+  const flat = (color) => new T.MeshPhysicalMaterial({ color, roughness: 0.35, clearcoat: 0.6 }), brown = flat(0x8a5236), lash = flat(0x3a2622), lip = flat(0xee8f97), sclera = flat(0xffffff), iris = flat(0x161a2c);
+  const body = cut(blend([ball(0, -0.12, 0, 0.25, 1, 1.1, 0.84), ball(0, -0.5, 0.02, 0.33, 1, 1.08, 0.78),
+    ...both((s) => limb([s * 0.17, -0.72, 0.01], [s * 0.196, -1.2, 0.01], 0.16, 0.122)), ...both((s) => ball(s * 0.2, -1.24, 0.07, 0.124, 1, 0.7, 1.4)),
+    ...both((s) => limb([s * 0.2, 0.0, 0], [s * 0.4, -0.3, 0.04], 0.1, 0.082)), ...both((s) => limb([s * 0.4, -0.3, 0.04], [s * 0.56, -0.42, 0.1], 0.08, 0.052)), ...both((s) => ball(s * 0.61, -0.435, 0.12, 0.06, 1.35, 0.62, 1.1))], 0.07), (x, y) => y + 1.29, 0.04);
+  add(g, await mesh(body, [-0.8, -1.4, -0.45], [0.8, 0.26, 0.45], 0.027), skin);
   for (const s of [1, -1]) {
-    const e = new T.Group(); e.position.set(s * 0.6, 0.36, -0.02); add(e, ear, coat).scale.x = s; add(e, pad, tip, s * 0.27, -0.49, 0.095); head.add(e); kicks.push(e); e.userData.s = s;
-    const eye = paint(head, skull, s * 0.25, -0.07); eyes.push(eye); const iris = new T.Group(); eye.add(iris); looks.push(iris);
-    add(iris, S, ink, 0, 0, 0.002, 0.068, 0.08, 0.026); add(iris, S, white, 0.02, 0.03, 0.026, 0.02, 0.022, 0.006); add(iris, S, white, -0.018, -0.03, 0.026, 0.009, 0.01, 0.005);
+    const w = add(g, wings.g ??= await mesh(blend([ball(0.12, 0.05, 0, 0.1, 1.2, 0.9, 0.42), ball(0.22, 0.13, 0, 0.085, 1.15, 0.9, 0.42), ball(0.15, -0.05, 0, 0.07, 1.2, 0.8, 0.42)], 0.05), [-0.08, -0.2, -0.1], [0.4, 0.3, 0.1], 0.02), wing, s * 0.07, -0.1, -0.21);
+    w.scale.x = s; w.rotation.y = s * 0.45;
   }
-  add(paint(head, skull, 0, -0.18), S, tip, 0, 0, 0.004, 0.05, 0.034, 0.03);
-  for (const s of [1, -1]) { const m = add(paint(head, skull, s * 0.045, -0.245, 0.001), new T.TorusGeometry(0.045, 0.0095, 8, 20, 2.5), ink); m.rotation.z = -Math.PI / 2 - 1.25; }
-  // A sprout with two leaves.
-  add(head, await mesh(blend([limb([0, 0.6, 0], [0.03, 0.8, 0], 0.03, 0.024), ball(0.15, 0.86, 0, 0.11, 1.3, 0.62, 0.7), ball(-0.1, 0.84, 0, 0.085, 1.3, 0.62, 0.7)], 0.05), [-0.3, 0.52, -0.15], [0.36, 1, 0.15], 0.022), leaf);
-  head.position.set(0, 0.5, 0.05); g.add(head);
-  return { g, head, eyes, looks, ears: kicks, floor: -1.02, wide: 1.9, mats: [coat, face, tip, gold, leaf] };
+  // An egg of a head: round on top, soft cheeks, small chin.
+  const parts = (o) => [ball(0, 0.07, -0.02, 0.4 + o, 1, 1.03, 0.97), ball(0, -0.2, 0.05, 0.3 + o, 1.02, 0.92, 0.98), ...both((s) => ball(s * 0.13, -0.24, 0.13, 0.2 + o))];
+  const skull = blend(parts(0), 0.14), fm = await mesh(skull, [-0.5, -0.6, -0.5], [0.5, 0.56, 0.5], 0.026);
+  const P = fm.attributes.position, col = new Float32Array(P.count * 3), tone = new T.Color(0xffd6bd), blush = new T.Color(0xff9fa6), c = new T.Color();
+  for (let i = 0; i < P.count; i++) { const x = Math.abs(P.getX(i)), y = P.getY(i); c.copy(tone).lerp(blush, P.getZ(i) > 0 ? 0.55 * Math.exp(-((Math.hypot(x - 0.24, (y + 0.27) * 1.25) / 0.085) ** 2)) : 0).toArray(col, i * 3); }
+  fm.setAttribute('color', new T.BufferAttribute(col, 3)); add(head, fm, face);
+  // The cap is the same head a little bigger, opened in front in an arch.
+  add(head, await mesh(cut(blend(parts(0.022), 0.14), ball(0, -0.3, 0.42, 1, 0.375, 0.42, 0.52), 0.032), [-0.52, -0.62, -0.52], [0.52, 0.58, 0.52], 0.0175), cap);
+  // A leaf shape: narrow at the bottom, widest a little below the middle, ending in a soft point.
+  const petal = (w, h, d) => (x, y, z) => { const t = Math.min(1, Math.max(0, y / h)), k = 0.16 + 0.84 * Math.sin(Math.PI * t ** 0.85) ** 0.8 * (1 - 0.18 * t) - 0.13 * t ** 10, a = w * k, b = d * (0.35 + 0.65 * k), q = Math.hypot(x / a, z / b); return Math.max((q - 1) * b * 0.8, Math.max(-y, y - h) * 0.8); };
+  const ear = await mesh(petal(0.135, 0.84, 0.062), [-0.17, -0.04, -0.1], [0.17, 0.9, 0.1], 0.019), lining = await mesh(petal(0.075, 0.6, 0.03), [-0.1, -0.03, -0.05], [0.1, 0.64, 0.05], 0.014);
+  for (const s of [1, -1]) {
+    const e = new T.Group(); e.position.set(s * 0.165, 0.37, -0.03); add(e, ear, cap); add(e, lining, inner, 0, 0.14, 0.042); head.add(e); ears.push(e); Object.assign(e.userData, { s, max: 0.18 });
+    const eye = paint(head, skull, s * 0.165, -0.13); eyes.push(eye);
+    add(eye, S, sclera, 0, 0, 0, 0.079, 0.063, 0.011); const ball2 = new T.Group(); eye.add(ball2); looks.push(ball2);
+    add(ball2, S, iris, 0.01, 0, 0.004, 0.051, 0.056, 0.013); add(ball2, S, white, 0.028, 0.022, 0.0165, 0.012, 0.013, 0.003);
+    const lid = add(eye, new T.TorusGeometry(0.075, 0.0065, 6, 24, 2.3), lash, 0, -0.012, 0.008); lid.rotation.z = Math.PI / 2 - 1.15;
+    for (const [a, r] of [[0.95, 0.1], [0.62, 0.105], [0.3, 0.1]]) line(eye, 0.024, 0.0042, lash, s * Math.cos(a) * r, Math.sin(a) * r * 0.85, s * (a - Math.PI / 2));
+    line(paint(head, skull, s * 0.195, 0.035), 0.022, 0.0085, brown, 0, 0, s * 1.25);
+  }
+  add(paint(head, skull, 0, -0.245), S, skin, 0, 0, 0, 0.03, 0.022, 0.022);
+  const mouth = paint(head, skull, 0, -0.335, -0.004), m = add(mouth, new T.TorusGeometry(0.13, 0.0095, 8, 24, 1.0), lip, 0, 0.128, 0.004); m.rotation.z = -Math.PI / 2 - 0.5; m.scale.z = 0.7;
+  head.position.set(0, 0.57, 0.02); g.add(head); g.scale.setScalar(0.94); g.position.y = 0.03;
+  return { g, head, eyes, looks, ears, floor: -1.18, wide: 1.5, mats: [skin, face, cap, inner, wing] };
 }
+const wings = {};
 async function hider() {
   const eyes = [];
   const g = new T.Group(), head = new T.Group(), skin = jelly(0xc3da76, 0xf0ffb8);
@@ -183,7 +188,7 @@ function frame(t) {
   // Never quite straight ahead: that sideways glance is the charm.
   for (const l of m.looks || []) l.position.set(Math.max(-0.02, Math.min(0.02, 0.012 + now.x * 0.03)), -now.y * 0.014, 0);
   // Ears trail behind whatever the body does.
-  for (const e of m.ears || []) { const u = e.userData, swing = calm.matches ? 0 : Math.sin(t / 700) * 0.04 + spin.v * 0.9 + hop.v * 0.09; u.r = (u.r || 0) + (swing - (u.r || 0)) * ease; e.rotation.z = u.s * Math.max(-0.5, Math.min(0.9, u.r)); }
+  for (const e of m.ears || []) { const u = e.userData, swing = calm.matches ? 0 : Math.sin(t / 700) * 0.04 + spin.v * 0.9 + hop.v * 0.09; u.r = (u.r || 0) + (swing - (u.r || 0)) * ease; e.rotation.z = u.s * Math.max(-(u.max || 0.5), Math.min(u.max || 0.9, u.r)); }
   const sq = 1 + Math.max(-0.08, Math.min(0.08, hop.v * 0.02)) * (hop.y > 0 ? 1 : 0) + idle * 0.006; stand.scale.set(pop.x / Math.sqrt(sq), pop.x * sq, pop.x / Math.sqrt(sq)); stand.position.y = hop.y;
   dark += (darkTo - dark) * (1 - Math.exp(-dt * 5)); keyLight.intensity = 1.5 * (1 - dark * 0.97); fill.intensity = 0.8 * (1 - dark * 0.97); scene.environmentIntensity = 1 - dark * 0.95;
   if (t > blinkAt + 170) blinkAt = t + 1800 + Math.random() * 3200;
@@ -196,9 +201,9 @@ function frame(t) {
 const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
 const stop = () => { cancelAnimationFrame(raf); raf = 0; };
 function swap() { stand.clear(); stand.add(models[next].g); cur = next; next = null; label(); }
-function label() { R.domElement.setAttribute('aria-label', cur === 'sonny' ? 'Pom, a round pink creature with droopy ears, hugging a star' : '3D pale green figure hugging its knees'); }
+function label() { R.domElement.setAttribute('aria-label', cur === 'sonny' ? '3D baby angel figure in a pink bunny cap' : '3D pale green figure hugging its knees'); }
 export const cheer = () => { if (R) { hop.v = 3.4; spin.v = 0.32; } };
-const making = {}, make = (which) => (making[which] ??= (which === 'sonny' ? pom() : hider()).then((m) => { models[which] = m; }));
+const making = {}, make = (which) => (making[which] ??= (which === 'sonny' ? angel() : hider()).then((m) => { models[which] = m; }));
 let want;
 export async function show(el, which, lightsOff) {
   want = which; darkTo = lightsOff ? 1 : 0; host = el;
