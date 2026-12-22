@@ -4,7 +4,7 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 
 **[Open Shelfie](https://heeric2007.github.io/shelfie/)**
 
-![Shelfie's home page: a 3D baby frog on pink, and a glowing Smiski-style figure in the dark](.github/images/home.jpg)
+![Shelfie's home page: a pink 3D character holding a star, and a green Smiski-style figure, both in the dark](.github/images/home.jpg)
 
 ![Shelfie on a phone with an example collection: the home page, collection value, sets with their boxes, and scan results](.github/images/phone.jpg)
 

@@ -88,6 +88,7 @@ function inkAlign() {
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), k = 4, pad = 20;
   c.width = 400; c.height = 480;
   for (const e of document.querySelectorAll('.logo, #view > h1, .say .line, .say p')) {
+    if (innerWidth < 860 && e.matches('.word')) { e.style.marginLeft = ''; continue; } // same line as the first word
     // Draws the first letter and finds its first dark column. Browsers disagree on the built-in measurements.
     const f = getComputedStyle(e); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 400, 480); g.setTransform(k, 0, 0, k, pad, 0);
     g.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`; g.fillText(e.textContent[0], 0, 90);
@@ -581,10 +582,11 @@ const met = new Set(); // pages opened since the app started
 async function loadMine() {
   items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); prof = db.cleanProfile(await db.getKV('profile', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
 }
-// The opening animation stays up for a moment, then until the home figure is ready, but never long.
+// The opening animation stays up for at least 3 seconds, and until the home figure is ready.
+const updated = (() => { try { return !!sessionStorage.getItem('updated'); } catch { return false; } finally { try { sessionStorage.removeItem('updated'); } catch { /* fine */ } } })(); // reopened by itself for a new version
 async function curtain() {
   const wait = (ms) => new Promise((ok) => setTimeout(ok, Math.max(0, ms))), el = $('#splash'); if (!el) return;
-  await Promise.all([wait((calm.matches ? 300 : 1500) - performance.now()), Promise.race([figureShown, wait(2500)])]);
+  await Promise.all([wait((updated ? 0 : 3000) - performance.now()), Promise.race([figureShown, wait(5000)])]);
   el.classList.add('off'); entrance(); setTimeout(() => el.remove(), 500);
 }
 // While typing, the tab bar would sit on top of the form, so it steps aside.
@@ -609,7 +611,7 @@ async function boot() {
   curtain();
   const sw = navigator.serviceWorker; if (!sw) return;
   // When a new version takes over, reload once, but never in the middle of a scan or an edit.
-  if (sw.controller) sw.addEventListener('controllerchange', () => { const t = setInterval(() => { if (sheet.open || $('#stage') || $('#hits') || view.contains(document.activeElement)) return; clearInterval(t); location.reload(); }, 400); }, { once: true });
+  if (sw.controller) sw.addEventListener('controllerchange', () => { const t = setInterval(() => { if (sheet.open || $('#stage') || $('#hits') || view.contains(document.activeElement)) return; clearInterval(t); try { sessionStorage.setItem('updated', '1'); } catch { /* fine */ } location.reload(); }, 400); }, { once: true });
   const reg = await sw.register('sw.js', { updateViaCache: 'none' }).catch(() => null);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); });
 }

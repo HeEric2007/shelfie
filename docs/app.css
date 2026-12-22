@@ -88,7 +88,7 @@ input[type=range]{padding:0;accent-color:var(--cherry);border:0;background:none}
 #tabs .scan span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #tabs svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .home{display:grid;grid-template-areas:"say say" "stage stage" "nums go";grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;gap:0 12px;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 60px - 104px);min-height:400px;padding:12px 0 14px}
-.home h1{font-size:clamp(38px,11vw,66px);line-height:1;margin:0;max-width:9ch}
+.home h1{font-size:min(10vw,46px);line-height:1.05;margin:0;white-space:nowrap}@media(min-width:860px){.home h1{font-size:66px;line-height:1}}
 .home .say p{margin:10px 0 0;color:var(--soft);font-weight:550}
 .stage3d{grid-area:stage;position:relative;min-height:0;margin:-30px -16px 0;touch-action:pan-y;cursor:grab}
 .home .say{grid-area:say;position:relative;z-index:1;pointer-events:none}
@@ -130,7 +130,7 @@ body{transition:--hi .7s var(--out),--edge .7s var(--out),color .4s}
 @keyframes up{from{transform:translateY(100%)}}@keyframes away{to{transform:translateY(100%)}}
 @keyframes fade{from{opacity:0}}@keyframes gone{to{opacity:0}}
 @keyframes sweep{0%{transform:translateY(-100%)}100%{transform:translateY(260%)}}
-.line{display:block}.word{transform-origin:0 100%}
+.line{display:inline-block}.word{transform-origin:0 100%}@media(min-width:860px){.line{display:block}}
 @media (prefers-reduced-motion:no-preference){
 .enter .fig .pic img,.enter .fig .pic .ghost{animation:land .62s calc(var(--i,0)*42ms) both var(--out)}
 .enter .fig b,.enter .fig small{animation:fade .4s calc(var(--i,0)*42ms + .22s) both}
@@ -177,3 +177,6 @@ html:has(dialog[open]){overflow:hidden}
 .pick{margin:0 -18px 8px}.pick .fig .tag:empty{display:none}.pick .fig:not([aria-pressed=true]) img{opacity:.6}.pick [aria-pressed=true] .tag{background:var(--cherry);color:var(--on-cherry)}
 .strip{display:flex;gap:8px;overflow-x:auto;padding:8px 18px;margin:0 -18px;overscroll-behavior-x:contain}.strip button{flex:none;border:3px solid transparent;background:none;border-radius:50%;padding:2px;cursor:pointer}.strip [aria-pressed=true]{border-color:var(--cherry)}.strip .face{width:60px;height:60px}
 .tick{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-size:16px;font-weight:600}.tick input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--cherry);flex:none}
+
+/* in Safari the install note shares the screen with Home, so the arrows stay above the tabs */
+@media(max-width:859px){main:has(.home){box-sizing:content-box;display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 60px - 104px);min-height:404px;padding-bottom:calc(env(safe-area-inset-bottom) + 82px)}.home{flex:1;height:auto;min-height:300px}}
