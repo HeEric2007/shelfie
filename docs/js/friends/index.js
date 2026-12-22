@@ -12,7 +12,7 @@ import * as gift from './gift.js';
 import * as unbox from './unbox.js';
 import * as feed from './feed.js';
 
-const all = [birthday, taste, group, compare, note, badge, trade, gift, unbox, feed];
+const all = [birthday, taste, group, compare, note, trade, badge, gift, unbox, feed];
 export const draw = (place, ...a) => all.map((f) => f[place]?.(...a) ?? '').join('');
 export const news = () => all.reduce((n, f) => n + (f.news?.() || 0), 0);
 export const groupPage = group.full;
