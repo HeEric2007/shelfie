@@ -3,6 +3,8 @@ import * as account from './sync.js';
 import * as social from './social.js';
 import { burst } from './confetti.js';
 import { match, warm } from './scan.js';
+import * as fr from './friends/core.js';
+import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
 
 const $ = (s, r = document) => r.querySelector(s), view = $('#view'), sheet = $('#sheet');
@@ -143,6 +145,7 @@ function collection() {
 }
 
 /* ---------- Series and wishlist ---------- */
+const setPic = (s) => `img/sets/${s.id}.webp${s.pic > 1 ? `?${s.pic}` : ''}`;
 const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${cardPic(owned(f.id), f)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
 function setsPage() {
   view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search figures or sets" value="${esc(ui.q)}"></label><div id="list"></div>`;
@@ -156,14 +159,15 @@ function setsPage() {
     }
     $('#list').innerHTML = `<div class="setgrid">${mine.map((s) => {
       const n = s.figs.filter((f) => owned(f.id)).length, worth = totalOf(items.filter((i) => seriesOf.get(i.figId) === s), prices).total;
-      return `<button class="series" data-series="${s.id}"><span class="setpic">${s.pic ? `<img src="img/sets/${s.id}.webp${s.pic > 1 ? `?${s.pic}` : ''}" alt="" loading="lazy" decoding="async">` : GHOST}</span><b>${esc(s.name)}</b><small>${n === s.figs.length ? 'Complete' : `${n} of ${s.figs.length}`}${worth ? `, ${usd(worth)}` : ''}</small><span class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></span></button>`;
+      return `<button class="series" data-series="${s.id}"><span class="setpic">${s.pic ? `<img src="${setPic(s)}" alt="" loading="lazy" decoding="async">` : GHOST}</span><b>${esc(s.name)}</b><small>${n === s.figs.length ? 'Complete' : `${n} of ${s.figs.length}`}${worth ? `, ${usd(worth)}` : ''}</small><span class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></span></button>`;
     }).join('')}</div>` + '<button class="btn alt wide" data-custom>Add a figure that isn’t listed</button>';
   }
   fill();
 }
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
-  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="img/sets/${s.id}.webp${s.pic > 1 ? `?${s.pic}` : ''}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+  $('.shelf', view).insertAdjacentHTML('afterend', features.draw('set', s)); features.wire(view);
 }
 function wishlist() {
   const l = [...wish].filter((id) => figOf.has(id));
@@ -213,8 +217,8 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><label>Date acquired<input name="date" type="date" value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
-  wirePlots(sheet);
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
+  wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i);
   sheet.classList.remove('out');
   sheet.style.transform = '';
   if (!sheet.open) sheet.showModal();
@@ -242,12 +246,18 @@ async function openSheet({ item, figId, photo, custom }) {
     items = [...items.filter((x) => x.id !== next.id), next];
     if (fig && !have && wish.delete(fig.id)) await saveWish();
     navigator.storage?.persist?.();
-    await track(); push(); close(); const done = !have && s && s.figs.filter((f) => !f.secret).every((f) => owned(f.id)); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
+    const done = !have && s && isDone(s, owned); if (fig && !have) await fr.added(fig.id, done);
+    await track(); push(); close(); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your collection? Its photo and notes will be deleted too.`)) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
+}
+// Adds one without opening its form. Returns whether that finished the set.
+async function quickAdd(id) {
+  const i = owned(id), s = seriesOf.get(id), was = isDone(s, owned), next = i ? { ...i, qty: Math.min(99, i.qty + 1), updated: Date.now() } : { id: crypto.randomUUID(), figId: id, name: '', brand: s.brand, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), updated: Date.now(), thumb: null, stock: false };
+  await db.put(next); items = [...items.filter((x) => x.id !== next.id), next]; if (wish.delete(id)) await saveWish(); await track(); push(); return !was && isDone(s, owned);
 }
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
@@ -365,17 +375,17 @@ const cover = (p) => `<div class="cover ${p.banner && p.banner !== 'photo' ? p.b
 const canSocial = () => !!account.user()?.member && !!prof.handle;
 async function runSocial() {
   if (!account.user()?.member) return;
-  const before = JSON.stringify([prof, friends, asks, socialError]);
+  const now = () => JSON.stringify([prof, friends, asks, socialError, fr.S.races, fr.S.mine, ...[fr.S.feeds, fr.S.inbox, fr.S.sent].map((m) => [...m])]), before = now();
   try {
     const p = db.cleanProfile(await social.syncProfile(prof, have()));
     if (p.updated >= prof.updated || !prof.handle) { prof = p; await db.setKV('profile', prof); }
     await sharePics();
-    if (prof.handle) await loadFriends();
+    if (prof.handle) { await loadFriends(); await fr.syncMine(); if (Date.now() - fr.S.loadedAt > 45e3) await fr.load(friends); await features.sync(); }
     else if (!nudged && !sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) { nudged = true; editProfile('Accounts now have a username, so friends can find you.'); }
     socialError = '';
   } catch (e) { socialError = e.message; }
   dot();
-  if (before !== JSON.stringify([prof, friends, asks, socialError]) && location.hash.startsWith('#profile') && !sheet.open && !view.contains(document.activeElement)) profilePage();
+  if (before !== now() && /^#(profile|friend)/.test(location.hash) && !sheet.open && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select'))) render(true);
 }
 // Keeps the picture and banner the same on every device signed in to the account.
 async function sharePics() {
@@ -389,55 +399,67 @@ async function loadFriends() {
   const name = (x) => people.get(x.who)?.name || '';
   asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
 }
-const dot = () => { const n = asks.filter((x) => !x.mine).length, a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} friend request${n === 1 ? '' : 's'}` : 'Profile'); };
+const news = () => asks.filter((x) => !x.mine).length + fr.news();
+const dot = () => { const n = news(), a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} new from friends` : 'Profile'); };
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>';
+const tabsFor = (cur) => { const n = cur === 'profile' ? news() : 0; return seg('go', [['profile', 'Profile'], ['friends', `Friends${n ? ` <span class="count">${n}<span class="sr"> new</span></span>` : ''}`]], cur); };
+const meter = (label, n, of) => `<div class="meter"><span>${label}</span><span class="bar"><i style="width:${of ? (n / of) * 100 : 0}%"></i></span><span>${n} of ${of}</span></div>`;
 function profilePage() {
   const mine = favs(), got = have(), done = catalog.filter((s) => isDone(s, owned)).length, on = canSocial();
+  view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Only on this phone'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
+    <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}</span></div></div>
+    <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
+    <h2>Favorites</h2><div class="shelf">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
+    ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}`;
+  wireFriends();
+}
+function friendsPage() {
+  if (!account.available) return profilePage();
   const row = (x, right) => { const p = people.get(x.who); return `<li>${face(p || {})}<span><b>${esc(p?.name || (x.to && x.mine ? `@${x.to}` : 'Someone'))}</b><small>${p ? `${p.handle ? `@${esc(p.handle)}` : ''}${x.ok ? `, ${p.count} figure${p.count === 1 ? '' : 's'}` : ''}` : x.mine ? 'Waiting for them to say yes' : 'Profile not available'}</small></span>${right}</li>`; };
-  const inbox = asks.filter((x) => !x.mine), out = asks.filter((x) => x.mine);
-  const friendCard = !account.available ? '' : on ? `<div class="note"><h2 style="margin-top:0">Friends</h2>
+  const inbox = asks.filter((x) => !x.mine), out = asks.filter((x) => x.mine), on = canSocial();
+  view.innerHTML = tabsFor('friends') + (on ? `<div class="note"><h2 style="margin-top:0">Friends</h2>
       ${inbox.length ? `<ul class="codes ppl">${inbox.map((x) => row(x, `<button class="btn" data-yes="${esc(x.id)}">Accept</button><button class="btn alt" data-no="${esc(x.id)}">Ignore</button>`)).join('')}</ul>` : ''}
       ${friends === null ? `<p class="soft">${esc(socialError || 'Loading your friends…')}</p>` : friends.length ? `<ul class="codes ppl">${friends.map((x) => `<li><a href="#friend/${esc(x.who)}">${row(x, '<i aria-hidden="true">›</i>').slice(4, -5)}</a></li>`).join('')}</ul>` : '<p>No friends yet. Add one with their username, or send them yours.</p>'}
       <form id="addf" class="inline" style="margin-top:14px"><label>Add a friend<input name="handle" placeholder="@username" maxlength="21" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"></label><button class="btn">Ask</button></form><p class="err" id="ferr" role="alert"></p>
       ${out.length ? `<ul class="codes ppl">${out.map((x) => row(x, `<button class="btn alt" data-no="${esc(x.id)}">Cancel</button>`)).join('')}</ul>` : ''}
-      <button class="btn alt wide" id="tell" style="margin-top:12px">Share my username</button></div>`
+      <button class="btn alt wide" id="tell" style="margin-top:12px">Share my username</button></div>${friends ? features.draw('page') : ''}`
     : account.user()?.member ? '<div class="note"><h2 style="margin-top:0">Friends</h2><p>Pick a username and your friends can find you.</p><button class="btn wide" data-edit>Set up my profile</button></div>'
-      : '<div class="note"><h2 style="margin-top:0">Friends</h2><p>With an account you can add friends and see each other’s favorites. Your favorites work without one.</p><a class="btn wide" href="#settings">Go to account</a></div>';
-  view.innerHTML = `<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Only on this phone'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
-    <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}</span></div></div>
-    <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
-    <h2>Favorites</h2><div class="shelf">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
-    ${mine.length ? '<p style="margin:16px 0 22px"><button class="link" data-pick>Change favorites</button></p>' : '<div style="height:24px"></div>'}${friendCard}`;
-  wireFriends();
+      : '<div class="note"><h2 style="margin-top:0">Collect with friends</h2><p>With an account you can see what friends find, trade spares, race to finish a set, guess what’s in each other’s boxes and plan gifts without spoiling them.</p><a class="btn wide" href="#settings">Go to account</a></div>');
+  wireFriends(); features.wire(view);
+  if (on && friends) fr.look().then(dot).catch(() => {});
 }
 function wireFriends() {
   view.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => editProfile(); });
   view.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = pickFavs; });
-  const act = (sel, f) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { const l = asks.find((x) => x.id === (b.dataset.yes || b.dataset.no)); if (!l) return; b.disabled = true; try { const t = await f(l); await loadFriends(); dot(); toast(t); profilePage(); } catch (e) { b.disabled = false; $('#ferr').textContent = e.message; } }; });
+  const act = (sel, f) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { const l = asks.find((x) => x.id === (b.dataset.yes || b.dataset.no)); if (!l) return; b.disabled = true; try { const t = await f(l); await loadFriends(); await fr.load(friends); dot(); toast(t); render(true); } catch (e) { b.disabled = false; $('#ferr').textContent = e.message; } }; });
   act('[data-yes]', async (l) => { await social.accept(l); return 'You’re friends now'; });
   act('[data-no]', async (l) => { await social.unlink(l); return l.mine ? 'Request cancelled' : 'Request ignored'; });
   const f = $('#addf'); if (!f) return;
   f.onsubmit = async (e) => {
     e.preventDefault(); const b = $('button', f), say = (t) => { $('#ferr').textContent = t; }; if (!f.elements.handle.value.trim()) return say('Type their username first.');
     b.disabled = true; b.textContent = 'Asking…'; say('');
-    try { await loadFriends(); const t = await social.ask(f.elements.handle.value, [...(friends || []), ...asks]); await loadFriends(); dot(); document.activeElement?.blur(); toast(t); profilePage(); } catch (err) { if (!f.isConnected) return; say(err.message); b.disabled = false; b.textContent = 'Ask'; }
+    try { await loadFriends(); const t = await social.ask(f.elements.handle.value, [...(friends || []), ...asks]); await loadFriends(); dot(); document.activeElement?.blur(); toast(t); render(true); } catch (err) { if (!f.isConnected) return; say(err.message); b.disabled = false; b.textContent = 'Ask'; }
   };
-  $('#tell').onclick = async () => { const text = `I’m @${prof.handle} on Shelfie. In the app, open Profile and add me as a friend.`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { if (e.name !== 'AbortError') toast(`Your username is @${prof.handle}`); } };
+  $('#tell').onclick = async () => { const text = `I’m @${prof.handle} on Shelfie. In the app, open Profile, then Friends, and add me.`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { if (e.name !== 'AbortError') toast(`Your username is @${prof.handle}`); } };
 }
+// Always the official pictures here: your own photo would be of your figure, not theirs.
+const friendCard = (id) => { const f = figOf.get(id); return `<button class="fig" data-fig="${f.id}"><span class="pic">${pic(f.img)}</span>${owned(id) ? '<span class="tag">✓<span class="sr"> you have it too</span></span>' : ''}<b>${esc(f.name)}</b></button>`; };
 function friendPage(uid) {
   const l = friends?.find((x) => x.who === uid), p = people.get(uid);
-  if (!l || !p) { view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><p>${friends === null && account.user() ? 'Loading…' : 'This profile isn’t available.'}</p>`; if (friends === null && account.user()?.member) loadFriends().then(() => { if (location.hash === `#friend/${uid}`) { friends ??= []; render(true); } }).catch((e) => { if (location.hash === `#friend/${uid}`) $('p', view).textContent = e.message; }); return; }
+  if (!l || !p) { view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><p>${friends === null && account.user() ? 'Loading…' : 'This profile isn’t available.'}</p>`; if (friends === null && account.user()?.member) loadFriends().then(() => fr.load(friends)).then(() => { if (location.hash === `#friend/${uid}`) { friends ??= []; render(true); } }).catch((e) => { if (location.hash === `#friend/${uid}`) $('p', view).textContent = e.message; }); return; }
   const known = (a) => (a || []).filter((id) => figOf.has(id)), shelf = known(p.shelf), want = known(p.wish), both = shelf.filter((id) => owned(id)).length, has = new Set(shelf), done = catalog.filter((s) => isDone(s, (id) => has.has(id))).length;
   // Always the official pictures here: your own photo would be of your figure, not theirs.
-  const card = (id) => { const f = figOf.get(id); return `<button class="fig" data-fig="${f.id}"><span class="pic">${pic(f.img)}</span>${owned(id) ? '<span class="tag">✓<span class="sr"> you have it too</span></span>' : ''}<b>${esc(f.name)}</b></button>`; };
+  const card = friendCard;
   const part = (title, l2, note) => `<h2>${title}</h2>${note ? `<p class="soft small">${note}</p>` : ''}<div class="shelf">${l2.map(card).join('')}${gaps(l2.length)}</div>`, first = esc(p.name.split(' ')[0]);
-  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+  view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
     <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
+    <div class="row acts">${features.draw('act', p)}</div>
     ${known(p.favs).length ? part('Favorites', known(p.favs)) : '<p class="soft">No favorites picked yet.</p>'}
-    ${want.length ? part('On their wishlist', want, `Gift ideas for ${first}.`) : ''}
-    ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A tick means you have it too.') : ''}
+    ${features.draw('friend', p, { shelf, want })}
+    ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A check mark means you have it too.') : ''}
     <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;
-  $('#bye').onclick = async () => { if (!confirm(`Remove ${p.name}? You won’t see each other’s profiles any more.`)) return; try { await social.unlink(l); people.delete(uid); await loadFriends(); toast('Friend removed'); location.hash = '#profile'; } catch (e) { toast(e.message); } };
+  features.wire(view, p);
+  $('#bye').onclick = async () => { if (!confirm(`Remove ${p.name}? You won’t see each other’s profiles any more.`)) return; try { await social.unlink(l, await fr.traces(uid)); people.delete(uid); await loadFriends(); await fr.load(friends); dot(); toast('Friend removed'); location.hash = '#friends'; } catch (e) { toast(e.message); } };
 }
 // Opens anything in the pull-down sheet.
 function panel(title, html) {
@@ -476,7 +498,7 @@ function editProfile(note = '') {
     <div class="field"><span>Profile picture</span><div class="strip"><label class="add" aria-label="Use your own photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="photo"></label><button type="button" data-av="photo" ${myPics.photo ? '' : 'hidden'} aria-label="Your photo">${myPics.photo ? face({ avatar: 'photo', photo: myPics.photo }) : '<span class="face"></span>'}</button>${all.slice(0, 60).map((id) => `<button type="button" data-av="${id}" aria-label="${esc(figOf.get(id).name)}">${face({ avatar: id })}</button>`).join('')}</div><div data-crop="photo"></div></div>
     <div class="field"><span>Banner</span><div class="strip wide"><label class="add" aria-label="Use your own banner photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="banner"></label><button type="button" data-ban="photo" ${myPics.banner ? '' : 'hidden'} aria-label="Your banner">${cover({ banner: 'photo', cover: myPics.banner })}</button>${['Blush', 'Meadow', 'Night sky', 'Sunset', 'Clouds', 'Candy', 'Dusk', 'Ocean', 'Polka dots', 'Wildflowers', 'Fireflies', 'Gingham', 'Northern lights', 'Lavender', 'Rainbow', 'Retro waves'].map((n, i) => `<button type="button" data-ban="b${i + 1}" aria-label="${n}">${cover({ banner: `b${i + 1}` })}</button>`).join('')}</div><div data-crop="banner"></div></div>
     ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, bio, picture, banner, favorites and how many figures you have. Never prices, notes or photos of your figures.</p>
-    <label class="tick"><input type="checkbox" name="showShelf" ${prof.showShelf ? 'checked' : ''}>Which figures I have</label><label class="tick"><input type="checkbox" name="showWish" ${prof.showWish ? 'checked' : ''}>My wishlist</label></div>` : ''}
+    <label class="tick"><input type="checkbox" name="showShelf" ${prof.showShelf ? 'checked' : ''}>Which figures I have</label><label class="tick"><input type="checkbox" name="showWish" ${prof.showWish ? 'checked' : ''}>My wishlist</label><label class="tick"><input type="checkbox" name="showFeed" ${prof.showFeed ? 'checked' : ''}>My activity, like new figures</label><p class="soft small" style="font-weight:400;margin:4px 0">Activity is also hidden while your figures are. Anything you offer for trade always shows.</p></div>` : ''}
     <p class="err" id="perr" role="alert"></p><div class="save"><button class="btn wide">Save profile</button></div></form>`);
   const f = $('#pf'), mark = () => { sheet.querySelectorAll('[data-av]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.av === avatar)); sheet.querySelectorAll('[data-ban]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ban === banner)); for (const [k, v] of [['photo', avatar], ['banner', banner]]) $(`[data-crop=${k}]`, sheet).hidden = v !== 'photo'; }; mark();
   sheet.querySelectorAll('[data-av]').forEach((b) => { b.onclick = () => { avatar = b.dataset.av; mark(); }; });
@@ -494,7 +516,7 @@ function editProfile(note = '') {
     if (fresh.photo || fresh.banner) { pics = db.cleanPics({ v: next.updated, photo: fresh.photo?.() || myPics.photo, banner: fresh.banner?.() || myPics.banner }); next.pics = pics.v; }
     next.extras = prof.extras || !!(next.bio || next.pics || next.banner !== 'b1');
     if (member) {
-      next.handle = social.handleOf(f.elements.handle.value); next.showShelf = f.elements.showShelf.checked; next.showWish = f.elements.showWish.checked;
+      next.handle = social.handleOf(f.elements.handle.value); next.showShelf = f.elements.showShelf.checked; next.showWish = f.elements.showWish.checked; next.showFeed = f.elements.showFeed.checked;
       next.name ||= next.handle;
       if (!social.okHandle(next.handle)) return say('A username is 3 to 20 letters, numbers or _.');
       b.disabled = true; b.textContent = 'Saving…'; say('');
@@ -503,6 +525,11 @@ function editProfile(note = '') {
     prof = db.cleanProfile(next); if (pics !== myPics) { myPics = pics; await db.setKV('pics', pics); } await db.setKV('profile', prof); close(); toast('Profile saved'); render(true); if (member) runSocial();
   };
 }
+
+// What the friend features may use from here.
+const setOf = new Map();
+Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, quickAdd, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
 const handleField = (v) => `<label>Username<input name="handle" maxlength="21" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="like amanda_22" value="${esc(v)}"></label>`;
@@ -546,7 +573,7 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!confirm(account.user().member === false ? 'Sign out? Your collection stays on this phone.' : 'Sign out? Your collection stays in your account and is removed from this device.')) return;
-    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); nudged = false; dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
@@ -557,9 +584,11 @@ function eraseAccount() {
     e.preventDefault(); const f = e.target, b = $('button', f), say = (t) => { $('#goneerr').textContent = t; }; if (!f.elements.password.value) return say('Enter your password to confirm.');
     b.disabled = true; b.textContent = 'Deleting…'; say(''); clearTimeout(pushTimer);
     try {
-      const links = prof.handle ? (await social.links()).map((l) => l.id) : [];
-      await account.remove(f.elements.password.value, prof.handle, links);
-      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); nudged = false; dot(); close(); toast('Account deleted'); settings();
+      const l = prof.handle ? await social.links() : [], more = l.map((x) => `links/${x.id}`);
+      if (prof.handle) { await fr.load(l.filter((x) => x.ok)); for (const x of l) more.push(...(await fr.traces(x.who))); }
+      more.push(`feeds/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
+      await account.remove(f.elements.password.value, prof.handle, [...new Set(more)]);
+      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; dot(); close(); toast('Account deleted'); settings();
     } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Permanently delete account'; say(err.message); }
   };
 }
@@ -615,6 +644,7 @@ document.addEventListener('click', (e) => {
   else if ('custom' in d) openSheet({ custom: true });
   else if (d.brand) { ui.brand = d.brand; collection(); }
   else if (d.tab) { ui.tab = d.tab; collection(); }
+  else if (d.go) location.hash = `#${d.go}`;
   else if (d.cat) { setCat(d.cat); render(true); }
   else if ('flip' in d) { setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
   else if ('lights' in d) { setLights(!lightsOut()); if ($('.home')) { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus({ preventScroll: true }); } else settings(); }
@@ -622,12 +652,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'friend'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friends: () => { friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 45e3) runSync(); }, friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friend', 'settings']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friends', 'friend', 'settings']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
@@ -656,8 +686,9 @@ async function boot() {
   if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
   try {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
+    for (const s of catalog) setOf.set(s.id, s);
     for (const s of catalog) for (const f of s.figs) { if (f.img) f.img = `img/figs/${f.id}.webp${f.v ? `?${f.v}` : ''}`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
-    await account.load(); await loadMine();
+    await account.load(); await loadMine(); await fr.start();
     if (items.length) await track();
     render(); runSync();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) runSync(); }); addEventListener('online', runSync);

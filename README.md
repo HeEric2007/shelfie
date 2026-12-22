@@ -55,9 +55,15 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Edit profile** is where you change your name and bio, and pick a figure or your own photo as your picture. Banners work the same way: choose a design or use a photo. Drag a photo to move it, and slide to zoom.
 - **Favorites:** tap **Pick one**, or open a figure and add it from there.
 
-To add a friend, you both need an account. Type their username under **Friends** and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
+To add a friend, you both need an account. In **Profile**, tap **Friends**, type their username and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
 
-Friends never see your prices, notes or the photos of your figures. To hide your shelf or wishlist too, tap **Edit profile** and untick them.
+### Things to do with friends
+
+- **Activity:** see when friends add figures or finish a set, and react with ❤️, ⭐ or 😭.
+
+A red dot on **Profile** means something new is waiting. Shelfie doesn't send notifications.
+
+Friends never see your prices, notes or the photos of your figures. To hide your shelf, wishlist or activity too, tap **Edit profile** and uncheck them. Figures you offer for trade stay visible until you take the offer back.
 
 ## Keep it safe
 

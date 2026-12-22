@@ -66,7 +66,7 @@ export async function newCode(name) {
   return code;
 }
 // Also takes down their profile and frees their username.
-export const revoke = ({ code, uid, handle }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }, { delete: doc(`profiles/${uid}`) }] : []), ...(handle ? [{ delete: doc(`handles/${handle}`) }] : []), { delete: doc(`codes/${code}`) }] }) }).then((r) => { if (uid) store(doc(`pics/${uid}`), { method: 'DELETE' }).catch(() => {}); return r; });
+export const revoke = ({ code, uid, handle }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }, { delete: doc(`profiles/${uid}`) }] : []), ...(handle ? [{ delete: doc(`handles/${handle}`) }] : []), { delete: doc(`codes/${code}`) }] }) }).then((r) => { if (uid) for (const k of ['pics', 'feeds']) store(doc(`${k}/${uid}`), { method: 'DELETE' }).catch(() => {}); return r; });
 export const reset = (email) => call(`${AUTH}:sendOobCode`, { requestType: 'PASSWORD_RESET', email }).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
 async function bearer() {
   if (Date.now() < until) return token;
@@ -170,7 +170,7 @@ async function once() {
   return changed;
 }
 // Deletes everything this account has stored online, then the sign-in itself. What is on this device stays.
-export async function remove(password, handle, links) {
+export async function remove(password, handle, more) {
   await enterAgain(password);
   if (await codes()) throw new Error('This account runs Shelfie and holds the access codes, so it can’t be deleted here.');
   leaving = true; // or a sync in between would upload everything again
@@ -179,7 +179,7 @@ export async function remove(password, handle, links) {
     const drop = async (list) => { for (let i = 0; i < list.length; i += 200) await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: list.slice(i, i + 200).map((n) => ({ delete: n })) }) }); };
     if (me.member) {
       await running?.catch(() => {});
-      await drop([...(await names('items')), ...(await names('photos')), `${home()}/meta/state`, doc(`pics/${me.uid}`), ...links.map((id) => doc(`links/${id}`))]);
+      await drop([...(await names('items')), ...(await names('photos')), `${home()}/meta/state`, doc(`pics/${me.uid}`), ...more.map(doc)]);
       // The profile, username and membership only go together. The database checks that.
       await drop([doc(`members/${me.uid}`), doc(`profiles/${me.uid}`), ...(handle ? [doc(`handles/${handle}`)] : [])]);
       me = { ...me, member: false };
