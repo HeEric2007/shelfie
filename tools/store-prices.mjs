@@ -1,4 +1,4 @@
-// Price of one new blind box at the official US store, per set. Public data, no key needed.
+// Price of one new blind box at the official stores, per set. Public data, no key needed.
 // A stand-in value for sets eBay has not priced: it is a shop price, not a resale value.
 const HANDLES = {
   'smiski-series-01': 'sm-series-1', 'smiski-mini-figure-series-2': 'sm-series-2', smiski_toilet: 'sm-toilet-series', smiski_bath: 'sm-bath-series',
@@ -10,7 +10,22 @@ const HANDLES = {
   'animal-series-ver-3': 'sa-animal-series-3', 'animal-series-ver-4': 'sa-animal-series-4', 'flower-gift-series': 'sa-flower-gift-2023', birthdaygift2: 'sa-birthday-gift-bear-2021', birthdaygift: 'sa-birthday-gift-2017',
   'hippers-dreaming': 'sa-hippers-dreaming-series-2022', 'hippers-looking-back': 'sa-hippers-looking-back-series-2024', 'hippers-harvest-series': 'sa-hippers-harvest-series-2022', 'sonny-angel-hippers': 'sa-hippers-2021',
 };
-export const knownSets = Object.values(HANDLES);
+// Sets only the official Japanese store carries. Priced in yen, so converted at the day's rate.
+const JAPAN = {
+  smiski_cheer: 'sm-cheer-series', cat_christmas: 'sa-cat-christmas-series', shuuemura_makeupangel: 'sa-makeup-angel-series', summer_sunkissed: 'sa-summer-vacation-series-sun-kissed-style',
+  'santas-little-helper': 'sa-santa-s-little-helper-series', kisskiss: 'sa-kiss-kiss-2025', 'hippers-cherryblossom': 'sa-hippers-cherry-blossom-series',
+};
+export const knownSets = [...Object.values(HANDLES), ...Object.values(JAPAN)];
+export async function fetchJapanPrices(base = 'https://www.sonnyangelstore.com', rateUrl = 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY') {
+  const [store, fx] = await Promise.all([`${base}/products.json?limit=250`, rateUrl].map(async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(u).host}`); return r.json(); }));
+  const rate = fx.rates?.JPY, out = {};
+  if (!(rate > 50 && rate < 400)) throw new Error('no usable yen rate');
+  for (const p of store.products || []) {
+    const low = Math.min(...(p.variants || []).map((v) => +v.price).filter((n) => n > 0));
+    if (JAPAN[p.handle] && Number.isFinite(low)) out[JAPAN[p.handle]] = Math.round((low / rate) * 100) / 100;
+  }
+  return out;
+}
 export function storePrices(products) {
   const out = {};
   for (const p of products) {

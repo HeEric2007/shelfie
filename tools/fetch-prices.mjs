@@ -2,7 +2,7 @@
 // Keeps only a middle price per figure: no listings, sellers or buyers are stored.
 // Needs EBAY_CLIENT_ID and EBAY_CLIENT_SECRET. Optional: LIVE_URL, FORCE=1, LIMIT=n.
 import { readFile, writeFile } from 'node:fs/promises';
-import { fetchStorePrices } from './store-prices.mjs';
+import { fetchJapanPrices, fetchStorePrices } from './store-prices.mjs';
 import { matches, plain, searchText, summarize } from '../docs/js/pricing.js';
 
 const { EBAY_CLIENT_ID: id, EBAY_CLIENT_SECRET: secret, LIVE_URL, FORCE, LIMIT } = process.env;
@@ -19,10 +19,10 @@ if (LIVE_URL) try {
   if (r.ok) { const p = await r.json(); retail = p.retail || {}; if (p.updated && hours(p) < 24) live = p; }
 } catch { /* first deploy: nothing live yet */ }
 
-try {
-  retail = await fetchStorePrices(process.env.STORE_URL);
-  console.log(`Store prices for ${Object.keys(retail).length} sets.`);
-} catch (e) { console.log(`::warning::Store prices not refreshed: ${e.message}`); }
+for (const look of [() => fetchJapanPrices(process.env.JAPAN_URL, process.env.RATE_URL), () => fetchStorePrices(process.env.STORE_URL)]) {
+  try { retail = { ...retail, ...(await look()) }; } catch (e) { console.log(`::warning::Some store prices not refreshed: ${e.message}`); }
+}
+console.log(`Store prices for ${Object.keys(retail).length} sets.`);
 
 if (!id || !secret) {
   console.log('No eBay keys set, so publishing with store prices only.');
