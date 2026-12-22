@@ -12,7 +12,7 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const BRAND = { smiski: 'Smiski', sonny: 'Sonny Angel' };
 const GHOST = '<svg class="ghost" viewBox="0 0 58 92" aria-hidden="true"><circle cx="29" cy="25" r="23"/><path d="M10 92c-4-28 4-46 19-46s23 18 19 46z"/></svg>';
 
-let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'sonny', q: '', tab: 'owned' }, figHist = {};
+let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'smiski', q: '', tab: 'owned' }, figHist = {};
 const seriesOf = new Map(), figOf = new Map();
 const owned = (figId) => items.find((i) => i.figId === figId);
 const nameOf = (i) => figOf.get(i.figId)?.name || i.name || 'Unnamed figure';
@@ -79,7 +79,7 @@ function setTheme() {
   const page = lightsOut() ? (ui.cat === 'sonny' ? '#5f3341' : '#0c0f0c') : ui.cat === 'sonny' ? '#f8a9b8' : '#bdd673', was = $('meta[name=theme-color]'); document.documentElement.style.setProperty('--page', page);
   if (was.content !== page) { const now = was.cloneNode(); now.content = page; was.replaceWith(now); } // iPhones only recolour the strip behind the clock for a new tag
 }
-function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
+function setCat(c) { ui.cat = c; db.setKV('home', c).catch(() => {}); setTheme(); }
 // Keeps the 3D canvas in place so the figure can animate through the switch.
 function flipHome() { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); entrance(); }
 // Letters carry built-in space on their left that grows with size, so big and small lines look
@@ -617,7 +617,7 @@ function go() {
 }
 const met = new Set(); // pages opened since the app started
 async function loadMine() {
-  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
+  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
 }
 // The opening animation stays up for at least 3 seconds, and until the home figure is ready.
 const updated = (() => { try { return !!sessionStorage.getItem('updated'); } catch { return false; } finally { try { sessionStorage.removeItem('updated'); } catch { /* fine */ } } })(); // reopened by itself for a new version
