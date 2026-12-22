@@ -188,7 +188,9 @@ html:has(dialog[open]){overflow:hidden}
 .face .mine{position:static;width:100%;height:100%;object-fit:cover}
 .strip .add{flex:none;width:66px;height:66px;margin:2px 0;border-radius:50%;border:2px dashed var(--cherry);display:grid;place-items:center;cursor:pointer;color:var(--cherry)}.add svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round}
 .strip.wide button,.strip.wide .add{border-radius:16px}.strip.wide .cover{width:132px;border-radius:12px}.strip.wide .add{width:66px;height:50px}
-.strip button[hidden]{display:none}.frame{border-radius:16px;overflow:hidden;margin:6px 0 10px;touch-action:none;cursor:grab}.frame canvas{display:block;width:100%}.frame.round{width:190px;border-radius:50%;margin:6px auto 10px}
+.strip button[hidden],.own[hidden]{display:none}.own{position:relative;flex:none;display:block}.field .sub{display:block;margin-top:6px;font-size:14px;color:var(--soft)}
+.strip .own .rid{position:absolute;top:-7px;right:-9px;width:36px;height:36px;padding:0;border:0;border-radius:50%;display:grid;place-items:center}.rid i{width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--card);font:700 16px/21px system-ui;text-align:center;box-shadow:0 0 0 2px var(--card)}
+.frame{border-radius:16px;overflow:hidden;margin:6px 0 10px;touch-action:none;cursor:grab}.frame canvas{display:block;width:100%}.frame.round{width:190px;border-radius:50%;margin:6px auto 10px}
 
 /* in Safari the install note shares the screen with Home, so the arrows stay above the tabs */
 @media(max-width:859px){main:has(.home){box-sizing:content-box;display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 60px - 104px);min-height:404px;padding-bottom:calc(env(safe-area-inset-bottom) + 82px)}.home{flex:1;height:auto;min-height:300px}}
