@@ -403,7 +403,7 @@ async function loadFriends() {
   const name = (x) => people.get(x.who)?.name || '';
   asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
 }
-const news = () => asks.filter((x) => !x.mine).length + fr.news();
+const news = () => asks.filter((x) => !x.mine).length + fr.news() + features.news();
 const dot = () => { const n = news(), a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} new from friends` : 'Profile'); };
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>';
 const tabsFor = (cur) => { const n = cur === 'profile' ? news() : 0; return seg('go', [['profile', 'Profile'], ['friends', `Friends${n ? ` <span class="count">${n}<span class="sr"> new</span></span>` : ''}`]], cur); };
@@ -455,7 +455,7 @@ function friendPage(uid) {
   // Always the official pictures here: your own photo would be of your figure, not theirs.
   const card = friendCard;
   const part = (title, l2, note, look = '') => `<h2>${title}</h2>${note ? `<p class="soft small">${note}</p>` : ''}<div class="shelf ${look}">${l2.map(card).join('')}${gaps(l2.length)}</div>`, first = esc(p.name.split(' ')[0]);
-  view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+  view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}${p.bday ? `, birthday ${shortDate(`2024-${p.bday}`)}` : ''}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
     <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
     <div class="row acts">${features.draw('act', p)}</div>
     ${known(p.favs).length ? part('Favorites', known(p.favs), '', themed(p)) : '<p class="soft">No favorites picked yet.</p>'}
@@ -502,13 +502,15 @@ function editProfile(note = '') {
     <div class="field"><span>Profile picture</span><div class="strip"><label class="add" aria-label="Use your own photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="photo"></label><button type="button" data-av="photo" ${myPics.photo ? '' : 'hidden'} aria-label="Your photo">${myPics.photo ? face({ avatar: 'photo', photo: myPics.photo }) : '<span class="face"></span>'}</button>${all.slice(0, 60).map((id) => `<button type="button" data-av="${id}" aria-label="${esc(figOf.get(id).name)}">${face({ avatar: id })}</button>`).join('')}</div><div data-crop="photo"></div></div>
     <div class="field"><span>Banner</span><div class="strip wide"><label class="add" aria-label="Use your own banner photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="banner"></label><button type="button" data-ban="photo" ${myPics.banner ? '' : 'hidden'} aria-label="Your banner">${cover({ banner: 'photo', cover: myPics.banner })}</button>${['Blush', 'Meadow', 'Night sky', 'Sunset', 'Clouds', 'Candy', 'Dusk', 'Ocean', 'Polka dots', 'Wildflowers', 'Fireflies', 'Gingham', 'Northern lights', 'Lavender', 'Rainbow', 'Retro waves'].map((n, i) => `<button type="button" data-ban="b${i + 1}" aria-label="${n}">${cover({ banner: `b${i + 1}` })}</button>`).join('')}</div><div data-crop="banner"></div></div>
     <div class="field"><span>Shelf style</span><div class="strip wide">${Object.entries(db.THEMES).map(([k, n]) => `<button type="button" data-theme-pick="${k}" aria-label="${n}"><span class="sample shelf ${themed({ theme: k })}"><span class="fig"><span class="pic">${pic(figOf.get(all[0] || 'sm-bed-series--reading')?.img)}</span></span></span><small>${n}</small></button>`).join('')}</div></div>
-    ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, bio, picture, banner, shelf style, favorites and how many figures you have. Never prices, notes or photos of your figures.</p>
+    <div class="field"><span>Birthday (optional)</span><div class="row" style="margin-top:4px"><select name="bmonth" aria-label="Birthday month"><option value="">Month</option>${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${new Date(2024, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>`).join('')}</select><select name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${i + 1}</option>`).join('')}</select></div><p class="soft small" style="font-weight:400;margin:6px 0 0">Friends get a reminder. There’s no year, so nobody sees your age.</p></div>
+    ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, bio, picture, banner, shelf style, birthday (no year), favorites and how many figures you have. Never prices, notes or photos of your figures.</p>
     <label class="tick"><input type="checkbox" name="showShelf" ${prof.showShelf ? 'checked' : ''}>Which figures I have</label><label class="tick"><input type="checkbox" name="showWish" ${prof.showWish ? 'checked' : ''}>My wishlist</label><label class="tick"><input type="checkbox" name="showFeed" ${prof.showFeed ? 'checked' : ''}>My activity, like new figures</label><p class="soft small" style="font-weight:400;margin:4px 0">Activity is also hidden while your figures are. Anything you offer for trade always shows.</p></div>` : ''}
     <p class="err" id="perr" role="alert"></p><div class="save"><button class="btn wide">Save profile</button></div></form>`);
   const f = $('#pf'), mark = () => { sheet.querySelectorAll('[data-av]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.av === avatar)); sheet.querySelectorAll('[data-ban]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ban === banner)); sheet.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themePick === theme)); for (const [k, v] of [['photo', avatar], ['banner', banner]]) $(`[data-crop=${k}]`, sheet).hidden = v !== 'photo'; }; mark();
   sheet.querySelectorAll('[data-av]').forEach((b) => { b.onclick = () => { avatar = b.dataset.av; mark(); }; });
   sheet.querySelectorAll('[data-ban]').forEach((b) => { b.onclick = () => { banner = b.dataset.ban; mark(); }; });
   sheet.querySelectorAll('[data-theme-pick]').forEach((b) => { b.onclick = () => { theme = b.dataset.themePick; mark(); }; });
+  [f.elements.bmonth.value, f.elements.bday.value] = prof.bday ? prof.bday.split('-') : ['', ''];
   sheet.querySelectorAll('[data-own]').forEach((el) => { el.onchange = async () => {
     const file = el.files[0], kind = el.dataset.own; el.value = ''; if (!file) return;
     let img; try { img = await loadImage(file); } catch { return toast('That photo could not be opened'); }
@@ -518,7 +520,8 @@ function editProfile(note = '') {
   f.onsubmit = async (e) => {
     e.preventDefault(); const say = (t) => { $('#perr').textContent = t; $('#perr').scrollIntoView({ block: 'center' }); }, b = $('.save button', f), name = f.elements.name.value.trim(), old = prof.handle;
     if (!name && !member) return say('Type a name first.');
-    const next = { ...prof, name, avatar, banner, theme, bio: f.elements.bio.value.trim(), updated: Date.now() }; let pics = myPics;
+    const born = [f.elements.bmonth.value, f.elements.bday.value].filter(Boolean).join('-'); if (born && !db.isBday(born)) return say(born.length < 5 ? 'Pick both a month and a day for your birthday.' : 'That birthday doesn’t exist. Check the day.');
+    const next = { ...prof, name, avatar, banner, theme, bday: born, bio: f.elements.bio.value.trim(), updated: Date.now() }; let pics = myPics;
     if (fresh.photo || fresh.banner) { pics = db.cleanPics({ v: next.updated, photo: fresh.photo?.() || myPics.photo, banner: fresh.banner?.() || myPics.banner }); next.pics = pics.v; }
     next.extras = prof.extras || !!(next.bio || next.pics || next.banner !== 'b1');
     if (member) {

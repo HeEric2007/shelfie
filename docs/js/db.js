@@ -43,7 +43,9 @@ export function joinHistory(...lists) {
 }
 export const THEMES = { '': 'Classic', wood: 'Wood', cloud: 'Clouds', candy: 'Candy shop', marble: 'Marble', garden: 'Garden', neon: 'Neon', space: 'Space' };
 export const isTheme = (t) => typeof t === 'string' && Object.hasOwn(THEMES, t);
-export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, showFeed: p?.showFeed !== false, theme: isTheme(p?.theme) ? p.theme : '', updated: num(p?.updated) || 0 });
+// A month and day, like 04-27, that really exists.
+export const isBday = (s) => { if (typeof s !== 'string' || !/^\d\d-\d\d$/.test(s)) return false; const d = new Date(`2024-${s}T00:00Z`); return !Number.isNaN(+d) && d.toISOString().slice(5, 10) === s; };
+export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, showFeed: p?.showFeed !== false, bday: isBday(p?.bday) ? p.bday : '', theme: isTheme(p?.theme) ? p.theme : '', updated: num(p?.updated) || 0 });
 // Her own profile picture and banner. Friends' ones come through here too.
 export const cleanPics = (p) => ({ v: Math.round(num(p?.v) || 0), photo: isPic(p?.photo) && p.photo.length <= 60000 ? p.photo : '', banner: isPic(p?.banner) && p.banner.length <= 150000 ? p.banner : '' });
 export async function restore(b) {
@@ -56,7 +58,7 @@ export async function restore(b) {
   const p = cleanProfile(await getKV('profile', null)), was = cleanProfile(b.profile); // fills in what is missing, never replaces
   const pics = cleanPics(await getKV('pics', null)), old = cleanPics(b.pics), v = Date.now(), use = !pics.v && old.v;
   if (use) await setKV('pics', { ...old, v });
-  await setKV('profile', { ...p, name: p.name || was.name, bio: p.bio || was.bio, avatar: p.avatar || was.avatar, banner: p.banner || was.banner, theme: p.theme || was.theme, favs: p.favs.length ? p.favs : was.favs, ...(use && { pics: v }), updated: v });
+  await setKV('profile', { ...p, name: p.name || was.name, bio: p.bio || was.bio, avatar: p.avatar || was.avatar, banner: p.banner || was.banner, bday: p.bday || was.bday, theme: p.theme || was.theme, favs: p.favs.length ? p.favs : was.favs, ...(use && { pics: v }), updated: v });
   await setKV('history', joinHistory(b.history, await getKV('history', [])));
   const fh = await getKV('figHist', {}); for (const i of items) fh[i.id] = joinHistory(b.figHist?.[i.id], fh[i.id]);
   await setKV('figHist', fh);

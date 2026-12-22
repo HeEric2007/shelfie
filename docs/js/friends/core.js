@@ -7,7 +7,7 @@ import { user, store, doc, read } from '../sync.js';
 import { commit, put, find } from '../social.js';
 
 export const app = {}; // filled in by app.js: the page, the catalog, and what is on the shelf
-export const S = { feeds: new Map(), inbox: new Map(), sent: new Map(), claims: new Map(), mine: [], ops: [], loadedAt: 0, seen: 0 };
+export const S = { feeds: new Map(), inbox: new Map(), sent: new Map(), claims: new Map(), mine: [], ops: [], loadedAt: 0, seen: 0, wished: [] };
 export const uid = () => user()?.uid;
 const KEEP = 30, FIT = 60000;
 const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
@@ -77,9 +77,9 @@ export async function traces(who) {
 let ask = 0;
 export async function claims(who) { const mine = ++ask, r = await store(`${doc(`gifts/${who}/claims`)}?pageSize=300`), m = new Map((r?.documents || []).map((d) => [d.name.split('/').pop(), read(d).by])); if (mine === ask) S.claims.set(who, m); return m; }
 export const news = () => [...S.inbox.values()].filter((m) => m.at > S.seen).length;
-export async function start() { S.ops = await db.getKV('feedOps', []); S.seen = await db.getKV('friendsSeen', 0); }
+export async function start() { S.ops = await db.getKV('feedOps', []); S.seen = await db.getKV('friendsSeen', 0); S.wished = await db.getKV('birthdaysSeen', []); }
 export async function look() { const at = Math.max(S.seen, ...[...S.inbox.values()].map((m) => m.at)); if (at !== S.seen) await db.setKV('friendsSeen', (S.seen = at)); }
-export const reset = () => { turn++; ask++; for (const m of [S.feeds, S.inbox, S.sent, S.claims]) m.clear(); Object.assign(S, { mine: [], ops: [], loadedAt: 0, seen: 0 }); };
+export const reset = () => { turn++; ask++; for (const m of [S.feeds, S.inbox, S.sent, S.claims]) m.clear(); Object.assign(S, { mine: [], ops: [], loadedAt: 0, seen: 0, wished: [] }); };
 
 /* ---- small helpers for drawing ---- */
 export const first = (who) => { const p = app.people.get(who); return (p?.name || p?.handle || 'Someone').split(' ')[0]; };

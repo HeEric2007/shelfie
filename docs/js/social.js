@@ -1,19 +1,19 @@
 // Profiles and friends. Friends see a name, favorites and (if allowed) which figures someone has or wants.
 // Prices, notes and photos are never part of a profile. The database rules decide who can read what.
 import { store, doc, DOCS, read, user } from './sync.js';
-import { cleanPics, isTheme } from './db.js';
+import { cleanPics, isBday, isTheme } from './db.js';
 
 export const FAVS = 6;
 export const handleOf = (s) => String(s).trim().toLowerCase().replace(/^@/, '');
 export const okHandle = (h) => typeof h === 'string' && /^[a-z0-9_]{3,20}$/.test(h);
 const list = (s) => { try { const l = JSON.parse(s); return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && /^s[am]-[a-z0-9-]{1,120}$/.test(x)) : []; } catch { return []; } };
 // Everything that arrives from another person goes through here.
-const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: d.avatar === 'photo' ? 'photo' : list(JSON.stringify([d.avatar]))[0] || '', bio: String(d.bio || '').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(d.banner) ? d.banner : '', pics: Number(d.pics) || 0, favs: [...new Set(list(d.favs))].slice(0, FAVS), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, wish: d.wish ? [...new Set(list(d.wish))] : null, count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, feed: d.feed !== false, theme: isTheme(d.theme) ? d.theme : '', raw: [d.shelf || '', d.wish || '', d.count] });
+const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: d.avatar === 'photo' ? 'photo' : list(JSON.stringify([d.avatar]))[0] || '', bio: String(d.bio || '').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(d.banner) ? d.banner : '', pics: Number(d.pics) || 0, favs: [...new Set(list(d.favs))].slice(0, FAVS), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, wish: d.wish ? [...new Set(list(d.wish))] : null, count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, feed: d.feed !== false, bday: isBday(d.bday) ? d.bday : '', theme: isTheme(d.theme) ? d.theme : '', raw: [d.shelf || '', d.wish || '', d.count] });
 export const commit = (writes) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
 export const put = (path, f, more) => ({ update: { name: doc(path), fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Array.isArray(v) ? { arrayValue: { values: v.map((x) => ({ stringValue: x })) } } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v }])) }, ...more });
 
 export async function profile(uid) { const d = await store(doc(`profiles/${uid}`)); return d && clean(uid, read(d)); }
-const fields = (p, have) => ({ name: p.name, handle: p.handle, avatar: p.avatar || '', favs: JSON.stringify(p.favs), shelf: p.showShelf ? JSON.stringify(have.shelf) : '', wish: p.showWish ? JSON.stringify(have.wish) : '', count: have.count, updated: p.updated, feed: p.showFeed, theme: p.theme, ...((p.extras || p.bio || p.banner || p.pics) && { bio: p.bio || '', banner: p.banner || '', pics: p.pics || 0 }) });
+const fields = (p, have) => ({ name: p.name, handle: p.handle, avatar: p.avatar || '', favs: JSON.stringify(p.favs), shelf: p.showShelf ? JSON.stringify(have.shelf) : '', wish: p.showWish ? JSON.stringify(have.wish) : '', count: have.count, updated: p.updated, feed: p.showFeed, bday: p.bday, theme: p.theme, ...((p.extras || p.bio || p.banner || p.pics) && { bio: p.bio || '', banner: p.banner || '', pics: p.pics || 0 }) });
 // Profile picture and banner live on their own, so checking on friends stays small.
 export async function pictures(uid) { const d = await store(doc(`pics/${uid}`)); return cleanPics(d && read(d)); }
 export const savePictures = (p) => commit([put(`pics/${user().uid}`, { photo: p.photo, banner: p.banner, v: p.v })]);
@@ -37,7 +37,7 @@ export async function syncProfile(local, have) {
   const theirs = await profile(user().uid);
   if (!theirs) return local.handle ? (await save(local, have, ''), local) : local;
   let p = local;
-  if (!local.handle || theirs.updated > local.updated) p = { name: theirs.name, handle: theirs.handle, avatar: theirs.avatar, bio: theirs.bio, banner: theirs.banner, pics: theirs.pics, extras: local.extras || !!(theirs.bio || theirs.banner || theirs.pics), favs: theirs.favs.length || local.handle ? theirs.favs : local.favs, showShelf: theirs.shelf !== null, showWish: theirs.wish !== null, showFeed: theirs.feed, theme: theirs.theme, updated: theirs.updated };
+  if (!local.handle || theirs.updated > local.updated) p = { name: theirs.name, handle: theirs.handle, avatar: theirs.avatar, bio: theirs.bio, banner: theirs.banner, pics: theirs.pics, extras: local.extras || !!(theirs.bio || theirs.banner || theirs.pics), favs: theirs.favs.length || local.handle ? theirs.favs : local.favs, showShelf: theirs.shelf !== null, showWish: theirs.wish !== null, showFeed: theirs.feed, bday: theirs.bday, theme: theirs.theme, updated: theirs.updated };
   const f = fields(p, have);
   if (p.updated > theirs.updated || p.handle !== theirs.handle) await save(p, have, theirs.handle);
   else if (JSON.stringify([f.shelf, f.wish, f.count]) !== JSON.stringify(theirs.raw) || f.favs !== JSON.stringify(theirs.favs)) await commit([mine(p, have)]);

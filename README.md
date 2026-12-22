@@ -65,6 +65,7 @@ To add a friend, you both need an account. In **Profile**, tap **Friends**, type
 - **Gifts:** on a friend's wishlist, tap **I'm getting this**, so nobody else buys the same one. They can't see it.
 - **Compare shelves:** open a friend's profile to see what you both have, what only one of you has, and who's closer to finishing each set.
 - **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
+- **Birthdays:** add yours in **Edit profile** and friends get a reminder two weeks before. It's only a month and day, never a year.
 - **Badges:** earn them as your shelf grows. These work without an account.
 - **Notes:** leave a ready-made note, like "Cutest shelf ever".
 
