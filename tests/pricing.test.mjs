@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { storePrices, knownSets } from '../tools/store-prices.mjs';
-import { matches, summarize, valueOf, totalOf, costOf, searchText } from '../docs/js/pricing.js';
+import { matches, summarize, valueOf, totalOf, costOf, searchText, rareWords, shortText } from '../docs/js/pricing.js';
 const { series } = JSON.parse(readFileSync('docs/data/catalog.json'));
 const S = (id) => series.find((s) => s.id === id);
 const F = (s, n) => S(s).figs.find((f) => f.name === n);
@@ -71,4 +71,14 @@ test('every cut-out and set picture the app asks for is there', () => {
     if (s.pic) assert.ok(existsSync(`docs/img/sets/${s.id}.webp`), s.id);
     for (const f of s.figs) if (f.img) assert.ok(existsSync(`docs/img/figs/${f.id}.webp`), f.id);
   }
+});
+
+test('names sellers shorten still match, without letting in a neighbour', () => {
+  const rare = rareWords(series), go = (title, sid, name) => { const s = series.find((x) => x.id === sid), f = s.figs.find((x) => x.name === name); return matches(title, s, f, false, rare.get(sid)); };
+  assert.ok(go('Sonny Angel Okinawa Haisai figure', 'sa-okinawa-series', 'Haisai (Hello)'));
+  assert.ok(go('Sonny Angel Laduree Macaron Citron', 'sa-laduree-patisserie-collection', 'Macaron Citron'));
+  assert.ok(!go('Sonny Angel Laduree Macaron Rose', 'sa-laduree-patisserie-collection', 'Macaron Citron'));
+  assert.ok(!go('Sonny Angel Haisai figure', 'sa-okinawa-series', 'Haisai (Hello)'), 'half a name needs the set too');
+  assert.ok(!go('Sonny Angel Master Collection Heart Rabbit', 'sa-master-collection', 'Rabbit'), 'a longer name in the same set is another figure');
+  assert.equal(shortText(series.find((s) => s.id === 'sa-okinawa-series'), { name: 'Haisai (Hello)' }, rare.get('sa-okinawa-series')), 'Sonny Angel Okinawa Haisai');
 });

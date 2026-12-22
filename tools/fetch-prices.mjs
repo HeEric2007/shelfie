@@ -3,7 +3,7 @@
 // Needs EBAY_CLIENT_ID and EBAY_CLIENT_SECRET. Optional: LIVE_URL, FORCE=1, LIMIT=n.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fetchJapanPrices, fetchStorePrices } from './store-prices.mjs';
-import { matches, plain, searchText, summarize } from '../docs/js/pricing.js';
+import { matches, plain, rareWords, searchText, shortText, summarize } from '../docs/js/pricing.js';
 
 const { EBAY_CLIENT_ID: id, EBAY_CLIENT_SECRET: secret, LIVE_URL, FORCE, LIMIT } = process.env;
 const API = process.env.EBAY_API || 'https://api.ebay.com';
@@ -29,7 +29,7 @@ if (!id || !secret) {
   await save(none);
   process.exit(0);
 }
-if (live && hours(live) < 6 && !FORCE) {
+if (live && hours(live) < 5 && !FORCE) {
   console.log(`Live prices are only ${hours(live).toFixed(1)}h old, reusing them.`);
   await save(live);
   process.exit(0);
@@ -50,7 +50,8 @@ try {
   let jobs = series.flatMap((s) => s.figs.map((f) => ({ s, f })));
   if (LIMIT) jobs = jobs.slice(0, +LIMIT);
   const queue = [...jobs], figs = {}, bySeries = {};
-  let failed = 0, stop = null;
+  const rare = rareWords(series);
+  let failed = 0, stop = null, again = 0;
 
   async function search(q) {
     const u = `${API}/buy/browse/v1/item_summary/search?` + new URLSearchParams({ q, limit: '50', filter: 'buyingOptions:{FIXED_PRICE},price:[3..600],priceCurrency:USD' });
@@ -66,8 +67,11 @@ try {
     while (queue.length && !stop) {
       const { s, f } = queue.shift();
       try {
-        const hits = (await search(searchText(s, f))).filter((i) => i.price?.currency === 'USD' && matches(i.title, s, f, nameCount[s.brand + plain(f.name)] === 1));
-        const p = summarize(hits.map((i) => +i.price.value));
+        const found = new Map(), look = async (q) => { for (const i of await search(q)) if (i.price?.currency === 'USD' && matches(i.title, s, f, nameCount[s.brand + plain(f.name)] === 1, rare.get(s.id))) found.set(i.itemId, i); };
+        const q = searchText(s, f), q2 = shortText(s, f, rare.get(s.id));
+        await look(q);
+        if (found.size < 3 && q2 !== q) { again++; await look(q2); }
+        const hits = [...found.values()], p = summarize(hits.map((i) => +i.price.value));
         if (p) figs[f.id] = p;
         if (!f.secret) for (const i of hits) ((bySeries[s.id] ??= new Map())).set(i.itemId, +i.price.value);
       } catch (e) { failed++; if (failed <= 5) console.warn(`${f.id}: ${e.message}`); }
@@ -77,7 +81,7 @@ try {
   const seriesOut = {};
   for (const [k, m] of Object.entries(bySeries)) { const p = summarize([...m.values()], 4); if (p) seriesOut[k] = p; }
   await save({ updated: new Date().toISOString(), figs, series: seriesOut });
-  console.log(`Priced ${Object.keys(figs).length} of ${jobs.length} figures and ${Object.keys(seriesOut).length} series. ${failed} lookups failed.`);
+  console.log(`Priced ${Object.keys(figs).length} of ${jobs.length} figures and ${Object.keys(seriesOut).length} series. ${again} searched twice, ${failed} lookups failed.`);
 } catch (e) {
   // Still publish the site. Older prices are kept only while under 24 hours old.
   console.log(`::warning::Prices not refreshed: ${e.message}`);

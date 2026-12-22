@@ -4,9 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Twice a day, so prices shown are never more than about 12 hours old.
-    - cron: '23 9 * * *'
-    - cron: '23 21 * * *'
+    # Every six hours. eBay asks for recent data, and four runs stay under its daily limit.
+    - cron: '23 3,9,15,21 * * *'
   workflow_dispatch:
     inputs:
       force:

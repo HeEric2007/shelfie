@@ -7,6 +7,28 @@ const words = (s) => plain(s).split(' ').filter(Boolean).map(stem);
 const GENERIC = new Set(['serie', 'series', 'sonny', 'angel', 'smiski', 'the', 'of', 'in', 'a', 'my', 'from', 'until', 'edition', 'ver', 'special'].map(stem));
 const cleanSeries = (s) => s.name.replace(/\s*\(until \d+\)/, '').replace(/\s*\b20\d\d\b/, '').trim();
 
+// Words sellers use for the same thing, and a misprint in the official list.
+const SAME = Object.fromEntries(Object.entries({ cockerel: ['rooster', 'chicken'], glaclale: ['glaciale'] }).map(([k, v]) => [stem(k), v.map(stem)]));
+const plainWords = (s) => words(s).filter((w) => !['little', 'and'].includes(w));
+// "Haisai (Hello)" is sold as either word, so each half counts, unless another figure in the set would fit it too.
+function namesOf(series, fig) {
+  const full = plainWords(fig.name), m = fig.name.match(/^(.+?)\s*\((.+)\)$/); if (!m) return [full];
+  const others = (series.figs || []).filter((f) => f.id !== fig.id).map((f) => new Set(words(f.name)));
+  return [full, ...[m[1], m[2]].map(plainWords).filter((l) => l.length && !others.some((o) => l.every((w) => o.has(w))))];
+}
+// Words that appear in one set's name and nowhere else, like "Okinawa". One of those is enough to know the set.
+export function rareWords(all) {
+  const sets = new Map(), figs = new Set(all.flatMap((s) => s.figs.flatMap((f) => words(f.name))));
+  for (const s of all) for (const w of new Set(words(cleanSeries(s)))) sets.set(w, (sets.get(w) || new Set()).add(s.brand + plain(cleanSeries(s))));
+  return new Map(all.map((s) => [s.id, new Set(words(cleanSeries(s)).filter((w) => w.length > 5 && !GENERIC.has(w) && !COMMON.has(w) && !figs.has(w) && sets.get(w).size === 1))]));
+}
+const COMMON = new Set(['christma', 'birthday', 'collection', 'special', 'color', 'happines', 'joyful', 'everything', 'moment', 'present', 'presents', 'anniversary', 'vacation', 'festival', 'summer', 'winter', 'refreshing', 'painted', 'things', 'looking', 'dreaming', 'exercising', 'dressing', 'moving', 'sunday', 'living', 'charm', 'musicians', 'master', 'version', 'collaboration', 'helper', 'dinner', 'adventure'].map(stem));
+// A shorter search for when the full one finds too little, because sellers rarely write the whole set name.
+export function shortText(series, fig, rare) {
+  const key = cleanSeries(series).split(/[^\p{L}\p{N}']+/u).find((w) => rare?.has(words(w)[0])) || cleanSeries(series).replace(/\b(series|collection|edition|ver\.?\s?\d?)\b/gi, ' ').replace(/[()&]/g, ' ');
+  return `${BRAND[series.brand]} ${key} ${fig.name.replace(/\(.*?\)/g, ' ')}`.replace(/\s+/g, ' ').trim();
+}
+
 export function searchText(series, fig) {
   const name = fig.name.replace(/[()&]/g, ' ');
   return `${BRAND[series.brand]} ${cleanSeries(series).replace(/[()&]/g, ' ')} ${name}`.replace(/\s+/g, ' ').trim();
@@ -16,14 +38,18 @@ export const ebayUrl = (q, sold) => `https://www.ebay.com/sch/i.html?_nkw=${enco
 // Listings that are not one loose/boxed figure.
 const NOT_ONE = /\b(lots?|bundle|sets?|cases?|assort(ed|ment)?|display|bulk|choose|pick|you select|u pick|full box|box of|sealed box of|\d+ ?(pcs?|pieces|figures|x)|x ?\d+|key ?(chain|ring)|strap|plush|costume|sticker|stand|holder|clothes|outfit|dress up|custom|handmade|crochet|replica|fake|inspired|poster|print|3d|card|light|empty|box only|bathball|bath ball|magnet|pouch|bag|shirt|zipperbite|charm)\b/;
 
-export function matches(title, series, fig, nameIsUnique) {
+export function matches(title, series, fig, nameIsUnique, rare) {
   const t = plain(title);
   if (!t.includes(series.brand === 'smiski' ? 'smiski' : 'sonny angel')) return false;
   const own = plain(`${series.name} ${fig.name}`);
   const junk = t.match(new RegExp(NOT_ONE, 'g')) || [];
   if (junk.some((j) => !own.includes(j))) return false;
   const has = new Set(words(title));
-  if (!words(fig.name).filter((w) => !['little', 'and'].includes(w)).every((w) => has.has(w))) return false;
+  const names = namesOf(series, fig), fits = names.findIndex((l) => l.every((w) => has.has(w) || SAME[w]?.some((x) => has.has(x))));
+  if (fits < 0) return false;
+  // A "Heart Rabbit" listing is not about the plain Rabbit of the same set.
+  const mineOnly = new Set(names[0]);
+  if ((series.figs || []).some((f) => { if (f.id === fig.id) return false; const l = plainWords(f.name); return l.length > mineOnly.size && [...mineOnly].every((w) => l.includes(w)) && l.every((w) => has.has(w)); })) return false;
   if (has.has('hipper') !== /hippers/i.test(series.name)) return false;
   if (has.has('secret') !== !!fig.secret) return false;
   const distinct = words(cleanSeries(series)).filter((w) => !GENERIC.has(w));
@@ -35,7 +61,7 @@ export function matches(title, series, fig, nameIsUnique) {
   if (said && mine && said !== mine) return false;
   const texty = distinct.filter((w) => !/^\d$/.test(w));
   const hits = texty.filter((w) => has.has(w)).length;
-  return nameIsUnique || hits >= Math.min(2, texty.length);
+  return (nameIsUnique && fits === 0) || hits >= Math.min(2, texty.length) || !!rare && [...rare].some((w) => has.has(w));
 }
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

@@ -13,7 +13,9 @@ Every push to `main` runs the tests and publishes the `docs` folder to GitHub Pa
 
 Without keys everything else works. Each figure links to eBay and Mercari listings, and a value can be typed in.
 
-eBay's API license limits how its data may be used, including for pricing tools. Read it before using this for anything beyond a personal collection.
+Prices refresh every six hours, which stays under eBay's limit of 5,000 lookups a day.
+
+[eBay's API license](https://developer.ebay.com/join/api-license-agreement) limits how its data may be used. It bars using it to "suggest or model prices" for eBay items, and mixing it with other sources in one display. Whether a collection value like this one is allowed is for eBay to say, so ask their developer support. Removing the two secrets switches automatic prices off.
 
 ## Accounts
 
