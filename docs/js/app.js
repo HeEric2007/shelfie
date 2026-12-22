@@ -72,12 +72,27 @@ function setTheme() {
 }
 function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
 // Keeps the 3D canvas in place so the figure can animate through the switch.
-function flipHome() { const keep = $('#mascot'); home(); if (keep && !no3d) $('#mascot').replaceWith(keep); entrance(); }
+function flipHome() { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); entrance(); }
+// Letters carry built-in space on their left that grows with size, so big and small lines look
+// misaligned. This shifts each line by its own first letter so the ink starts on one edge.
+function inkAlign() {
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), k = 4, pad = 20;
+  c.width = 400; c.height = 480;
+  for (const e of document.querySelectorAll('.logo, #view > h1, .say .line, .say p')) {
+    // Draws the first letter and finds its first dark column. Browsers disagree on the built-in measurements.
+    const f = getComputedStyle(e); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 400, 480); g.setTransform(k, 0, 0, k, pad, 0);
+    g.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`; g.fillText(e.textContent[0], 0, 90);
+    const d = g.getImageData(0, 0, 400, 480).data; let x = 0;
+    scan: for (; x < 400; x++) for (let y = 0; y < 480; y++) if (d[(y * 400 + x) * 4 + 3] > 127) break scan;
+    e.style.marginLeft = x < 400 ? `${((pad - x) / k).toFixed(2)}px` : '';
+  }
+}
+addEventListener('resize', inkAlign);
 function home() {
   const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
   const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
   const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1>Your little <span class="word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
+  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
     <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     <div class="nums">${count ? `<b>${usd(total)}</b><span>${count} on your shelf</span>` : '<span>Your shelf is empty.<br>Add your first one.</span>'}</div>
     <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
@@ -232,7 +247,7 @@ function crop(img) {
   view.innerHTML = `<h1>Fit the figure in the frame</h1><div class="stage" id="stage"><canvas></canvas></div>
     <label style="margin-top:12px">Zoom<input type="range" id="zoom" min="0" max="100" value="0"></label>
     <div class="row"><button class="btn alt" style="background:var(--card)" id="back">Different photo</button><button class="btn" id="go">Find it</button></div><p id="stat" class="soft" role="status" style="margin-top:12px"></p>`;
-  warm();
+  inkAlign(); warm();
   const stage = $('#stage'), cv = $('canvas', stage), g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
   const W = stage.clientWidth, H = stage.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
   const fh = Math.min(H - 36, (W - 36) / ratio), fw = fh * ratio, fx = (W - fw) / 2, fy = (H - fh) / 2;
@@ -306,7 +321,7 @@ function wireAccount() {
   });
 }
 function settings() {
-  view.innerHTML = `<h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user() ? 'Your account already keeps a copy. A backup file is a spare.' : 'Your figures and photos are saved only on this device.'} Save a backup to Files or iCloud Drive now and then, and before switching phones.</p><div class="row"><button class="btn" id="out">Make a backup</button><label class="btn alt">Restore a backup<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : 'No backup made yet'}</p></div>
+  view.innerHTML = `<h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user() ? 'Your account already keeps a copy. A backup file is a spare.' : 'Your figures and photos are saved only on this device.'} Save a backup to Files or iCloud Drive now and then, and before switching phones.</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : 'No backup made yet'}</p></div>
   <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official stores use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
   <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. ${account.available ? 'Scans never leave your device. Your collection only leaves it if you sign in.' : 'Nothing you save or scan leaves your device.'}</p><p><b>Made for Amanda He</b></p></div>`;
   wireAccount();
@@ -333,13 +348,14 @@ document.addEventListener('click', (e) => {
   else if (d.tab) { ui.tab = d.tab; collection(); }
   else if (d.cat) { setCat(d.cat); render(true); }
   else if ('flip' in d) { lightsOff = false; setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
-  else if ('lights' in d) { lightsOff = !lightsOff; setTheme(); const keep = $('#mascot'); home(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus(); }
+  else if ('lights' in d) { lightsOff = !lightsOff; setTheme(); const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus(); }
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
   ({ home, collection, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  inkAlign();
   if (stay !== true) { scrollTo(0, 0); entrance(); } else view.classList.remove('enter');
 }
 const ORDER = ['home', 'collection', 'scan', 'sets', 'settings']; let at = 0;
@@ -347,12 +363,15 @@ function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
   if (!document.startViewTransition || calm.matches) return render();
   document.documentElement.dataset.dir = back ? 'back' : 'on';
-  document.startViewTransition(() => render()).finished.catch(() => {});
+  const v = document.startViewTransition(() => render());
+  v.ready.catch(() => {}); v.finished.catch(() => {}); // a quick second tap skips the first animation
 }
 async function loadMine() {
   items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
 }
 async function boot() {
+  // Another site showing Shelfie inside its own page could trick someone into tapping things.
+  if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
   try {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
     for (const s of catalog) for (const f of s.figs) { seriesOf.set(f.id, s); figOf.set(f.id, f); }
@@ -370,5 +389,3 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); });
 }
 boot();
-  // Another site showing Shelfie inside its own page could trick someone into tapping things.
-  if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
