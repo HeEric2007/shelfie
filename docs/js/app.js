@@ -327,7 +327,10 @@ function results(canvas, scores) {
   view.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="${shot.thumb}" alt="Your photo" style="height:104px;border-radius:16px"><h1 style="margin:0">Is this it?</h1></div>
     <div id="hits"></div><label style="margin-top:26px">Not here? Pick the set<select id="only"><option value="">Any set</option>${group('smiski')}${group('sonny')}</select></label><p style="margin-top:26px" class="row"><button class="btn alt" style="background:var(--card)" id="again">Scan again</button><a class="btn alt" style="background:var(--card)" href="#sets">Search by name</a></p>`;
   const card = ([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`;
-  const fill = (only) => { const [best, ...rest] = scores.filter(([id]) => !only || id.startsWith(only + '--')).slice(0, 10); $('#hits').innerHTML = `<div class="best">${card(best)}</div>${rest.length ? `<h2>Or one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
+  // Some figures came out twice and look almost the same. No photo can tell those apart, so both are shown.
+  const plainId = (id) => id.replace(/-until-\d+(?=--)/, '');
+  const fill = (only) => { const [best, ...more] = scores.filter(([id]) => !only || id.startsWith(only + '--')), twin = more.find(([id]) => plainId(id) === plainId(best[0])), rest = more.filter((x) => x !== twin).slice(0, 9);
+    $('#hits').innerHTML = `${twin ? `<div class="best two"><p>This one was released twice and looks almost the same. Which do you have?</p>${card(best)}${card(twin)}</div>` : `<div class="best">${card(best)}</div>`}${rest.length ? `<h2>Or one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
   fill(''); entrance(); $('#only').onchange = (e) => { fill(e.target.value); entrance(); }; $('#again').onclick = scan;
   $('#hits').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
   scrollTo(0, 0);
