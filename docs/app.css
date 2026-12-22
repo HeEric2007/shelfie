@@ -153,6 +153,7 @@ a,button,label,input,select,textarea{touch-action:manipulation}
 button,nav,.btn,.seg,.grip,#splash{-webkit-user-select:none;user-select:none}img{-webkit-touch-callout:none}
 html:has(dialog[open]){overflow:hidden}
 @media(max-width:859px){#tabs{transition:transform .25s var(--out),visibility .25s}.typing #tabs{transform:translate(-50%,140px);visibility:hidden}}
+#strip{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);z-index:40;background-color:var(--page,#0c0f0c)}
 /* ---- opening ---- */
 #splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);background:radial-gradient(ellipse 75% 60% at 50% 46%,var(--hi) 0,var(--hi) 22%,var(--edge) 100%);animation:lift .4s 15s forwards}
 #splash.off{animation:lift .45s forwards;pointer-events:none}@keyframes lift{to{opacity:0;visibility:hidden}}

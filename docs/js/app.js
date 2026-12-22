@@ -73,11 +73,17 @@ function wirePlots(root) {
 /* ---------- Home ---------- */
 const lightsOut = () => 'dark' in document.documentElement.dataset;
 function setLights(out) { document.documentElement.toggleAttribute('data-dark', out); try { localStorage.setItem('shelfie-lights', out ? 'off' : 'on'); } catch { /* private tab: lasts until it closes */ } setTheme(); }
-let no3d = false, figureShown = null;
+let no3d = false, figureShown = null, painted = '', repaint;
 function setTheme() {
   document.body.dataset.theme = ui.cat;
-  const page = lightsOut() ? (ui.cat === 'sonny' ? '#5f3341' : '#0c0f0c') : ui.cat === 'sonny' ? '#f8a9b8' : '#bdd673', was = $('meta[name=theme-color]'); document.documentElement.style.setProperty('--page', page);
-  if (was.content !== page) { const now = was.cloneNode(); now.content = page; was.replaceWith(now); } // iPhones only recolour the strip behind the clock for a new tag
+  const cat = $('#splash') ? 'smiski' : ui.cat, page = lightsOut() ? (cat === 'sonny' ? '#5f3341' : '#0c0f0c') : cat === 'sonny' ? '#f8a9b8' : '#bdd673';
+  document.documentElement.style.setProperty('--page', page);
+  // Newer iPhones colour the area behind the clock from whatever is fixed to the top of the page, and older ones from the
+  // theme-color tag. Both hold on to the old colour unless they see a new element, so each change swaps in fresh ones.
+  if (page === painted) return; painted = page;
+  const was = $('meta[name=theme-color]'), tag = was.cloneNode(); tag.content = page; was.replaceWith(tag);
+  const swap = () => { const old = $('#strip'), now = old.cloneNode(); now.style.backgroundColor = page; old.replaceWith(now); };
+  swap(); clearTimeout(repaint); repaint = setTimeout(swap, 800); // once more when the page has finished fading
 }
 function setCat(c) { ui.cat = c; db.setKV('home', c).catch(() => {}); setTheme(); }
 // Keeps the 3D canvas in place so the figure can animate through the switch.
@@ -637,7 +643,7 @@ const updated = (() => { try { return !!sessionStorage.getItem('updated'); } cat
 async function curtain() {
   const wait = (ms) => new Promise((ok) => setTimeout(ok, Math.max(0, ms))), el = $('#splash'); if (!el) return;
   await Promise.all([wait((updated ? 0 : 3000) - performance.now()), Promise.race([figureShown, wait(5000)])]);
-  el.classList.add('off'); entrance(); setTimeout(() => el.remove(), 500);
+  el.classList.add('off'); entrance(); setTimeout(() => { el.remove(); setTheme(); }, 500);
 }
 // While typing, the tab bar would sit on top of the form, so it steps aside.
 if (matchMedia('(pointer:coarse)').matches) {
