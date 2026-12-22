@@ -66,6 +66,7 @@ To add a friend, you both need an account. In **Profile**, tap **Friends**, type
 - **Compare shelves:** open a friend's profile to see what you both have, what only one of you has, and who's closer to finishing each set.
 - **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
 - **Taste match:** a friend's profile shows how alike your collections are.
+- **Group shelf:** see what you and your friends have together, who has what, and which figures nobody has found yet.
 - **Birthdays:** add yours in **Edit profile** and friends get a reminder two weeks before. It's only a month and day, never a year.
 - **Badges:** earn them as your shelf grows. These work without an account.
 - **Notes:** leave a ready-made note, like "Cutest shelf ever".

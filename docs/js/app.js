@@ -537,8 +537,8 @@ function editProfile(note = '') {
 
 // What the friend features may use from here.
 const setOf = new Map();
-Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, quickAdd, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
-Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog }).map(([k, get]) => [k, { get }])));
+Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, quickAdd, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
 const handleField = (v) => `<label>Username<input name="handle" maxlength="21" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="like amanda_22" value="${esc(v)}"></label>`;
@@ -661,7 +661,7 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 45e3) runSync(); }, friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id === 'group' && canSocial() && friends) features.groupPage(view); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 45e3) runSync(); }, friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
