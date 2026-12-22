@@ -5,9 +5,10 @@ import * as compare from './compare.js';
 import * as race from './race.js';
 import * as trade from './trade.js';
 import * as gift from './gift.js';
+import * as unbox from './unbox.js';
 import * as feed from './feed.js';
 
-const all = [compare, race, trade, gift, feed];
+const all = [compare, race, trade, gift, unbox, feed];
 export const draw = (place, ...a) => all.map((f) => f[place]?.(...a) ?? '').join('');
 export const wire = (root, p) => { for (const f of all) f.wire?.(root, p); };
 export const wireSheet = (root, i) => { for (const f of all) f.wireSheet?.(root, i); };
