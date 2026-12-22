@@ -15,21 +15,25 @@ Without keys everything else works. Each figure links to eBay and Mercari listin
 
 eBay's API license limits how its data may be used, including for pricing tools. Read it before using this for anything beyond a personal collection.
 
-## Turn on accounts (free, one time)
+## Accounts
 
-This adds a sign-in under Settings that keeps the collection online and in step across devices. It uses Firebase's free Spark plan, which needs no card.
+Sign-in uses Firebase's free Spark plan, which needs no card. This site uses the project `shelfie-e14d4f`.
 
-1. Create a project at <https://console.firebase.google.com>. Google Analytics can stay off.
-2. **Authentication > Sign-in method:** enable **Email/Password**.
-3. **Firestore Database:** create one in production mode. In **Rules**, paste everything from [firestore.rules](firestore.rules) and publish.
-4. **Project settings > General > Your apps:** add a web app. Copy its `apiKey` and `projectId` into [docs/js/account-config.js](docs/js/account-config.js) and push. Both are public identifiers, not secrets.
-5. In [README.md](README.md), update "Can anyone see my collection?" and "Keep it safe" to mention accounts.
-6. After making the account, turn off new sign-ups in **Authentication > Settings > User actions** so nobody else uses the free quota.
+**After making the accounts you need, close sign-ups** so strangers can't use up the free quota: in the [Firebase console](https://console.firebase.google.com/project/shelfie-e14d4f/authentication/settings), open **Authentication > Settings > User actions** and turn off **Enable create (sign-up)**. Existing accounts keep working.
+
+To use your own project instead:
+
+1. Create one at <https://console.firebase.google.com>, with a Firestore database and a web app.
+2. Put its id in `.firebaserc`, and its `apiKey` and `projectId` in [docs/js/account-config.js](docs/js/account-config.js). Both are public identifiers, not secrets. [firestore.rules](firestore.rules) is what protects the data.
+3. Run `npx firebase-tools login`, then `npx firebase-tools deploy --only firestore:rules,auth`.
+
+Leave both values in `account-config.js` empty to hide accounts.
 
 ## Work on it
 
 ```
 npm start            # http://localhost:8080
 npm test
+npm run test:rules   # attacks the database rules in an emulator (needs Java 25+)
 npm install && npm run catalog   # pull new sets from the official sites
 ```

@@ -12,7 +12,13 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 2. Tap **Share**, then **Add to Home Screen**.
 3. Open Shelfie from the new icon.
 
-Do this **before** you add any figures. Safari and the Home Screen app save separately, so figures added in Safari won't show up in the app.
+Do this **before** you add any figures. Safari and the Home Screen app save separately, so figures added in Safari won't show up in the app unless you sign in.
+
+## Make an account
+
+Open **Settings**, type your email and a password of at least 8 characters, and tap **Create account**. Your collection is then saved online too. Sign in on another phone or computer to see it there.
+
+An account is optional. Without one, everything stays on your phone.
 
 ## Add your figures
 
@@ -36,13 +42,15 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 ## Keep it safe
 
-Your collection is saved on your phone. Go to **Settings > Make a backup** now and then, and always before switching phones. To bring it back, choose **Restore a backup** and pick the file.
+**With an account,** your collection saves itself online whenever you have a connection. On a new phone, just sign in.
+
+**Without an account,** it's only on your phone. Go to **Settings > Back up** now and then, and always before switching phones. To bring it back, tap **Restore** and pick the file.
 
 ## Questions
 
-**Can anyone see my collection?** No. Your figures and photos stay on your device, and scanning happens there too.
+**Can anyone see my collection?** Other people can't. Without an account, your figures and photos stay on your device. With one, a copy is stored online with Google Firebase, and only your sign-in can open it. Whoever runs the site can technically see what's stored there, but not your password. Photos you scan are matched on your phone; one is only saved if you add the figure.
 
-**Does it work offline?** Yes, once you've opened it. Scanning works offline after your first scan. Pictures you haven't seen yet need a connection.
+**Does it work offline?** Yes, once you've opened it. Scanning works offline after your first scan, and changes sync once you're back online. Pictures you haven't seen yet need a connection.
 
 **A figure isn't listed. What do I do?** In **Sets**, scroll to the bottom and tap **Add a figure that isn't listed**.
 
