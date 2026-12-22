@@ -64,7 +64,25 @@ const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator
   ? '<div class="note"><p><b>Put this on your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from there. Figures saved here in Safari will not show up in the Home Screen app.</p></div>' : '');
 
 const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist']], ui.tab);
-function collection() { ui.tab === 'wish' ? wishlist() : setsPage(); }
+function collection() {
+  if (ui.tab === 'wish') return wishlist();
+  const { total, priced, count } = totalOf(items, prices), cost = costOf(items, prices);
+  let list = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
+  const worth = (i) => valueOf(i, prices)?.each ?? -1;
+  list.sort({ new: (a, b) => b.added - a.added, value: (a, b) => worth(b) - worth(a), name: (a, b) => nameOf(a).localeCompare(nameOf(b)) }[ui.sort]);
+  const due = items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
+  view.innerHTML = `${installNote()}<h1>My collection</h1>${ownWish()}` + (!items.length
+    ? `<div class="empty">${GHOST}<p><b>No figures yet</b></p><p class="soft">Scan one, or tick off the ones you own in Sets.</p><div class="row"><a class="btn" href="#scan">Scan a figure</a><a class="btn alt" href="#sets">Browse sets</a></div></div>`
+    : `<div class="chart"><h2>Worth today</h2><div class="worth" style="margin:2px 0 0"><div class="big">${usd(total)}</div><div class="small soft">${[priced < count ? `${count - priced} without a price yet` : '', priceNote()].filter(Boolean).join('. ')}</div></div>${plot(history, 'Collection value') || '<p class="small soft" style="margin:12px 0 0">Your value graph starts here. It adds a point each day you open the app.</p>'}</div>
+    <div class="tiles"><div><b>${count}</b><span>Figure${count === 1 ? '' : 's'}</span></div><div><b>${cost.paid == null ? 'Not set' : usd(cost.paid)}</b><span>Paid</span></div><div><b>${cost.gain == null ? 'Not set' : `${cost.gain < 0 ? '−' : '+'}${usd(Math.abs(cost.gain))}`}</b><span>Up or down</span></div></div>
+    ${cost.known < count ? `<p class="small soft">${cost.known ? `Paid covers ${cost.known} of ${count} figures.` : 'Open a figure to add what you paid for it.'}</p>` : ''}
+    ${due ? '<div class="note"><p>Your collection is only saved on this device. <a href="#settings"><b>Make a backup</b></a></p></div>' : ''}
+    ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
+    <label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label>
+    <div class="shelf">${list.map((i) => { const v = valueOf(i, prices); return `<button class="fig" data-item="${esc(i.id)}"><span class="pic">${pic(i.thumb || figOf.get(i.figId)?.img)}</span>${i.qty > 1 ? `<span class="tag">×${i.qty}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>`; }).join('')}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
+  if ($('#sort')) { $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; collection(); }; }
+  wirePlots(view);
+}
 
 /* ---------- Series and wishlist ---------- */
 const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${pic(owned(f.id)?.thumb || f.img)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
