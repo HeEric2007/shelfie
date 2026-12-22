@@ -16,8 +16,13 @@ test('catalogue ids are unique and every figure has a name', () => {
 test('fingerprints line up with the catalogue', () => {
   const fp = JSON.parse(readFileSync('docs/data/fingerprints.json'));
   const want = series.flatMap((s) => s.figs.filter((f) => f.img).map((f) => f.id));
-  assert.deepEqual(fp.items.map((i) => i[0]), want);
+  // Scanning matches by id, so only the figures have to agree, not the order the sets are shown in.
+  assert.deepEqual(fp.items.map((i) => i[0]).sort(), want.slice().sort()); assert.equal(new Set(want).size, want.length);
   for (const f of ['fingerprints.bin', 'fingerprints-2.bin']) assert.equal(readFileSync(`docs/data/${f}`).length, want.length * fp.dim);
+});
+test('every set has a place in the release order', () => {
+  const order = Object.keys(JSON.parse(readFileSync('tools/release-order.json')));
+  assert.deepEqual(series.map((s) => s.id), order);
 });
 test('accepts normal single-figure listings', () => {
   assert.ok(m('Smiski Bed Series - Sleepy Glow in the Dark Figure', 'sm-bed-series', 'Sleepy'));

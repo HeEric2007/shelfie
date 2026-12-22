@@ -148,10 +148,13 @@ function collection() {
 const setPic = (s) => `img/sets/${s.id}.webp${s.pic > 1 ? `?${s.pic}` : ''}`;
 const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${cardPic(owned(f.id), f)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
 function setsPage() {
-  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search figures or sets" value="${esc(ui.q)}"></label><div id="list"></div>`;
+  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
   $('#q').oninput = (e) => { ui.q = e.target.value; fill(); };
+  // The catalog is in release order, oldest first.
+  $('#order').onclick = async () => { ui.newest = !ui.newest; fill(); entrance(); await db.setKV('newestSets', ui.newest); };
   function fill() {
-    const q = plain(ui.q), mine = catalog.filter((s) => s.brand === ui.cat);
+    $('#order').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>${ui.newest ? 'Newest' : 'Oldest'} first`;
+    const q = plain(ui.q), mine = catalog.filter((s) => s.brand === ui.cat); if (ui.newest) mine.reverse();
     if (q) {
       const hits = mine.flatMap((s) => s.figs.filter((f) => q.split(' ').every((w) => plain(`${f.name} ${s.name}`).includes(w))).map((f) => [f, s]));
       $('#list').innerHTML = hits.length ? `<div class="shelf">${hits.slice(0, 60).map(([f, s]) => figCard(f) + `<small>${esc(s.name)}</small></button>`).join('')}</div>` : `<p class="soft">Nothing matches. <button class="btn alt" data-custom>Add it by hand</button></p>`;
@@ -666,7 +669,7 @@ function go() {
 }
 const met = new Set(); // pages opened since the app started
 async function loadMine() {
-  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
+  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); ui.newest = await db.getKV('newestSets', false); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
 }
 // The opening animation stays up for at least 3 seconds, and until the home figure is ready.
 const updated = (() => { try { return !!sessionStorage.getItem('updated'); } catch { return false; } finally { try { sessionStorage.removeItem('updated'); } catch { /* fine */ } } })(); // reopened by itself for a new version

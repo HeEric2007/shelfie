@@ -1,6 +1,6 @@
 // Rebuilds docs/data/catalog.json from the official Smiski and Sonny Angel sites.
 // Run: node tools/build-catalog.mjs
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
 
 const SA = 'https://www.sonnyangel.com';
 const SONNY_PAGES = [
@@ -111,6 +111,11 @@ for (const s of series) {
     f.id = id;
   }
 }
+// Oldest release first. A new set goes last until it gets a line in release-order.json. Dates there come from the official
+// news pages, or from when the official pictures were posted. An empty date means the order is a best guess.
+const order = Object.keys(JSON.parse(await readFile(new URL('release-order.json', import.meta.url)))), place = (s) => { const i = order.indexOf(s.id); return i < 0 ? order.length : i; };
+for (const s of series) if (!order.includes(s.id)) console.warn(`! ${s.id} is not in tools/release-order.json yet`);
+series.sort((a, b) => place(a) - place(b));
 await mkdir('docs/data', { recursive: true });
 await writeFile('docs/data/catalog.json', JSON.stringify({ built: new Date().toISOString().slice(0, 10), series }));
 const n = (b) => series.filter((s) => s.brand === b).reduce((a, s) => a + s.figs.length, 0);
