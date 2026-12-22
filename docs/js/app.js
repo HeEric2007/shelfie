@@ -71,11 +71,13 @@ function wirePlots(root) {
   });
 }
 /* ---------- Home ---------- */
-let lightsOff = false, no3d = false, figureShown = null;
+const lightsOut = () => 'dark' in document.documentElement.dataset;
+function setLights(out) { document.documentElement.toggleAttribute('data-dark', out); try { localStorage.setItem('shelfie-lights', out ? 'off' : 'on'); } catch { /* private tab: lasts until it closes */ } setTheme(); }
+let no3d = false, figureShown = null;
 function setTheme() {
-  const dark = lightsOff && ui.cat === 'smiski' && ['', '#home'].includes(location.hash);
-  document.body.dataset.theme = ui.cat; dark ? (document.body.dataset.dark = '') : delete document.body.dataset.dark;
-  $('meta[name=theme-color]').content = dark ? '#08130c' : ui.cat === 'sonny' ? '#f9b3c0' : '#c5db82';
+  document.body.dataset.theme = ui.cat;
+  const page = lightsOut() ? '#0c0a0d' : ui.cat === 'sonny' ? '#f8a9b8' : '#bdd673', was = $('meta[name=theme-color]'); document.documentElement.style.setProperty('--page', page);
+  if (was.content !== page) { const now = was.cloneNode(); now.content = page; was.replaceWith(now); } // iPhones only recolour the strip behind the clock for a new tag
 }
 function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
 // Keeps the 3D canvas in place so the figure can animate through the switch.
@@ -102,10 +104,10 @@ function home() {
   view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
     <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
-    <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
+    <div class="go"><button class="pill" data-lights><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOut() ? 'Lights on' : 'Lights off'}</button></div></section>`;
   roll($('.nums b'), ui.cat, total);
   if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
-  else figureShown = import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
+  else figureShown = import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOut() && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
 }
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
@@ -531,7 +533,7 @@ async function codesCard() {
   try { codeList = await listCodes(); if (!$('#codes')?.contains(document.activeElement)) draw(); } catch { /* offline: the card shows next time */ }
 }
 function settings() {
-  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup (optional)</h2><p>${account.user() ? 'You don’t need this. Your account already keeps a copy online, and this just makes a spare file.' : 'You don’t need this day to day. Everything saves on this phone by itself. A backup is a spare copy you can keep in Files or iCloud Drive, or use to move to a new phone.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
+  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Look</h2><button class="btn alt wide" data-lights>${lightsOut() ? 'Turn the lights on' : 'Turn the lights off'}</button></div><div class="note"><h2 style="margin-top:0">Backup (optional)</h2><p>${account.user() ? 'You don’t need this. Your account already keeps a copy online, and this just makes a spare file.' : 'You don’t need this day to day. Everything saves on this phone by itself. A backup is a spare copy you can keep in Files or iCloud Drive, or use to move to a new phone.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
   <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official stores use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
   <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. ${account.available ? 'Scans never leave your device. Your collection only leaves it if you sign in.' : 'Nothing you save or scan leaves your device.'}</p><p><b>Made for Amanda He</b></p></div>`;
   wireAccount();
@@ -557,8 +559,8 @@ document.addEventListener('click', (e) => {
   else if (d.brand) { ui.brand = d.brand; collection(); }
   else if (d.tab) { ui.tab = d.tab; collection(); }
   else if (d.cat) { setCat(d.cat); render(true); }
-  else if ('flip' in d) { lightsOff = false; setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
-  else if ('lights' in d) { lightsOff = !lightsOff; setTheme(); const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus(); }
+  else if ('flip' in d) { setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
+  else if ('lights' in d) { setLights(!lightsOut()); if ($('.home')) { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus({ preventScroll: true }); } else settings(); }
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');

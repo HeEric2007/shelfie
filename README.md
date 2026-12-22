@@ -71,7 +71,10 @@ Friends never see your prices, notes or photos. To hide your shelf or wishlist t
 
 **A figure isn't listed. What do I do?** In **Sets**, scroll to the bottom and tap **Add a figure that isn't listed**.
 
-**What's on the home page?** Tap the 3D figure to make it hop, drag to spin it, and use the arrows to switch. Try **Lights off** on the green one.
+**What's on the home page?** Tap the 3D figure to make it hop, drag to spin it, and use the arrows to switch.
+**Can I make it bright instead of dark?** Yes. Tap **Lights on** on the home page, or open **Profile**, tap the settings button and look under **Look**. The whole app remembers it.
+
+**There's a coloured strip behind the clock.** Remove Shelfie from your Home Screen and add it again. If you don't have an account, make a backup first, because removing it can delete what's saved on the phone.
 
 ---
 
