@@ -1,12 +1,12 @@
 @property --hi{syntax:"<color>";inherits:true;initial-value:#fff1ee}
 @property --edge{syntax:"<color>";inherits:true;initial-value:#f8a9b8}
 *{box-sizing:border-box}
-html{color-scheme:light;background:var(--page,#f8a9b8)}html[data-dark]{color-scheme:dark;--page:#0c0a0d}
+html{color-scheme:light;background:var(--page,#f8a9b8)}html[data-dark]{color-scheme:dark}
 body{--card:#fff;--glass:rgba(255,255,255,.5);--hi:#fff1ee;--edge:#f8a9b8;--ink:#3a1220;--soft:#6e2f42;--line:#eec3cb;--ledge:#fff;--ledge2:#eb8ea1;--cherry:#c4284f;--on-cherry:#fff;--glow:#ffd9df;--field:#fff0f1;--series:#c4284f;--fill:#e0607f;--bad:#a3123a;--bar:rgb(255,255,255);--tab:#fff}
-body[data-theme=smiski]{--hi:#fbffe6;--edge:#bdd673;--ink:#1f2c0c;--soft:#42541f;--line:#d3e0a8;--ledge2:#93b144;--cherry:#456f12;--glow:#e6f3b4;--field:#f5fadf;--series:#456f12;--fill:#86a92e}
-/* Lights off. Both looks share one edge colour, so the strip behind the clock always matches. */
-[data-dark] body{--card:#2a1722;--glass:rgba(255,255,255,.09);--hi:#4a1f33;--edge:#0c0a0d;--ink:#ffeaf0;--soft:#dba9b8;--line:#573443;--ledge:#6d4052;--ledge2:#3a1f2c;--cherry:#ff86a5;--on-cherry:#2b0a16;--glow:#8a3c56;--field:#3b2230;--series:#ff9ab4;--fill:#ff86a5;--bad:#ff9d9d;--bar:rgb(42,23,34);--tab:#4d2b3b}
-[data-dark] body[data-theme=smiski]{--card:#16281b;--hi:#1f4029;--ink:#e9fbdc;--soft:#a9c79e;--line:#35513b;--ledge:#46694c;--ledge2:#213a28;--cherry:#9be36f;--on-cherry:#0b1a0c;--glow:#3f6f40;--field:#203826;--series:#a5e57c;--fill:#9be36f;--bar:rgb(22,40,27);--tab:#2c4a33}
+body[data-theme=smiski],#splash{--hi:#fbffe6;--edge:#bdd673;--ink:#1f2c0c;--soft:#42541f;--line:#d3e0a8;--ledge2:#93b144;--cherry:#456f12;--glow:#e6f3b4;--field:#f5fadf;--series:#456f12;--fill:#86a92e}
+/* Lights off. Sonny Angel stays pink, turned down to a dusky rose. Smiski goes dark, because they glow. */
+[data-dark] body{--card:#74404f;--glass:rgba(255,255,255,.12);--hi:#8a4d60;--edge:#5f3341;--ink:#fff3f5;--soft:#f3cbd4;--line:#9b6474;--ledge:#c48796;--ledge2:#824b5a;--cherry:#ffb0c2;--on-cherry:#43121f;--glow:#a5566c;--field:#643643;--series:#ffc0ce;--fill:#ffb0c2;--bad:#ffd0c4;--bar:rgb(116,64,79);--tab:#955467}
+[data-dark] body[data-theme=smiski],[data-dark] #splash{--card:#16281b;--glass:rgba(255,255,255,.09);--hi:#1f4029;--edge:#0c0f0c;--bad:#ff9d9d;--ink:#e9fbdc;--soft:#a9c79e;--line:#35513b;--ledge:#46694c;--ledge2:#213a28;--cherry:#9be36f;--on-cherry:#0b1a0c;--glow:#3f6f40;--field:#203826;--series:#a5e57c;--fill:#9be36f;--bar:rgb(22,40,27);--tab:#2c4a33}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 75% 60% at 50% 46%,var(--hi) 0,var(--hi) 22%,var(--edge) 100%);transition:opacity .3s}
 html{-webkit-text-size-adjust:100%;overflow-x:clip}body{overflow-x:clip}
 body{margin:0;min-height:100dvh;background:var(--edge);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -50,7 +50,7 @@ label{display:block;font-weight:650;font-size:14px;margin-bottom:12px}label.btn{
 .note{background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:16px}.note p:last-child{margin:0}
 .empty{text-align:center;padding:34px 12px}.empty .ghost{width:70px}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:92dvh;border-radius:26px 26px 0 0;background:var(--card);color:var(--ink);overscroll-behavior:contain}
-dialog::backdrop{background:rgba(10,18,32,.55)}
+dialog::backdrop{background:rgba(24,10,16,.6)}
 @media(min-width:640px){dialog{margin:auto;border-radius:26px}}
 .in{padding:0 18px}
 .grip{position:sticky;top:0;z-index:3;height:60px;display:flex;justify-content:center;background:var(--card);touch-action:none;cursor:grab;outline:0}.grip>i{width:40px;height:5px;border-radius:3px;background:var(--line);margin-top:9px}

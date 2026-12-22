@@ -76,7 +76,7 @@ function setLights(out) { document.documentElement.toggleAttribute('data-dark', 
 let no3d = false, figureShown = null;
 function setTheme() {
   document.body.dataset.theme = ui.cat;
-  const page = lightsOut() ? '#0c0a0d' : ui.cat === 'sonny' ? '#f8a9b8' : '#bdd673', was = $('meta[name=theme-color]'); document.documentElement.style.setProperty('--page', page);
+  const page = lightsOut() ? (ui.cat === 'sonny' ? '#5f3341' : '#0c0f0c') : ui.cat === 'sonny' ? '#f8a9b8' : '#bdd673', was = $('meta[name=theme-color]'); document.documentElement.style.setProperty('--page', page);
   if (was.content !== page) { const now = was.cloneNode(); now.content = page; was.replaceWith(now); } // iPhones only recolour the strip behind the clock for a new tag
 }
 function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
