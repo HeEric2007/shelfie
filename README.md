@@ -61,6 +61,7 @@ To add a friend, you both need an account. In **Profile**, tap **Friends**, type
 
 - **Activity:** see when friends add figures or finish a set, and react with ❤️, ⭐ or 😭.
 - **Trades:** open a figure you own and tap **Offer for trade**. Shelfie tells you when a friend has a spare you want, or wants one of yours.
+- **Gifts:** on a friend's wishlist, tap **I'm getting this**, so nobody else buys the same one. They can't see it.
 
 A red dot on **Profile** means something new is waiting. Shelfie doesn't send notifications.
 
