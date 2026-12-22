@@ -47,6 +47,8 @@ jobs:
           FORCE: ${{ inputs.force && '1' || '' }}
         run: node tools/fetch-prices.mjs
       - run: node --test tests/*.test.mjs
+      - name: Mark this version, so phones notice it
+        run: node tools/stamp.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
