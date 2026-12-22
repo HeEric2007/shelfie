@@ -27,10 +27,14 @@ function roll(el, key, to) {
 // Marks a freshly opened view so its pieces animate in once, not on every small refresh.
 function entrance(root = view) { root.classList.remove('enter'); if (calm.matches) return; void root.offsetWidth; root.classList.add('enter'); root.querySelectorAll('.shelf .fig').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 14))); root.querySelectorAll('.series').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 10))); }
 let toastTimer;
-function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); }
-const pic = (src) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : GHOST);
+function toast(t) { const e = $('#toast'); e.textContent = t; if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); void e.offsetWidth; } e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); } // a popover, so it is not hidden behind an open figure
+const pic = (src, own) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async"${own ? ' class="own"' : ''}>` : GHOST);
+const usesOwn = (i) => !!i?.thumb;
+const cardPic = (i, f) => pic(usesOwn(i) ? i.thumb : (f || figOf.get(i?.figId))?.img, usesOwn(i));
+// Finishes the last row, so the shelf board runs all the way across.
+const gaps = (n) => { const c = innerWidth >= 560 ? 5 : 3; return '<span class="gap" aria-hidden="true"></span>'.repeat((c - (n % c)) % c); };
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.outerHTML = GHOST; }, true);
-const seg = (name, opts, cur) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button data-${name}="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+const seg = (name, opts, cur) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button type="button" data-${name}="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
 
 /* ---------- Shelf ---------- */
 const checked = () => priceNote().replace(/^eBay asking prices(, | are )/, '');
@@ -121,14 +125,14 @@ function collection() {
     ${due ? '<div class="note"><p>Want a spare copy of your collection? It’s optional. <a href="#settings"><b>See backup</b></a></p></div>' : ''}
     ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
     <label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label>
-    <div class="shelf">${list.map((i) => { const v = valueOf(i, prices); return `<button class="fig" data-item="${esc(i.id)}"><span class="pic">${pic(i.thumb || figOf.get(i.figId)?.img)}</span>${i.qty > 1 ? `<span class="tag">×${i.qty}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>`; }).join('')}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
+    <div class="shelf">${list.map((i) => { const v = valueOf(i, prices); return `<button class="fig" data-item="${esc(i.id)}"><span class="pic">${cardPic(i)}</span>${i.qty > 1 ? `<span class="tag">×${i.qty}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>`; }).join('')}${gaps(list.length)}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
   roll($('.big', view), 'all', total);
   if ($('#sort')) { $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; collection(); }; }
   wirePlots(view);
 }
 
 /* ---------- Series and wishlist ---------- */
-const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${pic(owned(f.id)?.thumb || f.img)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
+const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${cardPic(owned(f.id), f)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
 function setsPage() {
   view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search figures or sets" value="${esc(ui.q)}"></label><div id="list"></div>`;
   $('#q').oninput = (e) => { ui.q = e.target.value; fill(); };
@@ -145,7 +149,7 @@ function setsPage() {
 }
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
-  view.innerHTML = `<p><a href="#sets">‹ All sets</a></p><h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a><h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
 }
 function wishlist() {
   const l = [...wish].filter((id) => figOf.has(id));
@@ -153,9 +157,19 @@ function wishlist() {
 }
 
 /* ---------- Figure sheet ---------- */
+// Pull the top of the sheet down to close it.
+function dragClose() {
+  const g = $('#grip'); let y0 = null, t0 = 0, dy = 0;
+  g.onpointerdown = (e) => { if (e.target.closest('button') || innerWidth >= 640) return; y0 = e.clientY; t0 = performance.now(); dy = 0; g.setPointerCapture(e.pointerId); sheet.style.animation = 'none'; sheet.style.transition = 'none'; };
+  g.onpointermove = (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = `translateY(${dy}px)`; };
+  g.onpointerup = g.onpointercancel = () => {
+    if (y0 === null) return; y0 = null; sheet.style.animation = ''; sheet.style.transition = '';
+    if (dy > 110 || dy / (performance.now() - t0) > 0.6) close(); else { sheet.style.animation = 'none'; sheet.style.transition = 'transform .3s var(--out)'; sheet.style.transform = ''; }
+  };
+}
 function close() {
   if (!sheet.open || sheet.classList.contains('out')) return;
-  const done = () => { sheet.classList.remove('out'); if (sheet.open) sheet.close(); };
+  sheet.style.animation = ''; const done = () => { if (sheet.open) sheet.close(); sheet.classList.remove('out'); sheet.style.transform = sheet.style.transition = ''; };
   if (calm.matches) return done();
   sheet.classList.add('out'); setTimeout(done, 210);
 }
@@ -174,25 +188,31 @@ async function openSheet({ item, figId, photo, custom }) {
   const have = !!item, fig = figOf.get(item?.figId || figId), s = fig && seriesOf.get(fig.id);
   const i = item || { id: crypto.randomUUID(), figId: fig?.id || null, name: '', brand: s?.brand || ui.cat, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), thumb: null };
   let shot = photo || null;
-  const big = shot?.full || (have && await db.photo(i.id)) || fig?.img;
+  let own = shot?.full || (have && ((await db.photo(i.id)) || i.thumb)) || null;
   const n = (v) => (v == null ? '' : v);
-  sheet.innerHTML = `<form class="in" method="dialog" novalidate><button type="button" class="x" data-close aria-label="Close">×</button>
-    <div class="hero" id="hero">${pic(big)}</div>
+  sheet.innerHTML = `<div class="grip" id="grip" tabindex="-1"><i></i><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><form class="in" method="dialog" novalidate>
+    <div class="hero" id="hero"></div>
     ${fig ? `<h1 style="margin:0">${esc(fig.name)}</h1><p class="soft">${BRAND[s.brand]}, ${esc(s.name)}</p>` : `<h1>${have ? esc(i.name) : 'Add a figure'}</h1><label>Name<input name="name" maxlength="80" required value="${esc(i.name)}"></label><label>Type<select name="brand"><option value="smiski">Smiski</option><option value="sonny" ${i.brand === 'sonny' ? 'selected' : ''}>Sonny Angel</option></select></label>`}
     ${fig || have ? priceBox(i, fig, s, have) : ''}
     ${have && photo ? '<p><b>You already have this one.</b> Raise “How many” if this is a duplicate.</p>' : ''}
-    <div class="row"><label>How many<input name="qty" type="number" inputmode="numeric" min="1" max="99" value="${i.qty}"></label><label>I paid, each ($)<input name="paid" type="text" inputmode="decimal" placeholder="Optional" value="${n(i.paid)}"></label></div>
+    <div class="row"><div class="field"><span id="qtyl">How many</span><div class="step"><button type="button" data-step="-1" aria-label="One less">−</button><input name="qty" type="text" inputmode="numeric" maxlength="2" aria-labelledby="qtyl" value="${i.qty}"><button type="button" data-step="1" aria-label="One more">+</button></div></div><label>I paid, each ($)<input name="paid" type="text" inputmode="decimal" placeholder="Optional" value="${n(i.paid)}"></label></div>
     <div class="row"><label>Got it on<input name="date" type="date" value="${esc(i.date)}"></label><label>My own value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Note<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
-    <label class="btn alt wide" style="margin-bottom:10px">${have && i.thumb ? 'Change photo' : 'Add my own photo'}<input class="sr" type="file" accept="image/*" id="own"></label>
-    <button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button>
-    <div class="row" style="margin-top:10px">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from shelf</button>' : ''}</div></form>`;
+    <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
+    <div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from shelf</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button></div></form>`;
   wirePlots(sheet);
   sheet.classList.remove('out');
+  sheet.style.transform = '';
   if (!sheet.open) sheet.showModal();
-  sheet.scrollTop = 0;
   const form = $('form', sheet);
-  $('#own').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { shot = shrink(await loadImage(f)); $('#hero').innerHTML = pic(shot.full); } catch { toast('That photo could not be opened'); } };
+  $('#grip').focus({ preventScroll: true }); sheet.scrollTop = 0; dragClose();
+  const face = () => {
+    const mine = own;
+    $('#hero').innerHTML = pic(mine ? own : fig?.img); $('#ownl').textContent = own ? 'Change my photo' : 'Add my own photo';
+  };
+  face();
+  form.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => { const q = form.elements.qty; q.value = Math.min(99, Math.max(1, (parseInt(q.value, 10) || 1) + +b.dataset.step)); }; });
+  $('#own').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { shot = shrink(await loadImage(f)); own = shot.full; face(); } catch { toast('That photo could not be opened'); } };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const d = new FormData(form), bad = [];
