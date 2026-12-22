@@ -249,7 +249,20 @@ function results(canvas, scores) {
 }
 
 /* ---------- Settings ---------- */
-function settings() { setsPage(); }
+function settings() {
+  view.innerHTML = `<h1>Settings</h1><div class="note"><h2 style="margin-top:0">Backup</h2><p>Your figures and photos are saved only on this device. Save a backup to Files or iCloud Drive now and then, and before switching phones.</p><div class="row"><button class="btn" id="out">Make a backup</button><label class="btn alt">Restore a backup<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : 'No backup made yet'}</p></div>
+  <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, open a figure to check its sold prices and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
+  <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. Nothing you save or scan leaves your device.</p></div>`;
+  $('#out').onclick = async () => {
+    try {
+      const file = new File([JSON.stringify(await db.dump())], `shelfie-backup-${today()}.json`, { type: 'application/json' });
+      if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+      ui.backup = Date.now(); await db.setKV('backup', ui.backup); toast('Backup made'); settings();
+    } catch (e) { if (e.name !== 'AbortError') toast(`Backup failed: ${e.message}`); }
+  };
+  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await db.restore(JSON.parse(await f.text())); await loadMine(); await track(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
+}
 
 /* ---------- Start ---------- */
 document.addEventListener('click', (e) => {
