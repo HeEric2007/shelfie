@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { clean, cleanProfile, joinHistory, isPic, wishes } from '../docs/js/db.js';
+import { clean, cleanPics, cleanProfile, joinHistory, isPic, wishes } from '../docs/js/db.js';
 import { valueOf } from '../docs/js/pricing.js';
 
 const html = readFileSync('docs/index.html', 'utf8');
@@ -26,9 +26,18 @@ test('tampered backups are cleaned before they are saved', () => {
 });
 
 test('profiles are cleaned, empty or tampered', () => {
-  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, updated: 0 });
+  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, updated: 0, bio: '', banner: '', pics: 0, extras: false });
   const p = cleanProfile({ name: 'x'.repeat(99), handle: '<b>', avatar: 'javascript:1', favs: ['__proto__', 'sm-a--b', 'sm-a--b', ...Array.from({ length: 9 }, (_, i) => `sa-a--${i}`)], showShelf: false });
   assert.equal(p.name.length, 30); assert.equal(p.handle, ''); assert.equal(p.avatar, ''); assert.equal(p.favs.length, 6); assert.equal(p.showShelf, false);
+  const q = cleanProfile({ avatar: 'photo', bio: 'a\n'.repeat(200), banner: 'url(https://x)', pics: 'x' });
+  assert.equal(q.avatar, 'photo'); assert.equal(q.bio.length, 160); assert.equal(q.banner, ''); assert.equal(q.pics, 0);
+});
+
+test('profile photos and banners must be small, real pictures', () => {
+  const ok = 'data:image/jpeg;base64,/9j/4AAQ', big = `data:image/jpeg;base64,${'A'.repeat(200000)}`;
+  assert.deepEqual(cleanPics({ v: 5, photo: ok, banner: ok }), { v: 5, photo: ok, banner: ok });
+  for (const bad of [big, 'https://example.com/a.jpg', 'data:image/svg+xml;base64,PHN2Zz4=', '"><script>', 7, null]) assert.deepEqual(cleanPics({ photo: bad, banner: bad }), { v: 0, photo: '', banner: '' });
+  assert.deepEqual(cleanPics(null), { v: 0, photo: '', banner: '' });
 });
 
 test('names built into JavaScript never pass for a figure', () => {

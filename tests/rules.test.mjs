@@ -96,7 +96,16 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     for (const p of ['items', 'items/a-1', 'photos/a-1', 'meta/state']) assert.equal(await call('amy', 'GET', `users/bob/${p}`), 403, 'friends never reach the real shelf');
     assert.equal(await call('amy', 'PATCH', 'profiles/bob', prof('bobby')), 403);
     assert.equal(await query('amy', 'amy'), 200); assert.equal(await query('dan', 'amy'), 403, 'seeing who amy knows'); assert.equal(await query('dan'), 403); assert.equal(await call('dan', 'GET', id), 403); assert.equal(await call('dan', 'DELETE', id), 403);
-    assert.equal(await call('bob', 'DELETE', id), 200); assert.equal(await call('amy', 'GET', 'profiles/bob'), 403, 'after unfriending');
+    // Bio, profile picture and banner
+    const now2 = (await (await fetch(`http://${host}/v1/${root}/profiles/amy`, { headers: { Authorization: 'Bearer owner' } })).json()).fields, stay = { handleAt: now2.handleAt };
+    assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, bio: s('hi'), banner: s('photo'), pics: n(3) })), 200, 'a bio and banner');
+    for (const bad of [{ bio: s('x'.repeat(161)) }, { bio: n(1) }, { banner: s('https://example.com/a.jpg') }, { pics: s('3') }]) assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, ...bad })), 403, JSON.stringify(bad).slice(0, 60));
+    const jpg = (len) => s(`data:image/jpeg;base64,${'A'.repeat(len)}`), pics = (photo, banner = s('')) => ({ photo, banner, v: n(3) });
+    assert.equal(await call('amy', 'PATCH', 'pics/amy', pics(jpg(59000), jpg(149000))), 200, 'the largest pictures the app makes');
+    for (const bad of [pics(jpg(60000)), pics(s(''), jpg(150000)), pics(s('https://example.com/a.jpg')), pics(s('data:image/svg+xml;base64,AAAA')), pics(s('data:image/jpeg;base64,AA"onerror=')), { photo: s(''), banner: s('') }, { ...pics(s('')), extra: s('') }]) assert.equal(await call('amy', 'PATCH', 'pics/amy', bad), 403);
+    assert.equal(await call('bob', 'PATCH', 'pics/amy', pics(s(''))), 403, 'someone else’s picture'); assert.equal(await call('bob', 'GET', 'pics/amy'), 200, 'friends see it');
+    for (const w of [null, 'eve', 'dan']) assert.equal(await call(w, 'GET', 'pics/amy'), 403, `${w} is a stranger`); assert.equal(await call('bob', 'GET', 'pics'), 403, 'no listing');
+    assert.equal(await call('bob', 'DELETE', id), 200); assert.equal(await call('amy', 'GET', 'profiles/bob'), 403, 'after unfriending'); assert.equal(await call('bob', 'GET', 'pics/amy'), 403, 'pictures too');
   });
   await t.test('a removed person is cut off', async () => {
     assert.notEqual(await commit('amy', [del('profiles/dan'), del('handles/dan_1')]), 200);

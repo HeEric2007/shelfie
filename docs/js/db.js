@@ -22,7 +22,7 @@ export const setKV = (k, v) => tx('kv', 'readwrite', (t) => { t.objectStore('kv'
 export async function dump() {
   const items = await all(), photos = {};
   for (const i of items) { const p = await photo(i.id); if (p) photos[i.id] = p; }
-  return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}), profile: { ...cleanProfile(await getKV('profile', null)), handle: '' } };
+  return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}), profile: { ...cleanProfile(await getKV('profile', null)), handle: '' }, pics: cleanPics(await getKV('pics', null)) };
 }
 export const wipe = () => tx(['items', 'photos', 'kv'], 'readwrite', (t) => { for (const n of ['items', 'photos', 'kv']) t.objectStore(n).clear(); });
 export const wishes = (l) => (Array.isArray(l) ? l : []).filter(isFig);
@@ -41,7 +41,9 @@ export function joinHistory(...lists) {
   for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
   return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1));
 }
-export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) ? p.avatar : '', favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, updated: num(p?.updated) || 0 });
+export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b[1-6]|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, updated: num(p?.updated) || 0 });
+// Her own profile picture and banner. Friends' ones come through here too.
+export const cleanPics = (p) => ({ v: Math.round(num(p?.v) || 0), photo: isPic(p?.photo) && p.photo.length <= 60000 ? p.photo : '', banner: isPic(p?.banner) && p.banner.length <= 150000 ? p.banner : '' });
 export async function restore(b) {
   if (b?.app !== 'shelfie' || !Array.isArray(b.items)) throw new Error('That file is not a Shelfie backup.');
   const items = clean(b.items).map((i) => ({ ...i, updated: Date.now() }));
@@ -50,7 +52,9 @@ export async function restore(b) {
   const wish = wishes(b.wishlist);
   await setKV('wishlist', [...new Set([...(await getKV('wishlist', [])), ...wish])]); await setKV('wishAt', Date.now());
   const p = cleanProfile(await getKV('profile', null)), was = cleanProfile(b.profile); // fills in what is missing, never replaces
-  await setKV('profile', { ...p, name: p.name || was.name, avatar: p.avatar || was.avatar, favs: p.favs.length ? p.favs : was.favs });
+  const pics = cleanPics(await getKV('pics', null)), old = cleanPics(b.pics), v = Date.now(), use = !pics.v && old.v;
+  if (use) await setKV('pics', { ...old, v });
+  await setKV('profile', { ...p, name: p.name || was.name, bio: p.bio || was.bio, avatar: p.avatar || was.avatar, banner: p.banner || was.banner, favs: p.favs.length ? p.favs : was.favs, ...(use && { pics: v }), updated: v });
   await setKV('history', joinHistory(b.history, await getKV('history', [])));
   const fh = await getKV('figHist', {}); for (const i of items) fh[i.id] = joinHistory(b.figHist?.[i.id], fh[i.id]);
   await setKV('figHist', fh);

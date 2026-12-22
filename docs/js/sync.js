@@ -66,7 +66,7 @@ export async function newCode(name) {
   return code;
 }
 // Also takes down their profile and frees their username.
-export const revoke = ({ code, uid, handle }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }, { delete: doc(`profiles/${uid}`) }] : []), ...(handle ? [{ delete: doc(`handles/${handle}`) }] : []), { delete: doc(`codes/${code}`) }] }) });
+export const revoke = ({ code, uid, handle }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }, { delete: doc(`profiles/${uid}`) }] : []), ...(handle ? [{ delete: doc(`handles/${handle}`) }] : []), { delete: doc(`codes/${code}`) }] }) }).then((r) => { if (uid) store(doc(`pics/${uid}`), { method: 'DELETE' }).catch(() => {}); return r; });
 export const reset = (email) => call(`${AUTH}:sendOobCode`, { requestType: 'PASSWORD_RESET', email }).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
 async function bearer() {
   if (Date.now() < until) return token;

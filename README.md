@@ -51,11 +51,14 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 ## Your profile and friends
 
-**Profile** shows your picture, how many figures you have, and up to six favourites. Tap **Pick one** to choose them, or open a figure and add it from there. This part works without an account.
+**Profile** shows your picture, banner, bio, how many figures you have, and up to six favourites. All of it works without an account.
 
-To add a friend, you both need an account. Type their username under **Friends** and tap **Ask**. Once they say yes, you can see each other's favourites, shelf and wishlist, and which figures you both have.
+- **Edit profile** is where you change your name and bio, and pick a figure or your own photo as your picture. Banners work the same way: choose a design or use a photo. Drag a photo to move it, and slide to zoom.
+- **Favourites:** tap **Pick one**, or open a figure and add it from there.
 
-Friends never see your prices, notes or photos. To hide your shelf or wishlist too, tap **Edit profile** and untick them.
+To add a friend, you both need an account. Type their username under **Friends** and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
+
+Friends never see your prices, notes or the photos of your figures. To hide your shelf or wishlist too, tap **Edit profile** and untick them.
 
 ## Keep it safe
 
@@ -72,6 +75,7 @@ Friends never see your prices, notes or photos. To hide your shelf or wishlist t
 **A figure isn't listed. What do I do?** In **Sets**, scroll to the bottom and tap **Add a figure that isn't listed**.
 
 **What's on the home page?** Tap the 3D figure to make it hop, drag to spin it, and use the arrows to switch.
+
 **Can I make it bright instead of dark?** Yes. Tap **Lights on** on the home page, or open **Profile**, tap the settings button and look under **Look**. The whole app remembers it.
 
 **There's a coloured strip behind the clock.** Remove Shelfie from your Home Screen and add it again. If you don't have an account, make a backup first, because removing it can delete what's saved on the phone.

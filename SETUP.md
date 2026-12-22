@@ -22,9 +22,9 @@ Sign-in uses Firebase's free Spark plan, which needs no card. This site uses the
 Only people with an access code can store anything, which keeps strangers from using up the free quota. [firestore.rules](firestore.rules) enforces it, not just the app.
 
 - **Make a code:** sign in with the owner's account and open **Profile > settings button > Access codes**. Type a name, tap **Make code**, then **Share**. Each code works once.
-- **Remove someone:** tap **Remove** next to their name. They can't save or read online after that, their profile is deleted, and their username is free again. What they already stored stays in the database until you delete `users/<their id>` in the [Firebase console](https://console.firebase.google.com/project/shelfie-e14d4f/firestore).
+- **Remove someone:** tap **Remove** next to their name. They can't save or read online after that, their profile and its pictures are deleted, and their username is free again. What they already stored stays in the database until you delete `users/<their id>` in the [Firebase console](https://console.firebase.google.com/project/shelfie-e14d4f/firestore).
 
-Profiles and friends use the same project. The rules make sure each username belongs to one person, can change once every 7 days, and that a profile only opens for friends.
+Profiles and friends use the same project. The rules make sure each username belongs to one person, can change once every 7 days, and that a profile only opens for friends. Profile photos and banners are small files in `pics/<their id>`, with the same readers.
 
 After changing `firestore.rules`, publish it with `npx firebase-tools deploy --only firestore:rules`. Pushing to GitHub doesn't do that.
 
