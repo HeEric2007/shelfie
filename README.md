@@ -18,9 +18,7 @@ Do this **before** you add any figures. Safari and the Home Screen app save sepa
 
 ## Make an account
 
-You don't need an account. Without one, your collection saves on your phone by itself.
-
-With one, it's also stored online, so you can open it on another phone or computer and add friends.
+An account is optional, but it's the safest way to keep your collection. It's stored online, so you can open it on another phone or computer and add friends. Without one, your collection is only on your phone, so [make backups](#keep-it-safe).
 
 1. Ask whoever runs the site for an access code. Each code works once.
 2. Open **Profile**, tap the settings button at the top right, then **Create an account with a code**.
@@ -43,10 +41,11 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 ## See what it's worth
 
-**Collection** shows your total value, what you paid, and whether you're up or down. Tap a figure to see its own price graph.
+**Collection** shows your total value, total cost, and gain or loss. Tap a figure to see its own price graph.
 
 - **Prices are a guide.** They come from eBay asking prices when available. Otherwise they're the official store's price for a new box, which isn't a resale value. The app tells you which one you're looking at.
-- **Older and rare figures may say "No price yet".** Tap the eBay or Mercari links to check, then type in your own value.
+- **To see what one really sold for,** open the figure and tap **Sold listings on eBay**. You can enter what you find as a **Custom value**, which replaces the automatic price.
+- **Older and rare figures may say "No price yet".** Check the same links and enter a custom value.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
 ## Your profile and friends
@@ -64,7 +63,7 @@ Friends never see your prices, notes or the photos of your figures. To hide your
 
 **With an account,** your collection saves itself online whenever you have a connection. On a new phone, just sign in.
 
-**Without an account,** it saves on your phone by itself. If you'd like a spare copy, or you're moving to a new phone, open **Profile**, tap the settings button, then **Back up**. To bring it back, tap **Restore** and pick the file.
+**Without an account,** your collection is stored only on your phone. Back it up regularly: it's the only way to get it back if you lose or replace the phone, or remove the app. Open **Profile**, tap the settings button, then **Back up**, and save the file somewhere like iCloud Drive. To bring it back, tap **Restore** and pick the file.
 
 ## Questions
 

@@ -194,3 +194,6 @@ html:has(dialog[open]){overflow:hidden}
 /* in Safari the install note shares the screen with Home, so the arrows stay above the tabs */
 @media(max-width:859px){main:has(.home){box-sizing:content-box;display:flex;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 60px - 104px);min-height:404px;padding-bottom:calc(env(safe-area-inset-bottom) + 82px)}.home{flex:1;height:auto;min-height:300px}}
 .best.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;padding-top:16px}.best.two p{grid-column:1/-1;margin:0 0 4px;font-weight:600;text-align:center}.best.two .pic{height:200px}.best.two .fig img:not(.own){width:144px;height:192px}
+/* eBay's prices and links stay in their own block, apart from other shops. */
+.price .other{display:block;width:max-content;color:var(--soft);font-weight:550;padding-bottom:6px}
+.text .note h2{margin-top:0}.text ul{margin:0 0 12px;padding-left:20px}.text li{margin-bottom:8px}.text .note>ul:last-child{margin-bottom:0}
