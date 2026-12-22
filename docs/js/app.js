@@ -58,7 +58,17 @@ function setTheme() {
   $('meta[name=theme-color]').content = dark ? '#08130c' : ui.cat === 'sonny' ? '#f9b3c0' : '#c5db82';
 }
 function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
-function home() { setsPage(); }
+function home() {
+  const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
+  const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
+  const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1>${sonny ? 'Your little angels' : 'Your little hiders'}</h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
+    <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
+    <div class="nums">${count ? `<b>${usd(total)}</b><span>${count} on your shelf</span>` : '<span>Your shelf is empty.<br>Add your first one.</span>'}</div>
+    <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
+  if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
+  else import('./mascot.js').then((m) => { const el = $('#mascot'); if (el) m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
+}
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
   ? '<div class="note"><p><b>Put this on your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from there. Figures saved here in Safari will not show up in the Home Screen app.</p></div>' : '');
