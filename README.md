@@ -47,7 +47,7 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 **With an account,** your collection saves itself online whenever you have a connection. On a new phone, just sign in.
 
-**Without an account,** it's only on your phone. Go to **Settings > Back up** now and then, and always before switching phones. To bring it back, tap **Restore** and pick the file.
+**Without an account,** it saves on your phone by itself. If you'd like a spare copy, or you're moving to a new phone, go to **Settings > Back up**. To bring it back, tap **Restore** and pick the file.
 
 ## Questions
 
