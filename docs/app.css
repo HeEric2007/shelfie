@@ -8,7 +8,7 @@ body[data-theme=smiski]{--hi:#fbffe6;--edge:#bdd673;--ink:#1f2c0c;--soft:#42541f
 [data-dark] body{--card:#2a1722;--glass:rgba(255,255,255,.09);--hi:#4a1f33;--edge:#0c0a0d;--ink:#ffeaf0;--soft:#dba9b8;--line:#573443;--ledge:#6d4052;--ledge2:#3a1f2c;--cherry:#ff86a5;--on-cherry:#2b0a16;--glow:#8a3c56;--field:#3b2230;--series:#ff9ab4;--fill:#ff86a5;--bad:#ff9d9d;--bar:rgb(42,23,34);--tab:#4d2b3b}
 [data-dark] body[data-theme=smiski]{--card:#16281b;--hi:#1f4029;--ink:#e9fbdc;--soft:#a9c79e;--line:#35513b;--ledge:#46694c;--ledge2:#213a28;--cherry:#9be36f;--on-cherry:#0b1a0c;--glow:#3f6f40;--field:#203826;--series:#a5e57c;--fill:#9be36f;--bar:rgb(22,40,27);--tab:#2c4a33}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 75% 60% at 50% 46%,var(--hi) 0,var(--hi) 22%,var(--edge) 100%);transition:opacity .3s}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}body{overflow-x:clip}
 body{margin:0;min-height:100dvh;background:var(--edge);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:760px;margin:0 auto;padding:22px 16px calc(env(safe-area-inset-bottom) + 110px);outline:0}
 h1{font-size:32px;line-height:1.1;margin:0 0 16px;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
@@ -102,7 +102,6 @@ input[type=range]{padding:0;accent-color:var(--cherry);border:0;background:none}
 .home .go{grid-area:go;align-self:end;display:flex;gap:8px;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:10px;min-height:56px;border-radius:30px;border:0;padding:6px 20px 6px 7px;background:var(--card);color:var(--ink);font-weight:700;text-decoration:none;cursor:pointer}
 .pill i{width:44px;height:44px;border-radius:50%;background:var(--field);color:var(--cherry);display:grid;place-items:center}.pill svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-[data-dark] .pill i{background:#12301a}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.tiles div{background:var(--glass);border-radius:20px;padding:12px 14px}.tiles b{display:block;font-size:20px;font-weight:650;letter-spacing:-.01em}.tiles span{font-size:13px;color:var(--soft);font-weight:550}
 .chart{background:var(--card);border-radius:24px;padding:16px 18px 14px;margin-bottom:16px}.chart h2{margin:0;font-size:15px}
 .price .plot{margin:14px 0 4px}
@@ -148,10 +147,11 @@ dialog.out{animation:away .22s cubic-bezier(.5,0,.9,.5) forwards}dialog.out::bac
 }
 
 /* ---- phone feel ---- */
+/* Long shelves only draw what is near the screen. */
+.cell,.shelf>.fig{content-visibility:auto;contain-intrinsic-size:auto 220px}.series{content-visibility:auto;contain-intrinsic-size:auto 190px}
 a,button,label,input,select,textarea{touch-action:manipulation}
 button,nav,.btn,.seg,.grip,#splash{-webkit-user-select:none;user-select:none}img{-webkit-touch-callout:none}
 html:has(dialog[open]){overflow:hidden}
-body:has(dialog[open]){background:color-mix(in srgb,var(--edge) 45%,#0a1220)} /* the strip behind the clock dims with the rest */
 @media(max-width:859px){#tabs{transition:transform .25s var(--out),visibility .25s}.typing #tabs{transform:translate(-50%,140px);visibility:hidden}}
 /* ---- opening ---- */
 #splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);background:radial-gradient(ellipse 75% 60% at 50% 46%,var(--hi) 0,var(--hi) 22%,var(--edge) 100%);animation:lift .4s 15s forwards}

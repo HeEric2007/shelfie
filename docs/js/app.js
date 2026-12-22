@@ -568,16 +568,16 @@ function render(stay) {
   ({ home, collection, profile: () => profilePage(), friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'friend'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
-  if (stay !== true) { scrollTo(0, 0); entrance(); } else view.classList.remove('enter');
+  if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
 const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friend', 'settings']; let at = 0;
+// The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
-  if (!document.startViewTransition || calm.matches) return render();
-  document.documentElement.dataset.dir = back ? 'back' : 'on';
-  const v = document.startViewTransition(() => render());
-  v.ready.catch(() => {}); v.finished.catch(() => {}); // a quick second tap skips the first animation
+  render();
+  if (!calm.matches) view.animate([{ transform: `translateX(${back ? -14 : 14}px)`, opacity: 0.35 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
+const met = new Set(); // pages opened since the app started
 async function loadMine() {
   items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); prof = db.cleanProfile(await db.getKV('profile', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
 }
