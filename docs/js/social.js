@@ -45,7 +45,7 @@ export async function syncProfile(local, have) {
 }
 
 /* A friendship is one shared note with both people on it. It only counts once the other person says yes. */
-export const pair = (a, b) => (a < b ? [a, b] : [b, a]);
+const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 // The database only answers when the question is limited to things that involve me.
 const query = async (collectionId, fieldPath, op, stringValue) => (await store(`${DOCS}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId }], where: { fieldFilter: { field: { fieldPath }, op, value: { stringValue } } }, limit: 200 } }) })).filter((r) => r.document).map((r) => r.document);
 export const find = async (...q) => (await query(...q)).map((d) => ({ ...read(d), id: d.name.split('/').pop(), at: Date.parse(d.updateTime) }));

@@ -1,14 +1,13 @@
 // What friends share with each other, and how it travels. Each feature next to this file only draws and reacts.
 //   feeds/<me>          my recent activity and the doubles I'd trade. Friends can read it.
 //   mail/<to>_<from>    what one person sent another: reactions, guesses and ready-made notes. Only those two can read it.
-//   races/<pair>        one set race between two friends.
 //   gifts/<me>/claims   which wishes someone is getting. Everyone's friends can see it except the person it is for.
 import * as db from '../db.js';
 import { user, store, doc, read } from '../sync.js';
 import { commit, put, find } from '../social.js';
 
 export const app = {}; // filled in by app.js: the page, the catalog, and what is on the shelf
-export const S = { feeds: new Map(), inbox: new Map(), sent: new Map(), races: [], claims: new Map(), mine: [], ops: [], loadedAt: 0, seen: 0 };
+export const S = { feeds: new Map(), inbox: new Map(), sent: new Map(), claims: new Map(), mine: [], ops: [], loadedAt: 0, seen: 0 };
 export const uid = () => user()?.uid;
 const KEEP = 30, FIT = 60000;
 const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
@@ -16,7 +15,7 @@ const figs = (l) => [...new Set(db.wishes(l))].filter((id) => app.figOf.has(id))
 const isKey = (k) => /^[a-z0-9-]{1,60}$/.test(k);
 
 // Everything that arrives from another person goes through these.
-const cleanPosts = (s) => { const l = parse(s, []); return (Array.isArray(l) ? l : []).filter((p) => p && isKey(p.id) && ['add', 'set', 'box', 'win'].includes(p.k) && Number.isFinite(p.t)).map((p) => { const f = figs(p.f).slice(0, 24); return { id: p.id, k: p.k, t: Math.min(p.t, Date.now()), f, n: Math.min(9999, Math.max(f.length, Math.round(p.n) || 0)), s: app.setOf(p.s) ? p.s : '' }; }).filter((p) => (p.k === 'add' ? p.f.length : p.s)).slice(0, KEEP); };
+const cleanPosts = (s) => { const l = parse(s, []); return (Array.isArray(l) ? l : []).filter((p) => p && isKey(p.id) && ['add', 'set', 'box'].includes(p.k) && Number.isFinite(p.t)).map((p) => { const f = figs(p.f).slice(0, 24); return { id: p.id, k: p.k, t: Math.min(p.t, Date.now()), f, n: Math.min(9999, Math.max(f.length, Math.round(p.n) || 0)), s: app.setOf(p.s) ? p.s : '' }; }).filter((p) => (p.k === 'add' ? p.f.length : p.s)).slice(0, KEEP); };
 const cleanFeed = (d) => ({ posts: cleanPosts(d.posts), trade: figs(parse(d.trade, [])) });
 const pairs = (s, ok) => { const o = parse(s, {}); return Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => isKey(k) && typeof v === 'string' && ok(v)).slice(0, 60)); };
 const listOf = (s) => { const l = parse(s, []); return Array.isArray(l) ? l : []; };
@@ -54,11 +53,10 @@ export async function syncMine() {
 let turn = 0; // An answer that was overtaken by something newer is thrown away.
 export async function load(friends) {
   const mine = ++turn, me = uid(), who = new Set(friends.map((l) => l.who)), feeds = new Map(), side = (rows, mine) => new Map(rows.map(({ id, ...d }) => [id.split('_')[mine ? 0 : 1], cleanMail(d)]).filter(([u]) => who.has(u)));
-  const [inbox, sent, races] = await Promise.all([find('mail', 'to', 'EQUAL', me), find('mail', 'from', 'EQUAL', me), find('races', 'people', 'ARRAY_CONTAINS', me),
+  const [inbox, sent] = await Promise.all([find('mail', 'to', 'EQUAL', me), find('mail', 'from', 'EQUAL', me),
     ...friends.map(async ({ who: u }) => { const d = await store(doc(`feeds/${u}`)).catch(() => null); if (d) feeds.set(u, cleanFeed(read(d))); })]);
   if (mine !== turn) return;
-  Object.assign(S, { feeds, inbox: side(inbox, false), sent: side(sent, true), loadedAt: Date.now(),
-    races: races.map((r) => ({ id: r.id, who: r.id.split('_').find((u) => u !== me), set: r.set, ok: r.ok === true, mine: r.by === me, won: r.won || '' })).filter((r) => who.has(r.who) && app.setOf(r.set)) });
+  Object.assign(S, { feeds, inbox: side(inbox, false), sent: side(sent, true), loadedAt: Date.now() });
 }
 // Changes my note to one friend. Reactions and guesses on posts that are gone go with them.
 export async function send(to, change) {
@@ -73,16 +71,15 @@ export async function send(to, change) {
 export async function traces(who) {
   const me = uid(), out = [];
   if (S.sent.has(who)) out.push(`mail/${who}_${me}`); if (S.inbox.has(who)) out.push(`mail/${me}_${who}`);
-  out.push(...S.races.filter((r) => r.who === who).map((r) => `races/${r.id}`));
   const c = await claims(who).catch(() => new Map()); for (const [fig, by] of c) if (by === me) out.push(`gifts/${who}/claims/${fig}`);
   return out;
 }
 let ask = 0;
 export async function claims(who) { const mine = ++ask, r = await store(`${doc(`gifts/${who}/claims`)}?pageSize=300`), m = new Map((r?.documents || []).map((d) => [d.name.split('/').pop(), read(d).by])); if (mine === ask) S.claims.set(who, m); return m; }
-export const news = () => [...S.inbox.values()].filter((m) => m.at > S.seen).length + S.races.filter((r) => !r.ok && !r.mine).length;
+export const news = () => [...S.inbox.values()].filter((m) => m.at > S.seen).length;
 export async function start() { S.ops = await db.getKV('feedOps', []); S.seen = await db.getKV('friendsSeen', 0); }
 export async function look() { const at = Math.max(S.seen, ...[...S.inbox.values()].map((m) => m.at)); if (at !== S.seen) await db.setKV('friendsSeen', (S.seen = at)); }
-export const reset = () => { turn++; ask++; for (const m of [S.feeds, S.inbox, S.sent, S.claims]) m.clear(); Object.assign(S, { races: [], mine: [], ops: [], loadedAt: 0, seen: 0 }); };
+export const reset = () => { turn++; ask++; for (const m of [S.feeds, S.inbox, S.sent, S.claims]) m.clear(); Object.assign(S, { mine: [], ops: [], loadedAt: 0, seen: 0 }); };
 
 /* ---- small helpers for drawing ---- */
 export const first = (who) => { const p = app.people.get(who); return (p?.name || p?.handle || 'Someone').split(' ')[0]; };

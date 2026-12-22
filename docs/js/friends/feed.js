@@ -4,7 +4,7 @@ import { S, ago, app, first, friendList, list, mini, on, send, sharing, uid } fr
 export const REACT = { heart: ['❤️', 'Love it'], star: ['⭐', 'Great find'], jealous: ['😭', 'So jealous'] };
 const setName = (id) => app.esc(app.setOf(id).name), figName = (id) => app.esc(app.figOf.get(id).name);
 const setPic = (id) => { const s = app.setOf(id); return s.pic ? `<button type="button" class="setpic wide" data-series="${id}" aria-label="Open ${setName(id)}"><img src="${app.setPic(s)}" alt="" loading="lazy"></button>` : ''; };
-// How each kind of post reads. Races and unboxings add their own.
+// How each kind of post reads. Unboxing adds its own.
 export const kinds = {
   add: (p) => ({ text: p.n > 1 ? `added ${p.n} figures` : `added ${figName(p.f[0])}`, body: `<div class="minis">${p.f.slice(0, 5).map(mini).join('')}${p.n > 5 ? `<span>+${p.n - 5}</span>` : ''}</div>` }),
   set: (p) => ({ text: `finished the ${setName(p.s)} set`, body: setPic(p.s) }),

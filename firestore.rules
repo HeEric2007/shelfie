@@ -102,17 +102,6 @@ service cloud.firestore {
       allow create, update: if member() && exactly(['to', 'from', 'react', 'guess', 'note']) && request.resource.data.from == me() && request.resource.data.to is string
         && id == request.resource.data.to + '_' + me() && short('react', 4000) && short('guess', 9000) && short('note', 1000) && friends(request.resource.data.to);
     }
-    // One set race per friendship. The other person has to accept, and each can only name themselves the winner, once.
-    match /races/{id} {
-      allow get, delete: if member() && me() in id.split('_');
-      allow list: if member() && me() in resource.data.people;
-      allow create: if member() && exactly(['people', 'by', 'set', 'ok', 'won', 'at']) && request.resource.data.by == me() && request.resource.data.ok == false && request.resource.data.won == ''
-        && short('set', 100) && request.resource.data.set.matches('^s[am]-[a-z0-9-]+$') && request.resource.data.at is int && me() in request.resource.data.people
-        && get(/databases/$(database)/documents/links/$(id)).data.ok == true && get(/databases/$(database)/documents/links/$(id)).data.people == request.resource.data.people;
-      allow update: if member() && me() in resource.data.people && (
-        resource.data.ok == false && resource.data.by != me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok', 'at']) && request.resource.data.ok == true && request.resource.data.at is int
-        || resource.data.ok == true && resource.data.won == '' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['won']) && request.resource.data.won == me());
-    }
     // Who is getting which wish. The person it is for can clear one, but never see it.
     match /gifts/{uid}/claims/{fig} {
       allow read: if member() && me() != uid && friends(uid);

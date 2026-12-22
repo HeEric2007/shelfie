@@ -375,7 +375,7 @@ const cover = (p) => `<div class="cover ${p.banner && p.banner !== 'photo' ? p.b
 const canSocial = () => !!account.user()?.member && !!prof.handle;
 async function runSocial() {
   if (!account.user()?.member) return;
-  const now = () => JSON.stringify([prof, friends, asks, socialError, fr.S.races, fr.S.mine, ...[fr.S.feeds, fr.S.inbox, fr.S.sent].map((m) => [...m])]), before = now();
+  const now = () => JSON.stringify([prof, friends, asks, socialError, fr.S.mine, ...[fr.S.feeds, fr.S.inbox, fr.S.sent].map((m) => [...m])]), before = now();
   try {
     const p = db.cleanProfile(await social.syncProfile(prof, have()));
     if (p.updated >= prof.updated || !prof.handle) { prof = p; await db.setKV('profile', prof); }
@@ -424,7 +424,7 @@ function friendsPage() {
       ${out.length ? `<ul class="codes ppl">${out.map((x) => row(x, `<button class="btn alt" data-no="${esc(x.id)}">Cancel</button>`)).join('')}</ul>` : ''}
       <button class="btn alt wide" id="tell" style="margin-top:12px">Share my username</button></div>${friends ? features.draw('page') : ''}`
     : account.user()?.member ? '<div class="note"><h2 style="margin-top:0">Friends</h2><p>Pick a username and your friends can find you.</p><button class="btn wide" data-edit>Set up my profile</button></div>'
-      : '<div class="note"><h2 style="margin-top:0">Collect with friends</h2><p>With an account you can see what friends find, trade spares, race to finish a set, guess what’s in each other’s boxes and plan gifts without spoiling them.</p><a class="btn wide" href="#settings">Go to account</a></div>');
+      : '<div class="note"><h2 style="margin-top:0">Collect with friends</h2><p>With an account you can see what friends find, trade spares, guess what’s in each other’s boxes and plan gifts without spoiling them.</p><a class="btn wide" href="#settings">Go to account</a></div>');
   wireFriends(); features.wire(view);
   if (on && friends) fr.look().then(dot).catch(() => {});
 }

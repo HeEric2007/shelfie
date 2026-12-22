@@ -63,7 +63,6 @@ To add a friend, you both need an account. In **Profile**, tap **Friends**, type
 - **Trades:** open a figure you own and tap **Offer for trade**. Shelfie tells you when a friend has a spare you want, or wants one of yours.
 - **Gifts:** on a friend's wishlist, tap **I'm getting this**, so nobody else buys the same one. They can't see it.
 - **Compare shelves:** open a friend's profile to see what you both have, what only one of you has, and who's closer to finishing each set.
-- **Set races:** challenge a friend to finish a set first.
 - **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
 - **Badges:** earn them as your shelf grows. These work without an account.
 - **Notes:** leave a ready-made note, like "Cutest shelf ever".

@@ -109,13 +109,13 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
   });
   await t.test('friend features only work between friends', async () => {
     const id = 'links/amy_bob', feed = { posts: s('[]'), trade: s('[]'), updated: n(1) }, mail = (to, from, more) => ({ to: s(to), from: s(from), react: s('{}'), guess: s('{}'), note: s('[]'), ...more });
-    const race = (more) => ({ people: { arrayValue: { values: [s('amy'), s('bob')] } }, by: s('amy'), set: s('sm-bed-series'), ok: b(false), won: s(''), at: n(1), ...more }), FIG = 'sm-bed-series--reading';
+    const FIG = 'sm-bed-series--reading';
     const only = (path, fields, exists = true) => ({ ...set(path, fields, exists), updateMask: { fieldPaths: Object.keys(fields) } });
     const look = async (who, col, field, op, uid) => (await fetch(`http://${host}/v1/${root}:runQuery`, { method: 'POST', headers: { Authorization: `Bearer ${token(who)}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], ...(field && { where: { fieldFilter: { field: { fieldPath: field }, op, value: s(uid) } } }) } }) })).status;
     // Strangers, and people who were only asked
     assert.equal(await commit('amy', [set(id, link('amy', 'bob', 'amy', 'bobby'), false)]), 200); assert.equal(await call('amy', 'PATCH', 'feeds/amy', feed), 200);
     for (const w of [null, 'eve', 'dan', 'bob']) assert.equal(await call(w, 'GET', 'feeds/amy'), 403, `${w} is not a friend yet`);
-    assert.equal(await call('amy', 'PATCH', 'mail/bob_amy', mail('bob', 'amy')), 403, 'a note before they said yes'); assert.notEqual(await commit('amy', [set('races/amy_bob', race(), false)]), 200); assert.equal(await call('bob', 'PATCH', `gifts/amy/claims/${FIG}`, { by: s('bob') }), 403);
+    assert.equal(await call('amy', 'PATCH', 'mail/bob_amy', mail('bob', 'amy')), 403, 'a note before they said yes'); assert.equal(await call('bob', 'PATCH', `gifts/amy/claims/${FIG}`, { by: s('bob') }), 403);
     assert.equal(await commit('bob', [yes('amy_bob')]), 200);
     // Activity
     assert.equal(await call('bob', 'GET', 'feeds/amy'), 200); assert.equal(await call('amy', 'GET', 'feeds/bob'), 404, 'nothing there yet'); for (const w of [null, 'eve', 'dan']) assert.equal(await call(w, 'GET', 'feeds/amy'), 403); assert.equal(await call('bob', 'GET', 'feeds'), 403, 'no listing');
@@ -127,19 +127,12 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     assert.equal(await call('bob', 'PATCH', 'mail/bob_amy', mail('bob', 'amy')), 403, 'writing as amy'); assert.equal(await call('bob', 'PATCH', 'mail/amy_dan', mail('amy', 'dan')), 403); assert.equal(await call('amy', 'PATCH', 'mail/dan_amy', mail('dan', 'amy')), 403, 'a stranger'); assert.equal(await call('amy', 'PATCH', 'mail/amy_bob', mail('bob', 'amy')), 403, 'wrong place');
     for (const bad of [{ extra: s('') }, { note: s('x'.repeat(1001)) }, { react: s('x'.repeat(4001)) }, { guess: s('x'.repeat(9001)) }, { to: s('dan') }]) assert.equal(await call('amy', 'PATCH', 'mail/bob_amy', mail('bob', 'amy', bad)), 403);
     assert.equal(await look('bob', 'mail', 'to', 'EQUAL', 'bob'), 200); assert.equal(await look('amy', 'mail', 'from', 'EQUAL', 'amy'), 200); assert.equal(await look('dan', 'mail', 'to', 'EQUAL', 'bob'), 403, 'reading bob’s notes'); assert.equal(await look('dan', 'mail'), 403);
-    // Races
-    for (const bad of [{ ok: b(true) }, { won: s('amy') }, { by: s('bob') }, { set: s('<b>') }, { extra: s('') }]) assert.notEqual(await commit('amy', [set('races/amy_bob', race(bad), false)]), 200, JSON.stringify(bad));
-    assert.notEqual(await commit('amy', [set('races/amy_dan', race({ people: { arrayValue: { values: [s('amy'), s('dan')] } } }), false)]), 200, 'racing a stranger'); assert.notEqual(await commit('dan', [set('races/amy_bob', race({ by: s('dan') }), false)]), 200);
-    assert.equal(await commit('amy', [set('races/amy_bob', race(), false)]), 200); assert.notEqual(await commit('amy', [only('races/amy_bob', { ok: b(true), at: n(2) })]), 200, 'accepting for bob'); assert.notEqual(await commit('amy', [only('races/amy_bob', { won: s('amy') })]), 200, 'winning before it starts');
-    assert.equal(await commit('bob', [only('races/amy_bob', { ok: b(true), at: n(2) })]), 200); assert.notEqual(await commit('amy', [only('races/amy_bob', { won: s('bob') })]), 200, 'naming someone else'); assert.notEqual(await commit('amy', [only('races/amy_bob', { set: s('sm-series-1') })]), 200, 'switching sets');
-    assert.equal(await commit('amy', [only('races/amy_bob', { won: s('amy') })]), 200); assert.notEqual(await commit('bob', [only('races/amy_bob', { won: s('bob') })]), 200, 'stealing the win');
-    assert.equal(await look('bob', 'races', 'people', 'ARRAY_CONTAINS', 'bob'), 200); assert.equal(await look('dan', 'races', 'people', 'ARRAY_CONTAINS', 'bob'), 403); assert.equal(await call('dan', 'GET', 'races/amy_bob'), 403); assert.equal(await call('dan', 'DELETE', 'races/amy_bob'), 403); assert.equal(await call('bob', 'DELETE', 'races/amy_bob'), 200);
     // Gifts stay a surprise
     const g = `gifts/amy/claims/${FIG}`; assert.equal(await commit('bob', [set(g, { by: s('bob') }, false)]), 200); assert.equal(await call('bob', 'GET', 'gifts/amy/claims'), 200);
     for (const p of [g, 'gifts/amy/claims', 'gifts/amy']) for (const w of [null, 'amy', 'dan', 'eve']) assert.equal(await call(w, 'GET', p), 403, `${w} peeking at ${p}`);
     assert.equal(await call('bob', 'PATCH', 'gifts/amy/claims/x', { by: s('bob') }), 403); assert.equal(await call('bob', 'PATCH', 'gifts/amy/claims/sm-a', { by: s('dan') }), 403); assert.equal(await call('amy', 'PATCH', 'gifts/amy/claims/sm-a', { by: s('amy') }), 403); assert.equal(await call('dan', 'DELETE', g), 403); assert.equal(await call('amy', 'DELETE', g), 200, 'no longer wanted');
     // It all ends with the friendship
-    assert.equal(await commit('bob', [del('mail/bob_amy'), del('mail/amy_bob'), del('races/amy_bob'), del(g), del(id)]), 200, 'even when some are already gone');
+    assert.equal(await commit('bob', [del('mail/bob_amy'), del('mail/amy_bob'), del(g), del(id)]), 200, 'even when some are already gone');
     assert.equal(await call('bob', 'GET', 'feeds/amy'), 403); assert.equal(await call('bob', 'GET', 'gifts/amy/claims'), 403); assert.equal(await call('amy', 'PATCH', 'mail/bob_amy', mail('bob', 'amy')), 403);
   });
   await t.test('someone can delete everything of theirs, but only for good', async () => {
