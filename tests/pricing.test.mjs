@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { matches, summarize, valueOf, totalOf, costOf, searchText } from '../docs/js/pricing.js';
+const { series } = JSON.parse(readFileSync('docs/data/catalog.json'));
+const S = (id) => series.find((s) => s.id === id);
+const F = (s, n) => S(s).figs.find((f) => f.name === n);
+const m = (t, s, n, u = false) => matches(t, S(s), F(s, n), u);
+
+test('catalogue ids are unique and every figure has a name', () => {
+  const ids = series.flatMap((s) => s.figs.map((f) => f.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(series.every((s) => s.figs.every((f) => f.name && !/^Design/.test(f.name))));
+});
+test('fingerprints line up with the catalogue', () => {
+  const fp = JSON.parse(readFileSync('docs/data/fingerprints.json'));
+  const want = series.flatMap((s) => s.figs.filter((f) => f.img).map((f) => f.id));
+  assert.deepEqual(fp.items.map((i) => i[0]), want);
+  assert.equal(readFileSync('docs/data/fingerprints.bin').length, want.length * 2 * fp.dim);
+});
+test('accepts normal single-figure listings', () => {
+  assert.ok(m('Smiski Bed Series - Sleepy Glow in the Dark Figure', 'sm-bed-series', 'Sleepy'));
+  assert.ok(m('Dreams SMISKI Series 1 Hugging Knees', 'sm-series-1', 'Hugging Knees'));
+  assert.ok(m('Sonny Angel Marine Series Jellyfish Mini Figure NEW', 'sa-marine-series', 'Jellyfish'));
+  assert.ok(m('Sonny Angel Strawberry Shortcake Sweets Series', 'sa-sweets-series', 'Strawberry Shortcake'));
+  assert.ok(m('Sonny Angel HIPPERS Looking Back Rabbit', 'sa-hippers-looking-back-series-2024', 'Rabbit'));
+});
+test('rejects lots, accessories, and the wrong series', () => {
+  assert.ok(!m('Smiski Bed Series Lot of 6 Sleepy Reading', 'sm-bed-series', 'Sleepy'));
+  assert.ok(!m('Smiski Bed Series full set Sleepy', 'sm-bed-series', 'Sleepy'));
+  assert.ok(!m('Smiski keychain Series 1 Hugging Knees', 'sm-series-1', 'Hugging Knees'));
+  assert.ok(!m('SMISKI Series 3 Peeking', 'sm-series-1', 'Peeking'));
+  assert.ok(!m('Sonny Angel Hippers Rabbit', 'sa-animal-series-1', 'Rabbit'));
+  assert.ok(!m('Sonny Angel Animal Series 2 Rabbit', 'sa-animal-series-1', 'Rabbit'));
+  assert.ok(!m('Labubu Bed Sleepy', 'sm-bed-series', 'Sleepy'));
+  assert.ok(!m('Smiski Bed Series Secret', 'sm-bed-series', 'Sleepy'));
+  assert.ok(m('Smiski Bed Series Secret figure', 'sm-bed-series', 'Secret'));
+});
+test('middle price ignores outliers and needs 3 listings', () => {
+  assert.equal(summarize([10, 12]), null);
+  assert.deepEqual(summarize([10, 12, 14, 500]), { p: 12, n: 3, lo: 10, hi: 14 });
+});
+test('value order: own value, figure, series, none', () => {
+  const p = { figs: { 'a--x': { p: 10 } }, series: { a: { p: 7 } } };
+  assert.equal(valueOf({ figId: 'a--x', value: 0 }, p).each, 0);
+  assert.equal(valueOf({ figId: 'a--x' }, p).each, 10);
+  assert.equal(valueOf({ figId: 'a--y' }, p).each, 7);
+  assert.equal(valueOf({ figId: 'a--secret' }, p), null);
+  assert.deepEqual(totalOf([{ figId: 'a--x', qty: 2 }, { figId: 'b--z' }], p), { total: 20, priced: 2, count: 3 });
+  assert.equal(totalOf([], null).total, 0);
+});
+test('search text is readable', () => assert.equal(searchText(S('sa-animal-series-1-until-2018'), { name: 'Lion' }), 'Sonny Angel Animal Series 1 Lion'));
+test('cost and gain only count what is known', () => {
+  const p = { figs: { 'a--x': { p: 10 } }, series: {} };
+  assert.deepEqual(costOf([{ figId: 'a--x', qty: 2, paid: 12.5 }, { figId: 'a--x', paid: null }, { figId: 'b--z', paid: 5 }], p), { paid: 30, gain: -5, known: 3 });
+  assert.deepEqual(costOf([{ figId: 'a--x' }], p), { paid: null, gain: null, known: 0 });
+});

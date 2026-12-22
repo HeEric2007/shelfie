@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { readFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+const run = promisify(execFile);
+
+async function withEbay(handler, env = {}) {
+  const srv = createServer(handler).listen(0); await new Promise((r) => srv.once('listening', r));
+  const OUT = (await mkdtemp(tmpdir() + '/px-')) + '/p.json', base = `http://127.0.0.1:${srv.address().port}`;
+  const { stdout } = await run('node', ['tools/fetch-prices.mjs'], { env: { ...process.env, EBAY_API: base, OUT, EBAY_CLIENT_ID: 'a', EBAY_CLIENT_SECRET: 'b', LIMIT: '7', ...env(base) } });
+  srv.close(); return { stdout, out: JSON.parse(await readFile(OUT, 'utf8')) };
+}
+const token = (q, s) => q.url.startsWith('/identity') && s.end('{"access_token":"t"}');
+test('writes middle prices from search results', async () => {
+  const { out } = await withEbay((q, s) => { if (token(q, s)) return; if (q.url.startsWith('/identity')) return;
+    s.end(JSON.stringify({ itemSummaries: [9, 11, 13].map((v, i) => ({ itemId: q.url + i, title: 'Smiski Series 1 Hugging Knees', price: { value: String(v), currency: 'USD' } })) })); }, () => ({}));
+  assert.equal(out.figs['sm-series-1--hugging-knees'].p, 11); assert.equal(Object.keys(out.figs).length, 1); assert.ok(out.updated);
+});
+test('bad keys still publish, with a warning', async () => {
+  const { out, stdout } = await withEbay((q, s) => { s.statusCode = 401; s.end('{}'); }, () => ({}));
+  assert.deepEqual(out, { updated: null, figs: {}, series: {} }); assert.match(stdout, /::warning::/);
+});
+test('rate limited: keeps recent live prices', async () => {
+  const live = { updated: new Date(Date.now() - 10 * 36e5).toISOString(), figs: { x: { p: 5 } }, series: {} };
+  const { out } = await withEbay((q, s) => { if (q.url.startsWith('/live')) return s.end(JSON.stringify(live)); if (q.url.startsWith('/identity')) return s.end('{"access_token":"t"}'); s.statusCode = 429; s.end('{}'); }, (b) => ({ LIVE_URL: b + '/live' }));
+  assert.deepEqual(out, live);
+});
+test('no keys: publishes empty prices', async () => {
+  const { out } = await withEbay((q, s) => s.end(), () => ({ EBAY_CLIENT_ID: '', EBAY_CLIENT_SECRET: '' }));
+  assert.equal(out.updated, null);
+});
