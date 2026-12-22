@@ -1,5 +1,6 @@
 import * as db from './db.js';
 import * as account from './sync.js';
+import { burst } from './confetti.js';
 import { match, warm } from './scan.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
 
@@ -15,6 +16,16 @@ const seriesOf = new Map(), figOf = new Map();
 const owned = (figId) => items.find((i) => i.figId === figId);
 const nameOf = (i) => figOf.get(i.figId)?.name || i.name || 'Unnamed figure';
 const brandOf = (i) => seriesOf.get(i.figId)?.brand || i.brand;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Counts from the last number shown to the new one.
+const shown = {};
+function roll(el, key, to) {
+  const from = shown[key] ?? 0; shown[key] = to; if (!el || calm.matches || from === to) return;
+  const t0 = performance.now(); el.setAttribute('aria-label', usd(to));
+  (function step(t) { const k = Math.min(1, Math.max(0, (t - t0) / 900)), e = 1 - (1 - k) ** 4; el.textContent = usd(from + (to - from) * e); if (k < 1 && el.isConnected) requestAnimationFrame(step); })(t0);
+}
+// Marks a freshly opened view so its pieces animate in once, not on every small refresh.
+function entrance(root = view) { root.classList.remove('enter'); if (calm.matches) return; void root.offsetWidth; root.classList.add('enter'); root.querySelectorAll('.shelf .fig').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 14))); root.querySelectorAll('.series').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 10))); }
 let toastTimer;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); }
 const pic = (src) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : GHOST);
@@ -35,7 +46,7 @@ function plot(points, label) {
   const xy = p.map((x) => [((Date.parse(x.d) - t0) / (t1 - t0)) * W, hi === lo ? H / 2 : H - 8 - ((x.v - lo) / (hi - lo)) * (H - 24)]);
   return `<figure class="plot" data-points="${esc(JSON.stringify(p))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${label}: ${usd(p[0].v)} on ${p[0].d}, ${usd(p.at(-1).v)} on ${p.at(-1).d}">
   <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
-  <polyline points="${xy.map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  <polyline pathLength="1" points="${xy.map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
   <line class="hair" y1="0" y2="${H}" stroke="var(--soft)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><output hidden></output>
   <figcaption class="small soft" style="display:flex;justify-content:space-between"><span>${shortDate(p[0].d, 1)}</span><span>${shortDate(p.at(-1).d)}</span></figcaption></figure>`;
 }
@@ -60,14 +71,17 @@ function setTheme() {
   $('meta[name=theme-color]').content = dark ? '#08130c' : ui.cat === 'sonny' ? '#f9b3c0' : '#c5db82';
 }
 function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
+// Keeps the 3D canvas in place so the figure can animate through the switch.
+function flipHome() { const keep = $('#mascot'); home(); if (keep && !no3d) $('#mascot').replaceWith(keep); entrance(); }
 function home() {
   const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
   const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
   const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1>${sonny ? 'Your little angels' : 'Your little hiders'}</h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
+  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1>Your little <span class="word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
     <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     <div class="nums">${count ? `<b>${usd(total)}</b><span>${count} on your shelf</span>` : '<span>Your shelf is empty.<br>Add your first one.</span>'}</div>
     <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
+  roll($('.nums b'), ui.cat, total);
   if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
   else import('./mascot.js').then((m) => { const el = $('#mascot'); if (el) m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
 }
@@ -92,6 +106,7 @@ function collection() {
     ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
     <label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label>
     <div class="shelf">${list.map((i) => { const v = valueOf(i, prices); return `<button class="fig" data-item="${esc(i.id)}"><span class="pic">${pic(i.thumb || figOf.get(i.figId)?.img)}</span>${i.qty > 1 ? `<span class="tag">×${i.qty}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>`; }).join('')}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
+  roll($('.big', view), 'all', total);
   if ($('#sort')) { $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; collection(); }; }
   wirePlots(view);
 }
@@ -122,7 +137,13 @@ function wishlist() {
 }
 
 /* ---------- Figure sheet ---------- */
-function close() { if (sheet.open) sheet.close(); sheet.innerHTML = ''; }
+function close() {
+  if (!sheet.open || sheet.classList.contains('out')) return;
+  const done = () => { sheet.classList.remove('out'); if (sheet.open) sheet.close(); };
+  if (calm.matches) return done();
+  sheet.classList.add('out'); setTimeout(done, 210);
+}
+sheet.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
 sheet.addEventListener('close', () => { sheet.innerHTML = ''; });
 function priceBox(item, fig, s, have) {
@@ -151,6 +172,7 @@ async function openSheet({ item, figId, photo, custom }) {
     <button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button>
     <div class="row" style="margin-top:10px">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from shelf</button>' : ''}</div></form>`;
   wirePlots(sheet);
+  sheet.classList.remove('out');
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   const form = $('form', sheet);
@@ -168,7 +190,7 @@ async function openSheet({ item, figId, photo, custom }) {
     items = [...items.filter((x) => x.id !== next.id), next];
     if (fig && !have && wish.delete(fig.id)) await saveWish();
     navigator.storage?.persist?.();
-    await track(); push(); close(); toast(have ? 'Saved' : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
+    await track(); push(); close(); const done = !have && s && s.figs.filter((f) => !f.secret).every((f) => owned(f.id)); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your shelf? Its photo and notes are deleted too.`)) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
@@ -241,11 +263,11 @@ function crop(img) {
   $('#go').onclick = async () => {
     const c = document.createElement('canvas'), out = Math.min(1100, fh / k), q = out / fh; c.width = Math.round(fw * q); c.height = Math.round(out);
     const cg = c.getContext('2d'); cg.fillStyle = '#fff'; cg.fillRect(0, 0, c.width, c.height); cg.drawImage(img, (x - fx) * q, (y - fy) * q, iw * k * q, ih * k * q);
-    $('#go').disabled = true; const stat = $('#stat'); stat.textContent = 'Looking for a match…';
+    $('#go').disabled = true; stage.classList.add('looking'); const stat = $('#stat'); stat.textContent = 'Looking for a match…';
     try {
       const scores = await match(c, ui.cat, (p) => { if (stat.isConnected) stat.textContent = p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Looking for a match…'; });
       if (stat.isConnected) results(c, scores);
-    } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = 'The scanner could not load. Check your connection and try again, or pick from the Sets list.'; $('#go').disabled = false; } }
+    } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = 'The scanner could not load. Check your connection and try again, or pick from the Sets list.'; $('#go').disabled = false; stage.classList.remove('looking'); } }
   };
 }
 function results(canvas, scores) {
@@ -254,7 +276,7 @@ function results(canvas, scores) {
     <label>Know the set? Picking it makes this much more accurate<select id="only"><option value="">Any set</option>${here.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
     <div class="shelf pics" id="hits"></div><p style="margin-top:26px" class="row"><button class="btn alt" style="background:var(--card)" id="again">Scan again</button><a class="btn alt" style="background:var(--card)" href="#sets">Search by name</a></p>`;
   const fill = (only) => { $('#hits').innerHTML = scores.filter(([id]) => !only || id.startsWith(only + '--')).slice(0, 12).map(([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`).join(''); };
-  fill(''); $('#only').onchange = (e) => fill(e.target.value); $('#again').onclick = scan;
+  fill(''); entrance(); $('#only').onchange = (e) => { fill(e.target.value); entrance(); }; $('#again').onclick = scan;
   $('#hits').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
   scrollTo(0, 0);
 }
@@ -310,15 +332,22 @@ document.addEventListener('click', (e) => {
   else if (d.brand) { ui.brand = d.brand; collection(); }
   else if (d.tab) { ui.tab = d.tab; collection(); }
   else if (d.cat) { setCat(d.cat); render(true); }
-  else if ('flip' in d) { lightsOff = false; setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); home(); }
-  else if ('lights' in d) { lightsOff = !lightsOff; setTheme(); home(); }
+  else if ('flip' in d) { lightsOff = false; setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
+  else if ('lights' in d) { lightsOff = !lightsOff; setTheme(); const keep = $('#mascot'); home(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus(); }
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
   ({ home, collection, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  if (stay !== true) scrollTo(0, 0);
+  if (stay !== true) { scrollTo(0, 0); entrance(); } else view.classList.remove('enter');
+}
+const ORDER = ['home', 'collection', 'scan', 'sets', 'settings']; let at = 0;
+function go() {
+  const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
+  if (!document.startViewTransition || calm.matches) return render();
+  document.documentElement.dataset.dir = back ? 'back' : 'on';
+  document.startViewTransition(() => render()).finished.catch(() => {});
 }
 async function loadMine() {
   items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
@@ -331,7 +360,8 @@ async function boot() {
     if (items.length) await track();
     render(); runSync();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) runSync(); }); addEventListener('online', runSync);
-    addEventListener('hashchange', () => { close(); render(); });
+    at = Math.max(0, ORDER.indexOf((location.hash.slice(1) || 'home').split('/')[0]));
+    addEventListener('hashchange', () => { close(); go(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
   navigator.serviceWorker?.register('sw.js').catch(() => {});
 }

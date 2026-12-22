@@ -1,3 +1,5 @@
+@property --hi{syntax:"<color>";inherits:true;initial-value:#fff1ee}
+@property --edge{syntax:"<color>";inherits:true;initial-value:#f8a9b8}
 *{box-sizing:border-box}
 html{color-scheme:light}
 body{--card:#fff;--glass:rgba(255,255,255,.5);--hi:#fff1ee;--edge:#f8a9b8;--ink:#3a1220;--soft:#6e2f42;--line:#eec3cb;--ledge:#fff;--ledge2:#eb8ea1;--cherry:#c4284f;--on-cherry:#fff;--glow:#ffd9df;--field:#fff0f1;--series:#c4284f;--fill:#e0607f}
@@ -49,7 +51,7 @@ dialog::backdrop{background:rgba(10,18,32,.55)}
 .stage{position:relative;width:100%;height:min(44dvh,470px);background:#0b1220;border-radius:22px;overflow:hidden;touch-action:none;cursor:grab}
 .stage canvas{width:100%;height:100%;display:block}
 .pics .fig{padding-top:10px}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:22px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:22px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .2s;z-index:21;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 input[type=range]{padding:0;accent-color:var(--cherry);border:0;background:none}
@@ -90,3 +92,41 @@ main{padding-bottom:50px}main:has(.home){max-width:1180px}
 .home{grid-template-areas:"say stage nums" "say stage go";grid-template-columns:1fr minmax(420px,1.5fr) 1fr;grid-template-rows:1fr auto;height:calc(100dvh - 54px - 72px)}
 .home .say{align-self:start;padding-top:8vh}.nums{align-self:start;padding-top:9vh;text-align:right}.home .go{justify-self:end;flex-direction:column;align-items:end}.stage3d{margin:0}
 .fig .pic{height:136px}.fig img{max-height:130px}}
+
+/* ---- motion: springy, like picking up a toy ---- */
+:root{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.16,1,.3,1)}
+body{transition:--hi .7s var(--out),--edge .7s var(--out),color .4s}
+.btn,.pill,.arrows button,.seg button,.series,.fig .pic img,.x,#tabs a{transition:transform .35s var(--spring),background-color .35s,color .35s}
+.btn:active,.pill:active,.series:active,.seg button:active{transform:scale(.95)}.arrows button:active,.x:active,#tabs a:active{transform:scale(.88)}
+.fig:active .pic img{transform:scale(.92) translateY(2px)}
+@media(hover:hover){.fig:hover .pic img{transform:translateY(-7px) rotate(-2.500deg)}.pill:hover,.btn:hover{transform:translateY(-2px)}.arrows button:hover{transform:scale(1.1)}.series:hover{transform:translateX(5px)}}
+.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+@keyframes land{0%{transform:translateY(-46px) scale(.9);opacity:0}55%{transform:translateY(0) scale(1.07,.9);opacity:1}75%{transform:translateY(-6px) scale(.98,1.03)}100%{transform:none}}
+@keyframes rise{from{transform:translateY(22px);opacity:0}}
+@keyframes word{from{transform:translateY(70%) rotate(5deg);opacity:0}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes up{from{transform:translateY(100%)}}@keyframes away{to{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}@keyframes gone{to{opacity:0}}
+@keyframes sweep{0%{transform:translateY(-100%)}100%{transform:translateY(260%)}}
+.word{display:inline-block;transform-origin:0 100%}
+@media (prefers-reduced-motion:no-preference){
+.enter .fig .pic img,.enter .fig .pic .ghost{animation:land .62s calc(var(--i,0)*42ms) both var(--out)}
+.enter .fig b,.enter .fig small{animation:fade .4s calc(var(--i,0)*42ms + .22s) both}
+.enter .series{animation:rise .5s calc(var(--i,0)*36ms) both var(--out)}
+.enter .bar i{transform-origin:0 50%;animation:grow .9s calc(var(--i,0)*36ms + .2s) both var(--out)}
+.enter .word{animation:word .7s both var(--spring)}
+.enter .nums,.enter .go,.enter .say p{animation:rise .6s .12s both var(--out)}
+.enter .tiles div{animation:rise .5s both var(--out)}.enter .tiles div:nth-child(2){animation-delay:.07s}.enter .tiles div:nth-child(3){animation-delay:.14s}
+.enter .plot polyline,dialog .plot polyline{stroke-dasharray:1;animation:draw 1.2s .15s both var(--out)}
+dialog[open]{animation:up .48s var(--out)}dialog[open]::backdrop{animation:fade .3s}
+dialog.out{animation:away .22s cubic-bezier(.5,0,.9,.5) forwards}dialog.out::backdrop{animation:gone .22s forwards}
+#toast{transition:opacity .25s,transform .45s var(--spring);transform:translate(-50%,18px)}#toast.on{transform:translate(-50%,0)}
+.stage.looking::after{content:"";position:absolute;inset:0 0 auto;height:38%;background:linear-gradient(transparent,color-mix(in srgb,var(--fill) 60%,transparent));border-bottom:3px solid #fff;animation:sweep 1.25s infinite ease-in-out alternate}
+#tabs{view-transition-name:tabs}#top{view-transition-name:top}
+::view-transition-group(tabs){z-index:3}
+::view-transition-old(root){animation:off .2s both ease-in}::view-transition-new(root){animation:on .42s both var(--out)}
+[data-dir=back]::view-transition-old(root){animation-name:offb}[data-dir=back]::view-transition-new(root){animation-name:onb}
+@keyframes off{to{transform:translateX(-26px);opacity:0}}@keyframes on{from{transform:translateX(38px);opacity:0}}
+@keyframes offb{to{transform:translateX(26px);opacity:0}}@keyframes onb{from{transform:translateX(-38px);opacity:0}}
+}
