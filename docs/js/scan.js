@@ -15,8 +15,8 @@ function start() {
 }
 export const warm = () => start().postMessage({ warm: true });
 
-const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225], N = 168;
-function pixels(src, sw, sh) {
+const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225], SIZES = [168, 224]; // the picture size each matcher was trained on
+function pixels(src, sw, sh, N) {
   // Halve repeatedly first: one big downscale looks jagged and hurts matching.
   let c = src, w = sw, h = sh, srcH = sh;
   while (Math.max(w, srcH) > N * 2) {
@@ -37,12 +37,12 @@ function OffscreenCanvasOr(w, h) { const c = document.createElement('canvas'); c
 // Looks at the whole frame and two closer views, so a loosely framed figure still matches.
 export function match(canvas, progress) {
   onProgress = progress || (() => {});
-  const zooms = [1, 0.86, 0.72], views = new Float32Array(zooms.length * 3 * N * N);
+  const zooms = [1, 0.86, 0.72], views = SIZES.map((n) => ({ n, px: new Float32Array(zooms.length * 3 * n * n) }));
   zooms.forEach((z, i) => {
     const w = Math.round(canvas.width * z), h = Math.round(canvas.height * z), c = new OffscreenCanvasOr(w, h);
     c.getContext('2d').drawImage(canvas, (w - canvas.width) / 2, (h - canvas.height) / 2);
-    views.set(pixels(c, w, h), i * 3 * N * N);
+    for (const v of views) v.px.set(pixels(c, w, h, v.n), i * 3 * v.n * v.n);
   });
   const id = ++job;
-  return new Promise((ok, no) => { waiting.set(id, [ok, no]); start().postMessage({ job: id, views }, [views.buffer]); });
+  return new Promise((ok, no) => { waiting.set(id, [ok, no]); start().postMessage({ job: id, views }, views.map((v) => v.px.buffer)); });
 }

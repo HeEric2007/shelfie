@@ -1,18 +1,20 @@
 // Computes the picture fingerprints that scanning compares against, for figures that do not have one yet.
-// The existing ones were learned together with docs/vendor/figures-v1.onnx and are more accurate, so they are kept as they are.
+// The existing ones were learned together with the two matchers in docs/vendor and are more accurate, so they are kept as they are.
 // Run after build-catalog.mjs (needs `npm install`).
 import { readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import * as ort from 'onnxruntime-node';
 
-const N = 168, DIM = 256, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+const MODELS = [['figures-v1.onnx', 'fingerprints.bin', 168], ['figures-v2.onnx', 'fingerprints-2.bin', 224]];
+const DIM = 256, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 const catalog = JSON.parse(await readFile('docs/data/catalog.json', 'utf8'));
-const old = JSON.parse(await readFile('docs/data/fingerprints.json', 'utf8')), oldBin = new Int8Array((await readFile('docs/data/fingerprints.bin')).buffer.slice(0));
+const old = JSON.parse(await readFile('docs/data/fingerprints.json', 'utf8'));
+const oldBin = await Promise.all(MODELS.map(async ([, f]) => new Int8Array(await readFile(`docs/data/${f}`))));
 const known = new Map(old.items.map(([id, img], i) => [`${id}|${img}`, i]));
 
-let session;
-async function embed(pictures) {
-  session ??= await ort.InferenceSession.create('docs/vendor/figures-v1.onnx');
+const sessions = [];
+async function embed(pictures, m) {
+  const [model, , N] = MODELS[m], session = sessions[m] ??= await ort.InferenceSession.create(`docs/vendor/${model}`);
   const d = new Float32Array(pictures.length * 3 * N * N);
   for (const [i, b] of pictures.entries()) {
     const px = await sharp(b).resize(N, N, { fit: 'contain', background: '#fff' }).removeAlpha().raw().toBuffer();
@@ -46,16 +48,19 @@ async function download(f, tries = 3) {
 }
 
 const figs = catalog.series.flatMap((s) => s.figs.filter((f) => f.img).map((f) => ({ ...f, brand: s.brand })));
-const out = new Int8Array(figs.length * DIM), items = [];
+const out = MODELS.map(() => new Int8Array(figs.length * DIM)), items = [];
 let fresh = 0;
 for (const [i, f] of figs.entries()) {
   items.push([f.id, f.img]);
   const k = known.get(`${f.id}|${f.img}`);
-  if (k !== undefined) { out.set(oldBin.subarray(k * DIM, (k + 1) * DIM), i * DIM); continue; }
-  const v = await embed(await versions(await download(f), f.brand)), max = Math.max(...v.map(Math.abs));
-  out.set(v.map((x) => Math.round((x / max) * 127)), i * DIM);
+  if (k !== undefined) { out.forEach((o, m) => o.set(oldBin[m].subarray(k * DIM, (k + 1) * DIM), i * DIM)); continue; }
+  const pictures = await versions(await download(f), f.brand);
+  for (const [m, o] of out.entries()) {
+    const v = await embed(pictures, m), max = Math.max(...v.map(Math.abs));
+    o.set(v.map((x) => Math.round((x / max) * 127)), i * DIM);
+  }
   fresh++;
 }
 await writeFile('docs/data/fingerprints.json', JSON.stringify({ dim: DIM, items }));
-await writeFile('docs/data/fingerprints.bin', out);
+for (const [m, [, f]] of MODELS.entries()) await writeFile(`docs/data/${f}`, out[m]);
 console.log(`${figs.length} figures, ${fresh} newly processed`);

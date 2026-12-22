@@ -271,7 +271,7 @@ function shrink(src) {
 }
 function scan() {
   view.innerHTML = `<h1>Scan a figure</h1>
-    <div class="note"><p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 40 MB, so use Wi-Fi.</p></div>
+    <div class="note"><p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 60 MB, so use Wi-Fi.</p></div>
     <div class="row"><label class="btn">Take a photo<input class="sr" type="file" accept="image/*" capture="environment" data-shot></label><label class="btn alt" style="background:var(--card)">Choose a photo<input class="sr" type="file" accept="image/*" data-shot></label></div>
     <p style="margin-top:20px"><a href="#sets">Pick from the list instead</a></p>`;
   view.querySelectorAll('[data-shot]').forEach((el) => { el.onchange = async () => { const f = el.files[0]; if (!f) return; try { crop(await loadImage(f)); } catch { toast('That photo could not be opened'); } }; });

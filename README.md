@@ -35,7 +35,7 @@ No two people can have the same username. You can change yours once a week.
 - Scan one figure at a time, from the front, in good light.
 - If the first guess is wrong, look through the ones below it, or pick the set from the menu.
 - Some Sonny Angels were released twice and look almost the same. Shelfie shows both, so you can pick the one you have. The year or set name on the box tells you which.
-- The first scan downloads about 40 MB, so use Wi-Fi.
+- The first scan downloads about 60 MB, so use Wi-Fi.
 
 **Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Faded figures are the ones you're missing. In your **Collection**, tap the set name under a figure to jump to its set.
 
