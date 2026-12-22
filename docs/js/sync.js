@@ -5,7 +5,7 @@ import * as db from './db.js';
 
 export const available = !!(config.apiKey && config.projectId);
 const AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts', TOKEN = 'https://securetoken.googleapis.com/v1/token';
-const DOCS = `projects/${config.projectId}/databases/(default)/documents`, STORE = 'https://firestore.googleapis.com/v1';
+export const DOCS = `projects/${config.projectId}/databases/(default)/documents`, STORE = 'https://firestore.googleapis.com/v1';
 const WORDS = {
   EMAIL_EXISTS: 'That email already has an account. Tap Sign in instead.', INVALID_LOGIN_CREDENTIALS: 'That email and password don’t match.', INVALID_PASSWORD: 'That email and password don’t match.', EMAIL_NOT_FOUND: 'That email and password don’t match.',
   INVALID_EMAIL: 'That doesn’t look like an email address.', WEAK_PASSWORD: 'Use a password with at least 8 characters.', MISSING_PASSWORD: 'Type a password.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes.', ADMIN_ONLY_OPERATION: 'New accounts are switched off for this app.', OPERATION_NOT_ALLOWED: 'Email sign-in isn’t switched on in Firebase yet.', USER_DISABLED: 'This account was switched off.',
@@ -42,7 +42,7 @@ export const signUp = async (e, p, code) => {
   }
 };
 const forget = async () => { me = null; token = null; until = 0; await db.setKV('account', null); };
-const doc = (path) => `${DOCS}/${path}`;
+export const doc = (path) => `${DOCS}/${path}`;
 // Marks the code as used and this person as a member in one step. The database rules check both.
 export async function claim(code) {
   code = tidy(code); if (!/^[A-Z2-9]{8}$/.test(code)) throw fail('BAD_CODE');
@@ -62,7 +62,8 @@ export async function newCode(name) {
   await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ update: { name: doc(`codes/${code}`), fields: { name: { stringValue: name.slice(0, 60) }, uid: { stringValue: '' }, owner: { booleanValue: false }, made: { integerValue: String(Date.now()) } } }, currentDocument: { exists: false } }] }) });
   return code;
 }
-export const revoke = ({ code, uid }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }] : []), { delete: doc(`codes/${code}`) }] }) });
+// Also takes down their profile and frees their username.
+export const revoke = ({ code, uid, handle }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }, { delete: doc(`profiles/${uid}`) }] : []), ...(handle ? [{ delete: doc(`handles/${handle}`) }] : []), { delete: doc(`codes/${code}`) }] }) });
 export const reset = (email) => call(`${AUTH}:sendOobCode`, { requestType: 'PASSWORD_RESET', email }).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
 async function bearer() {
   if (Date.now() < until) return token;
@@ -73,7 +74,7 @@ async function bearer() {
     return token;
   } catch (e) { if (/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(e.code)) throw new Error('Please sign in again.'); throw e; }
 }
-async function store(path, init = {}) {
+export async function store(path, init = {}) {
   const auth = await bearer(); let r;
   try { r = await fetch(`${STORE}/${path}`, { ...init, headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000) }); } catch { throw new Error('No connection. Your changes are saved here and will sync later.'); }
   if (r.status === 404 && !init.method) return null;
@@ -82,7 +83,7 @@ async function store(path, init = {}) {
 }
 const home = () => `${DOCS}/users/${me.uid}`;
 const write = (path, f, only) => ({ ...(only && { updateMask: { fieldPaths: Object.keys(f) } }), update: { name: `${home()}/${path}`, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : { integerValue: String(Math.round(v)) }])) } });
-const read = (d) => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? v.booleanValue ?? Number(v.integerValue)]));
+export const read = (d) => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? v.booleanValue ?? (v.timestampValue ? Date.parse(v.timestampValue) : Number(v.integerValue))]));
 // Every request also stamps the shelf with a new mark, which is how other devices know to look again.
 async function commit(writes, state) {
   // Kept well under the 10 MB request limit.

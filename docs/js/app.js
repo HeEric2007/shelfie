@@ -1,5 +1,6 @@
 import * as db from './db.js';
 import * as account from './sync.js';
+import * as social from './social.js';
 import { burst } from './confetti.js';
 import { match, warm } from './scan.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -203,7 +204,7 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><label>Got it on<input name="date" type="date" value="${esc(i.date)}"></label><label>My own value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Note<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    <div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from shelf</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button></div></form>`;
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from shelf</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button></div></form>`;
   wirePlots(sheet);
   sheet.classList.remove('out');
   sheet.style.transform = '';
@@ -235,6 +236,7 @@ async function openSheet({ item, figId, photo, custom }) {
     await track(); push(); close(); const done = !have && s && s.figs.filter((f) => !f.secret).every((f) => owned(f.id)); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
+  $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your shelf? Its photo and notes are deleted too.`)) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
 }
@@ -244,6 +246,7 @@ const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = 
 async function runSync() {
   if (!account.user()) return;
   try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; if (e.code === 'NEEDS_CODE' && $('#syncstate')) settings(); }
+  if (!syncError) await runSocial();
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
@@ -327,7 +330,136 @@ function results(canvas, scores) {
   scrollTo(0, 0);
 }
 
+/* ---------- Profile and friends ---------- */
+let prof = db.cleanProfile(null), friends = null, asks = [], socialError = '';
+const people = new Map();
+const isDone = (s, has) => { const f = s.figs.filter((x) => !x.secret); return f.length > 0 && f.every((x) => has(x.id)); };
+// What friends may see: which catalogue figures are on the shelf and wishlist. Nothing about prices, notes or photos.
+const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: [...wish].filter((id) => figOf.has(id)).sort(), count: items.reduce((n, i) => n + i.qty, 0) });
+const favs = () => prof.favs.filter((id) => owned(id));
+const favLabel = (id) => (prof.favs.includes(id) ? '★ In your favourites' : '☆ Add to favourites');
+async function keepProfile(next) { prof = { ...prof, ...next, updated: Date.now() }; await db.setKV('profile', prof); push(); }
+async function toggleFav(id) {
+  const now = favs(), on = now.includes(id);
+  if (!on && now.length >= social.FAVS) { toast(`You can have ${social.FAVS} favourites. Remove one first.`); return false; }
+  await keepProfile({ favs: on ? now.filter((x) => x !== id) : [...now, id] }); toast(on ? 'Removed from favourites' : 'Added to favourites'); return true;
+}
+const face = (p, cls = '') => { const f = figOf.get(p.avatar) || figOf.get(p.favs?.[0]); return `<span class="face ${cls}">${f?.img ? pic(f.img) : `<b>${esc((p.name || '?')[0].toUpperCase())}</b>`}</span>`; };
+const canSocial = () => !!account.user()?.member && !!prof.handle;
+async function runSocial() {
+  if (!account.user()?.member) return;
+  const before = JSON.stringify([prof, friends, asks, socialError]);
+  try {
+    const p = db.cleanProfile(await social.syncProfile(prof, have()));
+    if (p.updated >= prof.updated || !prof.handle) { prof = p; await db.setKV('profile', prof); }
+    if (prof.handle) await loadFriends();
+    else if (!nudged && !sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) { nudged = true; editProfile('Accounts now have a username, so friends can find you.'); }
+    socialError = '';
+  } catch (e) { socialError = e.message; }
+  dot();
+  if (before !== JSON.stringify([prof, friends, asks, socialError]) && location.hash.startsWith('#profile') && !sheet.open && !view.contains(document.activeElement)) profilePage();
+}
+async function loadFriends() {
+  const l = await social.links();
+  await Promise.all(l.filter((x) => x.ok || !x.mine).map(async (x) => { const p = await social.profile(x.who).catch(() => null); if (p) people.set(x.who, p); else people.delete(x.who); }));
+  const name = (x) => people.get(x.who)?.name || '';
+  asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
+}
+const dot = () => { const n = asks.filter((x) => !x.mine).length, a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} friend request${n === 1 ? '' : 's'}` : 'Profile'); };
+const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>';
+function profilePage() {
+  const mine = favs(), me = have(), done = catalog.filter((s) => isDone(s, owned)).length, on = canSocial();
+  const row = (x, right) => { const p = people.get(x.who); return `<li>${face(p || {})}<span><b>${esc(p?.name || (x.to && x.mine ? `@${x.to}` : 'Someone'))}</b><small>${p ? `${p.handle ? `@${esc(p.handle)}` : ''}${x.ok ? `, ${p.count} figure${p.count === 1 ? '' : 's'}` : ''}` : x.mine ? 'Waiting for them to say yes' : 'Profile not available'}</small></span>${right}</li>`; };
+  const inbox = asks.filter((x) => !x.mine), out = asks.filter((x) => x.mine);
+  const friendCard = !account.available ? '' : on ? `<div class="note"><h2 style="margin-top:0">Friends</h2>
+      ${inbox.length ? `<ul class="codes ppl">${inbox.map((x) => row(x, `<button class="btn" data-yes="${esc(x.id)}">Accept</button><button class="btn alt" data-no="${esc(x.id)}">Ignore</button>`)).join('')}</ul>` : ''}
+      ${friends === null ? `<p class="soft">${esc(socialError || 'Loading your friends…')}</p>` : friends.length ? `<ul class="codes ppl">${friends.map((x) => `<li><a href="#friend/${esc(x.who)}">${row(x, '<i aria-hidden="true">›</i>').slice(4, -5)}</a></li>`).join('')}</ul>` : '<p>No friends yet. Add one with their username, or send them yours.</p>'}
+      <form id="addf" class="inline" style="margin-top:14px"><label>Add a friend<input name="handle" placeholder="@username" maxlength="21" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"></label><button class="btn">Ask</button></form><p class="err" id="ferr" role="alert"></p>
+      ${out.length ? `<ul class="codes ppl">${out.map((x) => row(x, `<button class="btn alt" data-no="${esc(x.id)}">Cancel</button>`)).join('')}</ul>` : ''}
+      <button class="btn alt wide" id="tell" style="margin-top:12px">Share my username</button></div>`
+    : account.user()?.member ? '<div class="note"><h2 style="margin-top:0">Friends</h2><p>Pick a username and your friends can find you.</p><button class="btn wide" data-edit>Set up my profile</button></div>'
+      : '<div class="note"><h2 style="margin-top:0">Friends</h2><p>With an account you can add friends and see each other’s favourites. Your favourites work without one.</p><a class="btn wide" href="#settings">Go to account</a></div>';
+  view.innerHTML = `<div class="me">${face({ ...prof, favs: mine }, 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Only on this phone'}</p></div><a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div>
+    <div class="tiles"><div><b>${me.count}</b><span>Figure${me.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}</span></div></div>
+    <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
+    <h2>Favourites</h2><div class="shelf">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
+    ${mine.length ? '<p style="margin:16px 0 22px"><button class="link" data-pick>Change favourites</button></p>' : '<div style="height:24px"></div>'}${friendCard}`;
+  wireFriends();
+}
+function wireFriends() {
+  view.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => editProfile(); });
+  view.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = pickFavs; });
+  const act = (sel, f) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { const l = asks.find((x) => x.id === (b.dataset.yes || b.dataset.no)); if (!l) return; b.disabled = true; try { const t = await f(l); await loadFriends(); dot(); toast(t); profilePage(); } catch (e) { b.disabled = false; $('#ferr').textContent = e.message; } }; });
+  act('[data-yes]', async (l) => { await social.accept(l); return 'You’re friends now'; });
+  act('[data-no]', async (l) => { await social.unlink(l); return l.mine ? 'Request cancelled' : 'Request ignored'; });
+  const f = $('#addf'); if (!f) return;
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const b = $('button', f), say = (t) => { $('#ferr').textContent = t; }; if (!f.elements.handle.value.trim()) return say('Type their username first.');
+    b.disabled = true; b.textContent = 'Asking…'; say('');
+    try { await loadFriends(); const t = await social.ask(f.elements.handle.value, [...(friends || []), ...asks]); await loadFriends(); dot(); document.activeElement?.blur(); toast(t); profilePage(); } catch (err) { if (!f.isConnected) return; say(err.message); b.disabled = false; b.textContent = 'Ask'; }
+  };
+  $('#tell').onclick = async () => { const text = `I’m @${prof.handle} on Shelfie. In the app, open Profile and add me as a friend.`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { if (e.name !== 'AbortError') toast(`Your username is @${prof.handle}`); } };
+}
+function friendPage(uid) {
+  const l = friends?.find((x) => x.who === uid), p = people.get(uid);
+  if (!l || !p) { view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><p>${friends === null && account.user() ? 'Loading…' : 'This profile isn’t available.'}</p>`; if (friends === null && account.user()?.member) loadFriends().then(() => { if (location.hash === `#friend/${uid}`) { friends ??= []; render(true); } }).catch((e) => { if (location.hash === `#friend/${uid}`) $('p', view).textContent = e.message; }); return; }
+  const known = (a) => (a || []).filter((id) => figOf.has(id)), shelf = known(p.shelf), want = known(p.wish), both = shelf.filter((id) => owned(id)).length, has = new Set(shelf), done = catalog.filter((s) => isDone(s, (id) => has.has(id))).length;
+  // Always the official pictures here: your own photo would be of your figure, not theirs.
+  const card = (id) => { const f = figOf.get(id); return `<button class="fig" data-fig="${f.id}"><span class="pic">${pic(f.img)}</span>${owned(id) ? '<span class="tag">✓<span class="sr"> you have it too</span></span>' : ''}<b>${esc(f.name)}</b></button>`; };
+  const part = (title, l2, note) => `<h2>${title}</h2>${note ? `<p class="soft small">${note}</p>` : ''}<div class="shelf">${l2.map(card).join('')}${gaps(l2.length)}</div>`, first = esc(p.name.split(' ')[0]);
+  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}</p></div></div>
+    <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
+    ${known(p.favs).length ? part('Favourites', known(p.favs)) : '<p class="soft">No favourites picked yet.</p>'}
+    ${want.length ? part('On their wishlist', want, `Gift ideas for ${first}.`) : ''}
+    ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A tick means you have it too.') : ''}
+    <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;
+  $('#bye').onclick = async () => { if (!confirm(`Remove ${p.name}? You won’t see each other’s profiles any more.`)) return; try { await social.unlink(l); people.delete(uid); await loadFriends(); toast('Friend removed'); location.hash = '#profile'; } catch (e) { toast(e.message); } };
+}
+// Opens anything in the pull-down sheet.
+function panel(title, html) {
+  sheet.innerHTML = `<div class="grip" id="grip" tabindex="-1"><i></i><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><div class="in"><h1>${title}</h1>${html}</div>`;
+  sheet.classList.remove('out'); sheet.style.transform = ''; if (!sheet.open) sheet.showModal(); $('#grip').focus({ preventScroll: true }); sheet.scrollTop = 0; dragClose();
+}
+const mineToPick = () => [...new Set([...items].sort((a, b) => b.added - a.added).map((i) => i.figId))].filter((id) => figOf.has(id));
+const NONE = '<p>Add a figure to your shelf first, then you can pick it here.</p><a class="btn wide" href="#scan" style="margin-bottom:24px">Scan a figure</a>';
+function pickFavs() {
+  const all = mineToPick(); let sel = favs();
+  panel('Pick favourites', all.length ? `<p class="soft" id="left" role="status"></p><div class="shelf pick">${all.map((id) => `<button type="button" class="fig" data-choose="${id}">${`<span class="pic">${cardPic(owned(id), figOf.get(id))}</span>`}<span class="tag"></span><b>${esc(figOf.get(id).name)}</b></button>`).join('')}${gaps(all.length)}</div><div class="save"><button class="btn wide" id="okfav">Save favourites</button></div>` : NONE);
+  if (!all.length) return;
+  const draw = () => { $('#left').textContent = `${sel.length} of ${social.FAVS} picked`; sheet.querySelectorAll('[data-choose]').forEach((b) => { const n = sel.indexOf(b.dataset.choose); b.setAttribute('aria-pressed', n >= 0); $('.tag', b).textContent = n >= 0 ? n + 1 : ''; }); };
+  sheet.querySelectorAll('[data-choose]').forEach((b) => { b.onclick = () => { const id = b.dataset.choose; if (sel.includes(id)) sel = sel.filter((x) => x !== id); else if (sel.length < social.FAVS) sel = [...sel, id]; else return toast(`That’s ${social.FAVS} already. Tap one to take it off.`); draw(); }; });
+  $('#okfav').onclick = async () => { await keepProfile({ favs: sel }); close(); toast('Favourites saved'); render(true); };
+  draw();
+}
+let nudged = false; // asked for a username this visit
+function editProfile(note = '') {
+  const member = !!account.user()?.member, all = mineToPick(); let avatar = prof.avatar;
+  panel(member && !prof.handle ? 'Choose a username' : 'Edit profile', `${typeof note === 'string' && note ? `<p role="alert"><b>${esc(note)}</b></p>` : ''}<form id="pf" novalidate>
+    <label>Name<input name="name" maxlength="30" autocomplete="off" value="${esc(prof.name)}"></label>
+    ${member ? `${handleField(prof.handle)}<p class="soft small" style="margin-top:-6px">${prof.handle ? 'You can change it once a week.' : 'Friends use it to find you. Each one belongs to one person.'}</p>` : ''}
+    ${all.length ? `<div class="field"><span>Profile picture</span><div class="strip">${all.slice(0, 60).filter((id) => figOf.get(id).img).map((id) => `<button type="button" data-av="${id}" aria-label="${esc(figOf.get(id).name)}">${face({ avatar: id })}</button>`).join('')}</div></div>` : ''}
+    ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, favourites and how many figures you have. Never prices, notes or your photos.</p>
+    <label class="tick"><input type="checkbox" name="showShelf" ${prof.showShelf ? 'checked' : ''}>Which figures I have</label><label class="tick"><input type="checkbox" name="showWish" ${prof.showWish ? 'checked' : ''}>My wishlist</label></div>` : ''}
+    <p class="err" id="perr" role="alert"></p><div class="save"><button class="btn wide">Save profile</button></div></form>`);
+  const f = $('#pf'), mark = () => sheet.querySelectorAll('[data-av]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.av === avatar)); mark();
+  sheet.querySelectorAll('[data-av]').forEach((b) => { b.onclick = () => { avatar = b.dataset.av; mark(); }; });
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const say = (t) => { $('#perr').textContent = t; $('#perr').scrollIntoView({ block: 'center' }); }, b = $('.save button', f), name = f.elements.name.value.trim(), old = prof.handle;
+    if (!name && !member) return say('Type a name first.');
+    const next = { ...prof, name, avatar, updated: Date.now() };
+    if (member) {
+      next.handle = social.handleOf(f.elements.handle.value); next.showShelf = f.elements.showShelf.checked; next.showWish = f.elements.showWish.checked;
+      next.name ||= next.handle;
+      if (!social.okHandle(next.handle)) return say('A username is 3 to 20 letters, numbers or _.');
+      b.disabled = true; b.textContent = 'Saving…'; say('');
+      try { await social.save(next, have(), old); } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Save profile'; return say(err.message); }
+    }
+    prof = next; await db.setKV('profile', prof); close(); toast('Profile saved'); render(true); if (member) runSocial();
+  };
+}
+
 /* ---------- Settings ---------- */
+const handleField = (v) => `<label>Username<input name="handle" maxlength="21" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="like amanda_22" value="${esc(v)}"></label>`;
 let authMode = 'in', codeList = null;
 const showCode = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const codeField = '<label>Access code<input name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ABCD-2345"></label>';
@@ -338,7 +470,7 @@ function accountCard() {
   if (u) return box(`<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div>`) + '<div id="codes"></div>';
   const up = authMode === 'up';
   return box(`<p>${up ? 'New accounts need an access code. Ask whoever runs this Shelfie for one.' : 'You don’t need one. Your collection saves on this phone by itself. With an account it’s also stored online, so you can open it on another device.'}</p>
-    <form id="auth" novalidate>${up ? codeField : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password${up ? ' (8 characters or more)' : ''}<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label><p class="err" id="autherr" role="alert"></p>
+    <form id="auth" novalidate>${up ? `${codeField}${handleField('')}` : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password${up ? ' (8 characters or more)' : ''}<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label><p class="err" id="autherr" role="alert"></p>
     <button class="btn wide">${up ? 'Create account' : 'Sign in'}</button></form>
     <button class="btn alt wide" id="mode" style="margin-top:10px">${up ? 'I already have an account' : 'Create an account with a code'}</button>${up ? '' : '<p style="margin:12px 0 0;text-align:center"><button class="link" id="forgot">Forgot password</button></p>'}`);
 }
@@ -349,11 +481,15 @@ function wireAccount() {
       e.preventDefault();
       const u = account.user(), up = authMode === 'up', b = $('button', f), label = b.textContent, val = (n) => f.elements[n]?.value.trim() ?? '';
       if (f.elements.code && !val('code')) return say('Type your access code first.');
+      const handle = up && !u ? social.handleOf(val('handle')) : '';
+      if (up && !u && !social.okHandle(handle)) return say('Pick a username: 3 to 20 letters, numbers or _.');
       if (!u && (!val('email') || !f.elements.password.value)) return say('Type your email and a password first.');
       b.disabled = true; b.classList.add('busy'); b.textContent = u ? 'Checking code…' : up ? 'Creating account…' : 'Signing in…'; say('');
       try {
         await (u ? account.claim(val('code')) : up ? account.signUp(val('email'), f.elements.password.value, val('code')) : account.signIn(val('email'), f.elements.password.value));
-        toast(u ? 'You’re in' : up ? 'Account created' : 'Signed in'); authMode = 'in'; document.activeElement?.blur(); syncError = ''; settings(); await runSync(); if (location.hash === '#settings') settings();
+        toast(u ? 'You’re in' : up ? 'Account created' : 'Signed in'); authMode = 'in'; document.activeElement?.blur(); syncError = ''; settings();
+        let taken = ''; if (handle) { const next = { ...prof, name: prof.name || handle, handle, updated: Date.now() }; try { await social.save(next, have(), ''); prof = next; await db.setKV('profile', prof); } catch (err) { taken = err.message; } nudged = true; }
+        await runSync(); if (location.hash === '#settings') settings(); if (taken) editProfile(`Your account is ready. ${taken}`);
       } catch (err) { if (!f.isConnected) return; if (!u && account.user()) { settings(); return say(err.message); } say(err.message); b.disabled = false; b.classList.remove('busy'); b.textContent = label; }
     };
     $('#mode')?.addEventListener('click', () => { const email = f.elements.email.value; authMode = authMode === 'up' ? 'in' : 'up'; settings(); $('#auth').elements.email.value = email; });
@@ -362,21 +498,22 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!confirm(account.user().member === false ? 'Sign out? Your collection stays on this phone.' : 'Sign out? Your collection stays in your account and is removed from this device.')) return;
-    try { await account.signOut(); codeList = null; await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); nudged = false; dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if (account.user()?.member) codesCard();
 }
+const listCodes = async () => { const l = await account.codes(); if (l) { const names = await social.handles().catch(() => new Map()); for (const c of l) c.handle = names.get(c.uid) || ''; } return l; };
 // Only shows for the owner's account: the database refuses the list to everyone else.
 async function codesCard() {
   const draw = () => {
     const el = $('#codes'); if (!el || !codeList) return;
     el.innerHTML = `<div class="note"><h2 style="margin-top:0">Access codes</h2><p>Only people with a code can make an account. Each code works once.</p>
       <form id="mkcode" class="inline"><label>Who is it for?<input name="name" maxlength="60" autocomplete="off" placeholder="Name"></label><button class="btn">Make code</button></form><p class="err" id="codeerr" role="alert"></p>
-      <ul class="codes">${codeList.filter((c) => !c.owner).map((c) => `<li><span><b>${esc(c.name || 'No name')}</b><small>${c.uid ? 'Using it' : showCode(c.code)}</small></span>${c.uid ? '' : `<button class="btn alt" data-share="${esc(c.code)}">Share</button>`}<button class="btn alt" data-revoke="${esc(c.code)}">${c.uid ? 'Remove' : 'Delete'}</button></li>`).join('')}</ul></div>`;
+      <ul class="codes">${codeList.filter((c) => !c.owner).map((c) => `<li><span><b>${esc(c.name || 'No name')}</b><small>${c.uid ? (c.handle ? `Using it as @${esc(c.handle)}` : 'Using it') : showCode(c.code)}</small></span>${c.uid ? '' : `<button class="btn alt" data-share="${esc(c.code)}">Share</button>`}<button class="btn alt" data-revoke="${esc(c.code)}">${c.uid ? 'Remove' : 'Delete'}</button></li>`).join('')}</ul></div>`;
     const oops = (e) => { $('#codeerr').textContent = e.message; };
     $('#mkcode').onsubmit = async (e) => {
       e.preventDefault(); const name = e.target.elements.name.value.trim(), b = $('button', e.target); if (!name) { $('#codeerr').textContent = 'Type a name so you know whose it is.'; return; }
-      b.disabled = true; try { await account.newCode(name); document.activeElement?.blur(); codeList = await account.codes(); draw(); toast('Code made'); } catch (err) { b.disabled = false; oops(err); }
+      b.disabled = true; try { await account.newCode(name); document.activeElement?.blur(); codeList = await listCodes(); draw(); toast('Code made'); } catch (err) { b.disabled = false; oops(err); }
     };
     el.querySelectorAll('[data-share]').forEach((b) => { b.onclick = async () => {
       const text = `Your Shelfie access code is ${showCode(b.dataset.share)}. Open ${location.origin}${location.pathname}, then Settings > Create an account with a code.`;
@@ -385,14 +522,14 @@ async function codesCard() {
     el.querySelectorAll('[data-revoke]').forEach((b) => { b.onclick = async () => {
       const c = codeList.find((x) => x.code === b.dataset.revoke);
       if (!confirm(c.uid ? `Remove ${c.name}? They can’t save online any more. What’s on their phone stays there.` : `Delete the code for ${c.name}?`)) return;
-      b.disabled = true; try { await account.revoke(c); codeList = await account.codes(); draw(); toast(c.uid ? 'Removed' : 'Code deleted'); } catch (err) { b.disabled = false; oops(err); }
+      b.disabled = true; try { await account.revoke(c); codeList = await listCodes(); draw(); toast(c.uid ? 'Removed' : 'Code deleted'); } catch (err) { b.disabled = false; oops(err); }
     }; });
   };
   draw();
-  try { codeList = await account.codes(); if (!$('#codes')?.contains(document.activeElement)) draw(); } catch { /* offline: the card shows next time */ }
+  try { codeList = await listCodes(); if (!$('#codes')?.contains(document.activeElement)) draw(); } catch { /* offline: the card shows next time */ }
 }
 function settings() {
-  view.innerHTML = `<h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup (optional)</h2><p>${account.user() ? 'You don’t need this. Your account already keeps a copy online, and this just makes a spare file.' : 'You don’t need this day to day. Everything saves on this phone by itself. A backup is a spare copy you can keep in Files or iCloud Drive, or use to move to a new phone.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
+  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup (optional)</h2><p>${account.user() ? 'You don’t need this. Your account already keeps a copy online, and this just makes a spare file.' : 'You don’t need this day to day. Everything saves on this phone by itself. A backup is a spare copy you can keep in Files or iCloud Drive, or use to move to a new phone.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
   <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official stores use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
   <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. ${account.available ? 'Scans never leave your device. Your collection only leaves it if you sign in.' : 'Nothing you save or scan leaves your device.'}</p><p><b>Made for Amanda He</b></p></div>`;
   wireAccount();
@@ -424,12 +561,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'friend'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); entrance(); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'settings']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friend', 'settings']; let at = 0;
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
   if (!document.startViewTransition || calm.matches) return render();
@@ -438,7 +575,7 @@ function go() {
   v.ready.catch(() => {}); v.finished.catch(() => {}); // a quick second tap skips the first animation
 }
 async function loadMine() {
-  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
+  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); prof = db.cleanProfile(await db.getKV('profile', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
 }
 // The opening animation stays up for a moment, then until the home figure is ready, but never long.
 async function curtain() {
@@ -448,7 +585,7 @@ async function curtain() {
 }
 // While typing, the tab bar would sit on top of the form, so it steps aside.
 if (matchMedia('(pointer:coarse)').matches) {
-  const types = (e) => e.target.matches?.('textarea, input:not([type=file]):not([type=range]):not([type=date])');
+  const types = (e) => e.target.matches?.('textarea, input:not([type=file]):not([type=range]):not([type=date]):not([type=checkbox])');
   document.addEventListener('focusin', (e) => { if (types(e)) document.body.classList.add('typing'); });
   document.addEventListener('focusout', (e) => { if (types(e)) document.body.classList.remove('typing'); });
 }

@@ -20,7 +20,13 @@ Do this **before** you add any figures. Safari and the Home Screen app save sepa
 
 You don't need an account. Without one, your collection saves on your phone by itself.
 
-With one, it's also stored online, so you can open it on another phone or computer. Accounts need an access code, and each code works once. Ask whoever runs the site for yours, then open **Settings**, tap **Create an account with a code**, and fill in the code, your email and a password of at least 8 characters.
+With one, it's also stored online, so you can open it on another phone or computer and add friends.
+
+1. Ask whoever runs the site for an access code. Each code works once.
+2. Open **Profile**, tap the settings button at the top right, then **Create an account with a code**.
+3. Fill in the code, a username, your email and a password. The password needs at least 8 characters.
+
+No two people can have the same username. You can change yours once a week.
 
 ## Add your figures
 
@@ -43,15 +49,23 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Older and rare figures may say "No price yet".** Tap the eBay or Mercari links to check, then type in your own value.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
+## Your profile and friends
+
+**Profile** shows your picture, how many figures you have, and up to six favourites. Tap **Pick one** to choose them, or open a figure and add it from there. This part works without an account.
+
+To add a friend, you both need an account. Type their username under **Friends** and tap **Ask**. Once they say yes, you can see each other's favourites, shelf and wishlist, and which figures you both have.
+
+Friends never see your prices, notes or photos. To hide your shelf or wishlist too, tap **Edit profile** and untick them.
+
 ## Keep it safe
 
 **With an account,** your collection saves itself online whenever you have a connection. On a new phone, just sign in.
 
-**Without an account,** it saves on your phone by itself. If you'd like a spare copy, or you're moving to a new phone, go to **Settings > Back up**. To bring it back, tap **Restore** and pick the file.
+**Without an account,** it saves on your phone by itself. If you'd like a spare copy, or you're moving to a new phone, open **Profile**, tap the settings button, then **Back up**. To bring it back, tap **Restore** and pick the file.
 
 ## Questions
 
-**Can anyone see my collection?** Other people can't. Without an account, your figures and photos stay on your device. With one, a copy is stored online with Google Firebase, and only your sign-in can open it. Whoever runs the site can technically see what's stored there, but not your password. Photos you scan are matched on your phone; one is only saved if you add the figure.
+**Can anyone see my collection?** Only friends you've said yes to, or asked, and only what's on your profile. Without an account, your figures and photos stay on your device. With one, a copy is stored online with Google Firebase, and only your sign-in can open the full collection. Whoever runs the site can technically see what's stored there, but not your password. Photos you scan are matched on your phone; one is only saved if you add the figure.
 
 **Does it work offline?** Yes, once you've opened it. Scanning works offline after your first scan, and changes sync once you're back online. Pictures you haven't seen yet need a connection.
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { clean, joinHistory, isPic, wishes } from '../docs/js/db.js';
+import { clean, cleanProfile, joinHistory, isPic, wishes } from '../docs/js/db.js';
 import { valueOf } from '../docs/js/pricing.js';
 
 const html = readFileSync('docs/index.html', 'utf8');
@@ -23,6 +23,12 @@ test('tampered backups are cleaned before they are saved', () => {
   assert.deepEqual(clean([null, 5, {}, { id: '../x' }, { id: evil }, { id: '__proto__' }, { id: ['a'] }]), []);
   assert.deepEqual(wishes(['sm-bed-series--reading', '__proto__', evil, 7, null]), ['sm-bed-series--reading']);
   assert.deepEqual(wishes('nope'), []);
+});
+
+test('profiles are cleaned, empty or tampered', () => {
+  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, updated: 0 });
+  const p = cleanProfile({ name: 'x'.repeat(99), handle: '<b>', avatar: 'javascript:1', favs: ['__proto__', 'sm-a--b', 'sm-a--b', ...Array.from({ length: 9 }, (_, i) => `sa-a--${i}`)], showShelf: false });
+  assert.equal(p.name.length, 30); assert.equal(p.handle, ''); assert.equal(p.avatar, ''); assert.equal(p.favs.length, 6); assert.equal(p.showShelf, false);
 });
 
 test('names built into JavaScript never pass for a figure', () => {

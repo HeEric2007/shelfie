@@ -1,0 +1,63 @@
+// Profiles and friends. Friends see a name, favourites and (if allowed) which figures someone has or wants.
+// Prices, notes and photos are never part of a profile. The database rules decide who can read what.
+import { store, doc, DOCS, read, user } from './sync.js';
+
+export const FAVS = 6;
+export const handleOf = (s) => String(s).trim().toLowerCase().replace(/^@/, '');
+export const okHandle = (h) => typeof h === 'string' && /^[a-z0-9_]{3,20}$/.test(h);
+const list = (s) => { try { const l = JSON.parse(s); return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && /^s[am]-[a-z0-9-]{1,120}$/.test(x)) : []; } catch { return []; } };
+// Everything that arrives from another person goes through here.
+const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: list(JSON.stringify([d.avatar]))[0] || '', favs: [...new Set(list(d.favs))].slice(0, FAVS), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, wish: d.wish ? [...new Set(list(d.wish))] : null, count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, raw: [d.shelf || '', d.wish || '', d.count] });
+const commit = (writes) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+const put = (path, f, more) => ({ update: { name: doc(path), fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Array.isArray(v) ? { arrayValue: { values: v.map((x) => ({ stringValue: x })) } } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v }])) }, ...more });
+
+export async function profile(uid) { const d = await store(doc(`profiles/${uid}`)); return d && clean(uid, read(d)); }
+const fields = (p, have) => ({ name: p.name, handle: p.handle, avatar: p.avatar || '', favs: JSON.stringify(p.favs), shelf: p.showShelf ? JSON.stringify(have.shelf) : '', wish: p.showWish ? JSON.stringify(have.wish) : '', count: have.count, updated: p.updated });
+const WEEK = 7 * 864e5;
+// Only names the fields being written, so the date of the last username change is left alone. The database sets that date itself.
+const mine = (p, have, stamp) => { const f = fields(p, have); return put(`profiles/${user().uid}`, f, { updateMask: { fieldPaths: Object.keys(f) }, ...(stamp && { updateTransforms: [{ fieldPath: 'handleAt', setToServerValue: 'REQUEST_TIME' }] }) }); };
+export async function handles() { const r = await store(`${DOCS}/handles?pageSize=300`); return new Map((r?.documents || []).map((d) => [read(d).uid, d.name.split('/').pop()])); } // owner only
+export async function save(p, have, oldHandle) {
+  const uid = user().uid, moved = p.handle !== oldHandle, writes = [mine(p, have, moved)];
+  if (moved) {
+    if (oldHandle) { const wait = ((await profile(uid))?.handleAt || 0) + WEEK - Date.now(); if (wait > 0) throw new Error(`You can change your username once a week. Try again in ${wait > 864e5 ? `${Math.ceil(wait / 864e5)} days` : 'a day'}.`); }
+    const held = await store(doc(`handles/${p.handle}`));
+    if (held && read(held).uid !== uid) throw new Error('Someone already has that username. Try another.');
+    if (!held) writes.push(put(`handles/${p.handle}`, { uid }, { currentDocument: { exists: false } }));
+    if (oldHandle) writes.push({ delete: doc(`handles/${oldHandle}`) });
+  }
+  await commit(writes);
+}
+// Newest edit wins between devices. Returns the profile this device should use.
+export async function syncProfile(local, have) {
+  const theirs = await profile(user().uid);
+  if (!theirs) return local.handle ? (await save(local, have, ''), local) : local;
+  let p = local;
+  if (!local.handle || theirs.updated > local.updated) p = { name: theirs.name, handle: theirs.handle, avatar: theirs.avatar, favs: theirs.favs.length || local.handle ? theirs.favs : local.favs, showShelf: theirs.shelf !== null, showWish: theirs.wish !== null, updated: theirs.updated };
+  const f = fields(p, have);
+  if (p.updated > theirs.updated || p.handle !== theirs.handle) await save(p, have, theirs.handle);
+  else if (JSON.stringify([f.shelf, f.wish, f.count]) !== JSON.stringify(theirs.raw) || f.favs !== JSON.stringify(theirs.favs)) await commit([mine(p, have)]);
+  return p;
+}
+
+/* A friendship is one shared note with both people on it. It only counts once the other person says yes. */
+const pair = (a, b) => (a < b ? [a, b] : [b, a]);
+export async function links() {
+  const me = user().uid;
+  const rows = await store(`${DOCS}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'links' }], where: { fieldFilter: { field: { fieldPath: 'people' }, op: 'ARRAY_CONTAINS', value: { stringValue: me } } }, limit: 200 } }) });
+  return rows.filter((r) => r.document).map((r) => { const f = r.document.fields, who = f.people.arrayValue.values.map((v) => v.stringValue).find((u) => u !== me); return { id: r.document.name.split('/').pop(), who, ok: f.ok.booleanValue, mine: f.by.stringValue === me, to: okHandle(f.to.stringValue) ? f.to.stringValue : '' }; });
+}
+export async function ask(handle, known) {
+  handle = handleOf(handle); if (!okHandle(handle)) throw new Error('Usernames use letters, numbers and _, like amanda_22.');
+  const d = await store(doc(`handles/${handle}`)); if (!d) throw new Error(`Nobody here is called @${handle}. Check the spelling.`);
+  const them = read(d).uid, me = user().uid; if (them === me) throw new Error('That’s you!');
+  const l = known.find((x) => x.who === them);
+  if (l?.ok) throw new Error('You’re already friends.');
+  if (l?.mine) throw new Error('You already asked. They just need to say yes.');
+  if (l) { await accept(l); return 'You’re friends now'; }
+  const people = pair(me, them);
+  await commit([put(`links/${people.join('_')}`, { people, by: me, to: handle, ok: false }, { currentDocument: { exists: false } })]);
+  return 'Request sent';
+}
+export const accept = (l) => commit([put(`links/${l.id}`, { ok: true }, { updateMask: { fieldPaths: ['ok'] }, currentDocument: { exists: true } })]);
+export const unlink = (l) => commit([{ delete: doc(`links/${l.id}`) }]);

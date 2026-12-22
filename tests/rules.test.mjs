@@ -47,8 +47,60 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     for (const bad of [code('', true), code('eve'), { ...code(), extra: s('x') }, { ...code(), name: s('x'.repeat(61)) }]) assert.equal(await call('boss', 'PATCH', 'codes/BADBAD22', bad), 403);
     assert.equal(await call('boss', 'DELETE', 'codes/WNERWNER'), 403, 'owner cannot lock themselves out');
   });
+  const set = (path, fields, exists) => ({ update: { name: `${root}/${path}`, fields }, ...(exists !== undefined && { currentDocument: { exists } }) }), del = (path) => ({ delete: `${root}/${path}` });
+  const prof = (handle, more) => ({ name: s('N'), handle: s(handle), avatar: s(''), favs: s('[]'), shelf: s(''), wish: s(''), count: n(1), updated: n(1), ...more });
+  const link = (x, y, by, to, ok = false) => ({ people: { arrayValue: { values: [s(x), s(y)] } }, by: s(by), to: s(to), ok: b(ok) });
+  const query = async (who, uid) => (await fetch(`http://${host}/v1/${root}:runQuery`, { method: 'POST', headers: { Authorization: `Bearer ${token(who)}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'links' }], ...(uid && { where: { fieldFilter: { field: { fieldPath: 'people' }, op: 'ARRAY_CONTAINS', value: s(uid) } } }) } }) })).status;
+  const yes = (id) => ({ update: { name: `${root}/links/${id}`, fields: { ok: b(true) } }, updateMask: { fieldPaths: ['ok'] } });
+  // Saves a profile the way the app does: the database fills in the date of the username change.
+  const keep = (uid, handle, stamp, more) => { const fields = prof(handle, more); return { ...set(`profiles/${uid}`, fields), updateMask: { fieldPaths: Object.keys(fields) }, ...(stamp && { updateTransforms: [{ fieldPath: 'handleAt', setToServerValue: 'REQUEST_TIME' }] }) }; };
+  const at = (days) => ({ handleAt: { timestampValue: new Date(Date.now() - days * 864e5).toISOString() } });
+  await t.test('usernames belong to one person', async () => {
+    assert.notEqual(await commit('eve', [keep('eve', 'eve_1', true), set('handles/eve_1', { uid: s('eve') }, false)]), 200, 'no code, no profile');
+    assert.notEqual(await commit('amy', [set('profiles/amy', prof('amy_1', at(30))), set('handles/amy_1', { uid: s('amy') }, false)]), 200, 'making up the date');
+    for (const w of ['amy', 'bob', 'dan']) assert.equal(await commit(w, [keep(w, `${w}_1`, true), set(`handles/${w}_1`, { uid: s(w) }, false)]), 200, w);
+    assert.equal(await commit('bob', [keep('bob', 'bob_1', false, { name: s('Bob') })]), 200, 'other edits are free');
+    await admin('profiles/bob', prof('bob_1', at(8)));
+    assert.notEqual(await commit('bob', [keep('bob', 'amy_1', true)]), 200, 'pretending to be amy');
+    assert.notEqual(await commit('bob', [keep('bob', 'amy_1', true), set('handles/amy_1', { uid: s('bob') })]), 200, 'taking a username');
+    assert.notEqual(await commit('bob', [set('handles/spare', { uid: s('bob') }, false)]), 200, 'hoarding usernames');
+    assert.notEqual(await commit('bob', [del('handles/amy_1')]), 200); assert.notEqual(await commit('bob', [del('handles/bob_1')]), 200, 'leaving a profile without a username');
+    assert.equal(await call('bob', 'GET', 'handles/amy_1'), 200); for (const w of [null, 'eve']) assert.equal(await call(w, 'GET', 'handles/amy_1'), 403);
+    assert.equal(await call('bob', 'GET', 'handles'), 403, 'listing everyone'); assert.equal(await call('boss', 'GET', 'handles'), 200);
+    await admin('profiles/amy', prof('amy_1', at(1)));
+    const kept = { handleAt: (await (await fetch(`http://${host}/v1/${root}/profiles/amy`, { headers: { Authorization: 'Bearer owner' } })).json()).fields.handleAt };
+    assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof('amy_1', kept)), 200, 'a normal save');
+    for (const bad of [{ extra: s('x') }, { name: s('x'.repeat(31)) }, { count: s('1') }, { handle: s('<b>') }, at(9)]) assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof('amy_1', { ...kept, ...bad })), 403, JSON.stringify(bad));
+  });
+  await t.test('a username changes once a week', async () => {
+    const move = (from, to) => commit('bob', [keep('bob', to, true), set(`handles/${to}`, { uid: s('bob') }, false), del(`handles/${from}`)]);
+    assert.equal(await move('bob_1', 'bobby'), 200, 'after a week');
+    assert.notEqual(await move('bobby', 'bob_2'), 200, 'again straight away');
+    await admin('profiles/bob', prof('bobby', at(6.9))); assert.notEqual(await move('bobby', 'bob_2'), 200, 'a little early');
+    assert.notEqual(await commit('bob', [keep('bob', 'bob_2', false), set('handles/bob_2', { uid: s('bob') }, false), del('handles/bobby')]), 200, 'leaving the date alone');
+    assert.notEqual(await commit('bob', [del('profiles/bob'), del('handles/bobby')]), 200, 'starting over to get around it');
+  });
+  await t.test('profiles are for friends only, and both must agree', async () => {
+    const id = 'links/amy_bob';
+    for (const w of [null, 'eve', 'bob', 'dan']) assert.equal(await call(w, 'GET', 'profiles/amy'), 403, `${w} is a stranger`);
+    assert.equal(await call('bob', 'GET', 'profiles'), 403);
+    assert.notEqual(await commit('amy', [set(id, link('amy', 'bob', 'amy', 'bobby', true), false)]), 200, 'friending by force');
+    assert.notEqual(await commit('amy', [set(id, link('amy', 'bob', 'bob', 'bobby'), false)]), 200, 'faking a request from bob');
+    assert.notEqual(await commit('dan', [set(id, link('amy', 'bob', 'dan', 'bobby'), false)]), 200, 'linking two others');
+    assert.notEqual(await commit('amy', [set('links/bob_amy', link('bob', 'amy', 'amy', 'bobby'), false)]), 200, 'second link the other way round');
+    assert.notEqual(await commit('eve', [set('links/bob_eve', link('bob', 'eve', 'eve', 'bobby'), false)]), 200, 'no code, no requests');
+    assert.equal(await commit('amy', [set(id, link('amy', 'bob', 'amy', 'bobby'), false)]), 200);
+    assert.equal(await call('bob', 'GET', 'profiles/amy'), 200, 'bob can see who is asking'); assert.equal(await call('amy', 'GET', 'profiles/bob'), 403, 'asking does not open bob’s profile');
+    assert.notEqual(await commit('amy', [yes('amy_bob')]), 200, 'saying yes for bob'); assert.notEqual(await commit('dan', [yes('amy_bob')]), 200);
+    assert.equal(await commit('bob', [yes('amy_bob')]), 200); assert.equal(await call('amy', 'GET', 'profiles/bob'), 200);
+    for (const p of ['items', 'items/a-1', 'photos/a-1', 'meta/state']) assert.equal(await call('amy', 'GET', `users/bob/${p}`), 403, 'friends never reach the real shelf');
+    assert.equal(await call('amy', 'PATCH', 'profiles/bob', prof('bobby')), 403);
+    assert.equal(await query('amy', 'amy'), 200); assert.equal(await query('dan', 'amy'), 403, 'seeing who amy knows'); assert.equal(await query('dan'), 403); assert.equal(await call('dan', 'GET', id), 403); assert.equal(await call('dan', 'DELETE', id), 403);
+    assert.equal(await call('bob', 'DELETE', id), 200); assert.equal(await call('amy', 'GET', 'profiles/bob'), 403, 'after unfriending');
+  });
   await t.test('a removed person is cut off', async () => {
-    assert.equal(await call('boss', 'DELETE', 'members/dan'), 200); assert.equal(await call('boss', 'DELETE', 'codes/GQQDCQDE'), 200);
+    assert.notEqual(await commit('amy', [del('profiles/dan'), del('handles/dan_1')]), 200);
+    assert.equal(await commit('boss', [del('members/dan'), del('profiles/dan'), del('handles/dan_1'), del('codes/GQQDCQDE')]), 200, 'and their username is free again');
     for (const m of ['GET', 'PATCH']) assert.equal(await call('dan', m, 'users/dan/items/a-1', m === 'PATCH' ? item : undefined), 403);
   });
   await t.test('the owner can use their own shelf', async () => {
