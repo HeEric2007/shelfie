@@ -236,14 +236,14 @@ function shrink(src) {
   return { full: to(900, 0.82), thumb: to(260, 0.8) };
 }
 function scan() {
-  view.innerHTML = `<h1>Scan a figure</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}
-    <div class="note"><p>One figure at a time, facing you, in good light. A plain background helps.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 40 MB, so use Wi-Fi.</p></div>
+  view.innerHTML = `<h1>Scan a figure</h1>
+    <div class="note"><p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 40 MB, so use Wi-Fi.</p></div>
     <div class="row"><label class="btn">Take a photo<input class="sr" type="file" accept="image/*" capture="environment" data-shot></label><label class="btn alt" style="background:var(--card)">Choose a photo<input class="sr" type="file" accept="image/*" data-shot></label></div>
     <p style="margin-top:20px"><a href="#sets">Pick from the list instead</a></p>`;
   view.querySelectorAll('[data-shot]').forEach((el) => { el.onchange = async () => { const f = el.files[0]; if (!f) return; try { crop(await loadImage(f)); } catch { toast('That photo could not be opened'); } }; });
 }
 function crop(img) {
-  const ratio = ui.cat === 'sonny' ? 0.6 : 0.85;
+  const ratio = 0.8;
   view.innerHTML = `<h1>Fit the figure in the frame</h1><div class="stage" id="stage"><canvas></canvas></div>
     <label style="margin-top:12px">Zoom<input type="range" id="zoom" min="0" max="100" value="0"></label>
     <div class="row"><button class="btn alt" style="background:var(--card)" id="back">Different photo</button><button class="btn" id="go">Find it</button></div><p id="stat" class="soft" role="status" style="margin-top:12px"></p>`;
@@ -286,11 +286,14 @@ function crop(img) {
   };
 }
 function results(canvas, scores) {
-  const shot = shrink(canvas), here = [...new Set(scores.map(([id]) => seriesOf.get(id)))];
-  view.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="${shot.thumb}" alt="Your photo" style="height:104px;border-radius:16px"><h1 style="margin:0">Which one is it?</h1></div>
-    <label>Know the set? Picking it makes this much more accurate<select id="only"><option value="">Any set</option>${here.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
-    <div class="shelf pics" id="hits"></div><p style="margin-top:26px" class="row"><button class="btn alt" style="background:var(--card)" id="again">Scan again</button><a class="btn alt" style="background:var(--card)" href="#sets">Search by name</a></p>`;
-  const fill = (only) => { $('#hits').innerHTML = scores.filter(([id]) => !only || id.startsWith(only + '--')).slice(0, 12).map(([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`).join(''); };
+  scores = scores.filter(([id]) => figOf.has(id));
+  const shot = shrink(canvas), here = [...new Set(scores.map(([id]) => seriesOf.get(id)))].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  setCat(seriesOf.get(scores[0][0]).brand);
+  const group = (b) => `<optgroup label="${BRAND[b]}">${here.filter((s) => s.brand === b).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`;
+  view.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="${shot.thumb}" alt="Your photo" style="height:104px;border-radius:16px"><h1 style="margin:0">Is this it?</h1></div>
+    <div id="hits"></div><label style="margin-top:26px">Not here? Pick the set<select id="only"><option value="">Any set</option>${group('smiski')}${group('sonny')}</select></label><p style="margin-top:26px" class="row"><button class="btn alt" style="background:var(--card)" id="again">Scan again</button><a class="btn alt" style="background:var(--card)" href="#sets">Search by name</a></p>`;
+  const card = ([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`;
+  const fill = (only) => { const [best, ...rest] = scores.filter(([id]) => !only || id.startsWith(only + '--')).slice(0, 10); $('#hits').innerHTML = `<div class="best">${card(best)}</div>${rest.length ? `<h2>Or one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
   fill(''); entrance(); $('#only').onchange = (e) => { fill(e.target.value); entrance(); }; $('#again').onclick = scan;
   $('#hits').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
   scrollTo(0, 0);

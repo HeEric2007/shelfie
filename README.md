@@ -24,10 +24,11 @@ An account is optional. Without one, everything stays on your phone.
 
 ## Add your figures
 
-**Scan one.** Tap the round button, choose Smiski or Sonny Angel, and take a photo. Fit the figure in the frame, tap **Find it**, then tap the right match.
+**Scan one.** Tap the round button and take a photo. Fit the figure in the frame and tap **Find it**. Shelfie works out whether it's a Smiski or a Sonny Angel and shows its best guess first. Tap it to add it.
 
-- Scan one figure at a time, in good light, on a plain background.
-- If you don't see it, pick its set from the menu. That helps a lot.
+- Scan one figure at a time, from the front, in good light.
+- If the first guess is wrong, look through the ones below it, or pick the set from the menu.
+- Some Sonny Angels were re-released looking almost the same. If yours is from 2019 or earlier, check the set name before you add it.
 - The first scan downloads about 40 MB, so use Wi-Fi.
 
 **Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Faded figures are the ones you're missing.
