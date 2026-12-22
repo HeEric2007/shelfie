@@ -99,7 +99,7 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     // Bio, profile picture and banner
     const now2 = (await (await fetch(`http://${host}/v1/${root}/profiles/amy`, { headers: { Authorization: 'Bearer owner' } })).json()).fields, stay = { handleAt: now2.handleAt };
     assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, bio: s('hi'), banner: s('photo'), pics: n(3) })), 200, 'a bio and banner');
-    for (const bad of [{ bio: s('x'.repeat(161)) }, { bio: n(1) }, { banner: s('https://example.com/a.jpg') }, { pics: s('3') }]) assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, ...bad })), 403, JSON.stringify(bad).slice(0, 60));
+    for (const bad of [{ bio: s('x'.repeat(161)) }, { bio: n(1) }, { banner: s('https://example.com/a.jpg') }, { banner: s('b17') }, { banner: s('b0') }, { pics: s('3') }]) assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, ...bad })), 403, JSON.stringify(bad).slice(0, 60));
     const jpg = (len) => s(`data:image/jpeg;base64,${'A'.repeat(len)}`), pics = (photo, banner = s('')) => ({ photo, banner, v: n(3) });
     assert.equal(await call('amy', 'PATCH', 'pics/amy', pics(jpg(59000), jpg(149000))), 200, 'the largest pictures the app makes');
     for (const bad of [pics(jpg(60000)), pics(s(''), jpg(150000)), pics(s('https://example.com/a.jpg')), pics(s('data:image/svg+xml;base64,AAAA')), pics(s('data:image/jpeg;base64,AA"onerror=')), { photo: s(''), banner: s('') }, { ...pics(s('')), extra: s('') }]) assert.equal(await call('amy', 'PATCH', 'pics/amy', bad), 403);

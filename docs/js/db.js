@@ -41,7 +41,7 @@ export function joinHistory(...lists) {
   for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
   return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1));
 }
-export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b[1-6]|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, updated: num(p?.updated) || 0 });
+export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, updated: num(p?.updated) || 0 });
 // Her own profile picture and banner. Friends' ones come through here too.
 export const cleanPics = (p) => ({ v: Math.round(num(p?.v) || 0), photo: isPic(p?.photo) && p.photo.length <= 60000 ? p.photo : '', banner: isPic(p?.banner) && p.banner.length <= 150000 ? p.banner : '' });
 export async function restore(b) {
