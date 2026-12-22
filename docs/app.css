@@ -147,8 +147,9 @@ dialog.out{animation:away .22s cubic-bezier(.5,0,.9,.5) forwards}dialog.out::bac
 }
 
 /* ---- phone feel ---- */
-/* Long shelves only draw what is near the screen. */
-.cell,.shelf>.fig{content-visibility:auto;contain-intrinsic-size:auto 220px}.series{content-visibility:auto;contain-intrinsic-size:auto 190px}
+/* Long shelves only draw what is near the screen. The guessed heights are the smallest a card can be: if they were
+   bigger, the page would shrink and jump under a finger near the bottom. */
+.cell{content-visibility:auto;contain-intrinsic-size:auto 220px}.shelf>.fig{content-visibility:auto;contain-intrinsic-size:auto 178px}.series{content-visibility:auto;contain-intrinsic-size:auto 190px}
 a,button,label,input,select,textarea{touch-action:manipulation}
 button,nav,.btn,.seg,.grip,#splash{-webkit-user-select:none;user-select:none}img{-webkit-touch-callout:none}
 html:has(dialog[open]){overflow:hidden}
