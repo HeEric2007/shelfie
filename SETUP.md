@@ -7,7 +7,7 @@ Every push to `main` runs the tests and publishes the `docs` folder to GitHub Pa
 ## Turn on automatic eBay prices (free, one time)
 
 1. Sign up at <https://developer.ebay.com>. Approval can take about a day.
-2. Create a **Production** keyset. eBay asks about "Marketplace account deletion" notifications before it activates the keys. Read the exemption option and choose what applies: this project saves middle prices, and no eBay user data.
+2. Create a **Production** keyset. eBay asks about "Marketplace account deletion" notifications before it activates the keys. Read the exemption option and choose what applies: this project saves middle prices, and no eBay user data. Then turn on **OAuth** for the keyset on the Application Keys page, or eBay answers "client is not authorized to use this authorization grant type".
 3. In this repository, open **Settings > Secrets and variables > Actions** and add `EBAY_CLIENT_ID` (App ID) and `EBAY_CLIENT_SECRET` (Cert ID).
 4. Open **Actions > Publish site and prices > Run workflow**.
 
