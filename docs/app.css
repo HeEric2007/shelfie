@@ -230,3 +230,7 @@ button.setpic{border:0;padding:0;width:100%;cursor:pointer}.post .setpic.wide{ma
 .look:not(.look-wood,.look-cloud,.look-candy,.look-marble,.look-garden,.look-neon,.look-space) .pic{background:none}
 .look[class*=look-] .slot .pic i{background:#fff;color:#4a3a40;border-color:var(--ledge2)}.look[class*=look-] .ghost{fill:#ffffff8c}
 .sample{display:block!important;width:92px;margin:0;border-radius:12px;overflow:hidden;background:var(--field)}.sample .fig{padding:0;cursor:pointer;display:block}.sample .fig .pic{height:84px;margin:0;box-shadow:inset 0 0 0 0,0 5px 0 var(--ledge2);margin-bottom:5px}.sample .fig img{width:56px;height:72px}.strip small{display:block;margin-top:4px;color:var(--soft);font-size:13px}
+
+/* moving favorites around. The figures rise above every card, so none slides behind a neighbor's wall. */
+.shelf.sorting .fig{content-visibility:visible;contain:none}.shelf.sorting .fig .pic>*,.shelf.sorting .fig b{position:relative;z-index:1;animation:none;transform:translate(var(--dx,0),var(--dy,0));transition:transform .22s var(--out)}
+.shelf.sorting .lifted .pic>*,.shelf.sorting .lifted b{z-index:3;transition:none}.shelf.sorting .lifted .pic>*{transform:translate(var(--dx,0),var(--dy,0)) scale(1.14);filter:drop-shadow(0 10px 8px rgba(0,0,0,.3))}.shelf.sorting .lifted b{opacity:0}

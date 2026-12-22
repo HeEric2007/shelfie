@@ -54,7 +54,7 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 - **Edit profile** is where you change your name and bio, and pick a figure or your own photo as your picture. Banners work the same way: choose a design or use a photo. Drag a photo to move it, and slide to zoom.
 - **Shelf style:** also in **Edit profile**. Pick wood, clouds, neon and more. Friends see it when they visit.
-- **Favorites:** tap **Pick one**, or open a figure and add it from there.
+- **Favorites:** tap **Pick one**, or open a figure and add it from there. Hold a favorite and drag it to move it.
 
 To add a friend, you both need an account. In **Profile**, tap **Friends**, type their username and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
 

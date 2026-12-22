@@ -2,6 +2,7 @@ import * as db from './db.js';
 import * as account from './sync.js';
 import * as social from './social.js';
 import { burst } from './confetti.js';
+import { reorder } from './reorder.js';
 import { match, warm } from './scan.js';
 import * as fr from './friends/core.js';
 import * as features from './friends/index.js';
@@ -268,7 +269,7 @@ let pushTimer, syncError = '';
 const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(runSync, 1500); } };
 async function runSync() {
   if (!account.user()) return;
-  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; if (e.code === 'NEEDS_CODE' && $('#syncstate')) settings(); }
+  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; if (e.code === 'NEEDS_CODE' && $('#syncstate')) settings(); }
   if (!syncError) await runSocial();
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
@@ -390,7 +391,7 @@ async function runSocial() {
     socialError = '';
   } catch (e) { socialError = e.message; }
   dot();
-  if (before !== now() && /^#(profile|friend)/.test(location.hash) && !sheet.open && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select'))) render(true);
+  if (before !== now() && /^#(profile|friend)/.test(location.hash) && !sheet.open && !$('.sorting') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select'))) render(true);
 }
 // Keeps the picture and banner the same on every device signed in to the account.
 async function sharePics() {
@@ -414,9 +415,10 @@ function profilePage() {
   view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Only on this phone'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}</span></div></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
-    <h2>Favorites</h2><div class="shelf ${themed(prof)}">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
+    <h2>Favorites</h2>${mine.length > 1 ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag' : 'Drag one'} to move it.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}`;
   wireFriends();
+  const tiles = [...$('#favs').querySelectorAll('[data-fig]')]; reorder($('#favs'), tiles, async (order) => { await keepProfile({ favs: order.map((i) => tiles[i].dataset.fig) }); if (location.hash === '#profile') render(true); });
 }
 function friendsPage() {
   if (!account.available) return profilePage();
