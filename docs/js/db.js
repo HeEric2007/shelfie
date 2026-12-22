@@ -41,11 +41,12 @@ export function joinHistory(...lists) {
   for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
   return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1));
 }
+export const isAvatar = (s) => typeof s === 'string' && /^a([1-9]|1[0-2])$/.test(s); // the ready-made profile pictures
 export const THEMES = { '': 'Classic', wood: 'Wood', cloud: 'Clouds', candy: 'Candy shop', marble: 'Marble', garden: 'Garden', neon: 'Neon', space: 'Space' };
 export const isTheme = (t) => typeof t === 'string' && Object.hasOwn(THEMES, t);
 // A month and day, like 04-27, that really exists.
 export const isBday = (s) => { if (typeof s !== 'string' || !/^\d\d-\d\d$/.test(s)) return false; const d = new Date(`2024-${s}T00:00Z`); return !Number.isNaN(+d) && d.toISOString().slice(5, 10) === s; };
-export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, showFeed: p?.showFeed !== false, bday: isBday(p?.bday) ? p.bday : '', theme: isTheme(p?.theme) ? p.theme : '', updated: num(p?.updated) || 0 });
+export const cleanProfile = (p) => ({ name: String(p?.name || '').slice(0, 30), handle: typeof p?.handle === 'string' && /^[a-z0-9_]{3,20}$/.test(p.handle) ? p.handle : '', avatar: isFig(p?.avatar) || isAvatar(p?.avatar) || p?.avatar === 'photo' ? p.avatar : '', bio: String(p?.bio || '').replace(/\s+/g, ' ').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(p?.banner) ? p.banner : '', pics: Math.round(num(p?.pics) || 0), extras: p?.extras === true, favs: [...new Set(wishes(p?.favs))].slice(0, 6), showShelf: p?.showShelf !== false, showWish: p?.showWish !== false, showFeed: p?.showFeed !== false, bday: isBday(p?.bday) ? p.bday : '', theme: isTheme(p?.theme) ? p.theme : '', updated: num(p?.updated) || 0 });
 // Her own profile picture and banner. Friends' ones come through here too.
 export const cleanPics = (p) => ({ v: Math.round(num(p?.v) || 0), photo: isPic(p?.photo) && p.photo.length <= 60000 ? p.photo : '', banner: isPic(p?.banner) && p.banner.length <= 150000 ? p.banner : '' });
 export async function restore(b) {
