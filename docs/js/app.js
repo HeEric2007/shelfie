@@ -64,7 +64,7 @@ function wirePlots(root) {
   });
 }
 /* ---------- Home ---------- */
-let lightsOff = false, no3d = false;
+let lightsOff = false, no3d = false, figureShown = null;
 function setTheme() {
   const dark = lightsOff && ui.cat === 'smiski' && ['', '#home'].includes(location.hash);
   document.body.dataset.theme = ui.cat; dark ? (document.body.dataset.dark = '') : delete document.body.dataset.dark;
@@ -98,7 +98,7 @@ function home() {
     <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
   roll($('.nums b'), ui.cat, total);
   if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
-  else import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
+  else figureShown = import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
 }
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
@@ -372,6 +372,18 @@ function go() {
 async function loadMine() {
   items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
 }
+// The opening animation stays up for a moment, then until the home figure is ready, but never long.
+async function curtain() {
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, Math.max(0, ms))), el = $('#splash'); if (!el) return;
+  await Promise.all([wait((calm.matches ? 300 : 1500) - performance.now()), Promise.race([figureShown, wait(2500)])]);
+  el.classList.add('off'); entrance(); setTimeout(() => el.remove(), 500);
+}
+// While typing, the tab bar would sit on top of the form, so it steps aside.
+if (matchMedia('(pointer:coarse)').matches) {
+  const types = (e) => e.target.matches?.('textarea, input:not([type=file]):not([type=range]):not([type=date])');
+  document.addEventListener('focusin', (e) => { if (types(e)) document.body.classList.add('typing'); });
+  document.addEventListener('focusout', (e) => { if (types(e)) document.body.classList.remove('typing'); });
+}
 async function boot() {
   // Another site showing Shelfie inside its own page could trick someone into tapping things.
   if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
@@ -385,6 +397,7 @@ async function boot() {
     at = Math.max(0, ORDER.indexOf((location.hash.slice(1) || 'home').split('/')[0]));
     addEventListener('hashchange', () => { close(); go(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
+  curtain();
   const sw = navigator.serviceWorker; if (!sw) return;
   // When a new version takes over, reload once, but never in the middle of a scan or an edit.
   if (sw.controller) sw.addEventListener('controllerchange', () => { const t = setInterval(() => { if (sheet.open || $('#stage') || $('#hits') || view.contains(document.activeElement)) return; clearInterval(t); location.reload(); }, 400); }, { once: true });

@@ -132,3 +132,22 @@ dialog.out{animation:away .22s cubic-bezier(.5,0,.9,.5) forwards}dialog.out::bac
 @keyframes off{to{transform:translateX(-26px);opacity:0}}@keyframes on{from{transform:translateX(38px);opacity:0}}
 @keyframes offb{to{transform:translateX(26px);opacity:0}}@keyframes onb{from{transform:translateX(-38px);opacity:0}}
 }
+
+/* ---- phone feel ---- */
+a,button,label,input,select,textarea{touch-action:manipulation}
+button,nav,.btn,.seg,.grip,#splash{-webkit-user-select:none;user-select:none}img{-webkit-touch-callout:none}
+html:has(dialog[open]){overflow:hidden}
+body:has(dialog[open]){background:color-mix(in srgb,var(--edge) 45%,#0a1220)} /* the strip behind the clock dims with the rest */
+@media(max-width:859px){#tabs{transition:transform .25s var(--out),visibility .25s}.typing #tabs{transform:translate(-50%,140px);visibility:hidden}}
+/* ---- opening ---- */
+#splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#3a1220;background:radial-gradient(ellipse 75% 60% at 50% 46%,#fff1ee 0,#fff1ee 22%,#f8a9b8 100%);animation:lift .4s 15s forwards}
+#splash.off{animation:lift .45s forwards;pointer-events:none}@keyframes lift{to{opacity:0;visibility:hidden}}
+.crew{display:flex;gap:10px;align-items:end;padding:0 18px;border-bottom:9px solid #fff;box-shadow:0 5px 0 #eb8ea1}.crew svg{width:68px;height:96px;overflow:visible;transform-origin:50% 100%}
+#splash b{font-size:34px;font-weight:650;letter-spacing:-.02em;margin-top:26px}#splash span{color:#6e2f42;font-weight:600;margin-top:4px}#splash span i{font-style:normal}
+@media (prefers-reduced-motion:no-preference){
+.crew svg{animation:drop .6s both var(--out),hop 1.1s .7s infinite}.crew svg:nth-child(2){animation-delay:.14s,.86s}.crew svg:nth-child(3){animation-delay:.28s,1.02s}
+@keyframes drop{0%{transform:translateY(-120px);opacity:0}60%{transform:scale(1.1,.86);opacity:1}100%{transform:none}}
+@keyframes hop{0%,100%{transform:scale(1.05,.94)}12%{transform:none}35%{transform:translateY(-20px) scale(.96,1.05)}60%,75%{transform:scale(1.07,.92)}}
+#splash span i{animation:dot 1.1s infinite}#splash span i:nth-child(2){animation-delay:.18s}#splash span i:nth-child(3){animation-delay:.36s}@keyframes dot{0%,60%,100%{opacity:.2}30%{opacity:1}}
+}
+@media(min-width:860px){.gap::before{height:136px}}
