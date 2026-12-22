@@ -267,9 +267,22 @@ async function quickAdd(id) {
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
 const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(runSync, 1500); } };
+// The small note at the top. It waits a moment, so a quick sync shows nothing. Once up, it stays long enough to read,
+// and a problem stays until it is solved.
+let syncs = 0, slow = 0, since = 0, needsCode = false;
+function showSync() {
+  const b = $('#sync'), say = (text, busy) => { b.innerHTML = `<i aria-hidden="true"></i>${text}`; b.disabled = busy; b.hidden = false; };
+  if (syncs) { slow ||= setTimeout(() => { since = Date.now(); say('Syncing…', true); }, 1500); return; }
+  clearTimeout(slow); slow = 0;
+  const left = since + 900 - Date.now(); if (left > 0) { slow = setTimeout(() => { slow = since = 0; showSync(); }, left); return; }
+  if (syncError && !needsCode && account.user()) { say('Not synced', false); b.setAttribute('aria-label', 'Not synced. Try again'); } else { b.hidden = true; b.removeAttribute('aria-label'); }
+}
+$('#sync').onclick = async () => { $('#sync').disabled = true; await runSync(); toast(syncError || 'Everything is synced'); };
 async function runSync() {
   if (!account.user()) return;
-  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; if (e.code === 'NEEDS_CODE' && $('#syncstate')) settings(); }
+  syncs++; showSync();
+  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (needsCode && $('#syncstate')) settings(); }
+  syncs--; showSync();
   if (!syncError) await runSocial();
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
@@ -586,7 +599,7 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!confirm(account.user().member === false ? 'Sign out? Your collection stays on this phone.' : 'Sign out? Your collection stays in your account and is removed from this device.')) return;
-    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
@@ -601,7 +614,7 @@ function eraseAccount() {
       if (prof.handle) { await fr.load(l.filter((x) => x.ok)); for (const x of l) more.push(...(await fr.traces(x.who))); }
       more.push(`feeds/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
       await account.remove(f.elements.password.value, prof.handle, [...new Set(more)]);
-      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; dot(); close(); toast('Account deleted'); settings();
+      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; syncError = ''; showSync(); dot(); close(); toast('Account deleted'); settings();
     } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Permanently delete account'; say(err.message); }
   };
 }
