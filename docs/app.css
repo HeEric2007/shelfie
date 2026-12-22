@@ -52,6 +52,7 @@ dialog::backdrop{background:rgba(10,18,32,.55)}
 .x{position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;border:0;padding:0;background:var(--field);display:grid;place-items:center;cursor:pointer}.x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.400;stroke-linecap:round}
 .field{font-weight:650;font-size:14px;margin-bottom:12px}.step{display:flex;margin-top:4px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}.step input{border:0;border-radius:0;text-align:center;min-width:0;padding:10px 0;font-weight:400;min-height:46px}.step button{flex:0 0 46px;border:0;background:var(--field);font-size:22px;font-weight:600;cursor:pointer}
 .save{position:sticky;bottom:0;z-index:2;margin:14px -18px 0;padding:12px 18px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--card) 14px)}
+#which .seg{background:var(--field)}
 .hero{height:210px;display:grid;place-items:center;margin-bottom:12px}.hero img{max-width:100%;max-height:210px;border-radius:16px;object-fit:contain}.hero .ghost{height:150px;width:95px}
 .price{background:var(--field);border-radius:18px;padding:13px 16px;margin:12px 0 16px}.price .n{font-size:28px;font-weight:800}
 .price a{display:inline-block;padding:10px 14px 4px 0;font-weight:650}

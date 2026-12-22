@@ -35,7 +35,7 @@ const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
 export const clean = (list) => list.filter((i) => i && isId(i.id)).map((i) => ({
   id: i.id, figId: isFig(i.figId) ? i.figId : null, name: String(i.name || '').slice(0, 80), brand: i.brand === 'sonny' ? 'sonny' : 'smiski',
   qty: Math.min(99, Math.max(1, Math.round(i.qty) || 1)), paid: num(i.paid), value: num(i.value), date: isDay(i.date) ? i.date : '', note: String(i.note || '').slice(0, 500),
-  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) && i.thumb.length < 3e5 ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0) }));
+  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) && i.thumb.length < 3e5 ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0), stock: i.stock === true }));
 export function joinHistory(...lists) {
   const days = new Map();
   for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });

@@ -29,7 +29,8 @@ function entrance(root = view) { root.classList.remove('enter'); if (calm.matche
 let toastTimer;
 function toast(t) { const e = $('#toast'); e.textContent = t; if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); void e.offsetWidth; } e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); } // a popover, so it is not hidden behind an open figure
 const pic = (src, own) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async"${own ? ' class="own"' : ''}>` : GHOST);
-const usesOwn = (i) => !!i?.thumb;
+// Her own photo or the official picture, whichever she picked for that figure.
+const usesOwn = (i) => !!i?.thumb && !(i.stock && figOf.get(i.figId)?.img);
 const cardPic = (i, f) => pic(usesOwn(i) ? i.thumb : (f || figOf.get(i?.figId))?.img, usesOwn(i));
 // Finishes the last row, so the shelf board runs all the way across.
 const gaps = (n) => { const c = innerWidth >= 560 ? 5 : 3; return '<span class="gap" aria-hidden="true"></span>'.repeat((c - (n % c)) % c); };
@@ -188,10 +189,10 @@ async function openSheet({ item, figId, photo, custom }) {
   const have = !!item, fig = figOf.get(item?.figId || figId), s = fig && seriesOf.get(fig.id);
   const i = item || { id: crypto.randomUUID(), figId: fig?.id || null, name: '', brand: s?.brand || ui.cat, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), thumb: null };
   let shot = photo || null;
-  let own = shot?.full || (have && ((await db.photo(i.id)) || i.thumb)) || null;
+  let own = shot?.full || (have && ((await db.photo(i.id)) || i.thumb)) || null, stock = !!i.stock;
   const n = (v) => (v == null ? '' : v);
   sheet.innerHTML = `<div class="grip" id="grip" tabindex="-1"><i></i><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><form class="in" method="dialog" novalidate>
-    <div class="hero" id="hero"></div>
+    <div class="hero" id="hero"></div><div id="which"></div>
     ${fig ? `<h1 style="margin:0">${esc(fig.name)}</h1><p class="soft">${BRAND[s.brand]}, ${esc(s.name)}</p>` : `<h1>${have ? esc(i.name) : 'Add a figure'}</h1><label>Name<input name="name" maxlength="80" required value="${esc(i.name)}"></label><label>Type<select name="brand"><option value="smiski">Smiski</option><option value="sonny" ${i.brand === 'sonny' ? 'selected' : ''}>Sonny Angel</option></select></label>`}
     ${fig || have ? priceBox(i, fig, s, have) : ''}
     ${have && photo ? '<p><b>You already have this one.</b> Raise “How many” if this is a duplicate.</p>' : ''}
@@ -207,17 +208,19 @@ async function openSheet({ item, figId, photo, custom }) {
   const form = $('form', sheet);
   $('#grip').focus({ preventScroll: true }); sheet.scrollTop = 0; dragClose();
   const face = () => {
-    const mine = own;
+    const mine = own && !(stock && fig?.img);
     $('#hero').innerHTML = pic(mine ? own : fig?.img); $('#ownl').textContent = own ? 'Change my photo' : 'Add my own photo';
+    $('#which').innerHTML = own && fig?.img ? seg('face', [['own', 'My photo'], ['stock', 'Official picture']], mine ? 'own' : 'stock') : '';
   };
   face();
+  $('#which').onclick = (e) => { const b = e.target.closest('[data-face]'); if (b) { stock = b.dataset.face === 'stock'; face(); } };
   form.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => { const q = form.elements.qty; q.value = Math.min(99, Math.max(1, (parseInt(q.value, 10) || 1) + +b.dataset.step)); }; });
-  $('#own').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { shot = shrink(await loadImage(f)); own = shot.full; face(); } catch { toast('That photo could not be opened'); } };
+  $('#own').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { shot = shrink(await loadImage(f)); own = shot.full; stock = false; face(); } catch { toast('That photo could not be opened'); } };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const d = new FormData(form), bad = [];
     const money = (k) => { const t = String(d.get(k)).replace(/[$,\s]/g, ''); if (!t) return null; const v = +t; if (!Number.isFinite(v) || v < 0) bad.push(k); return Math.round(v * 100) / 100; };
-    const next = { ...i, qty: Math.min(99, Math.max(1, Math.round(+d.get('qty')) || 1)), paid: money('paid'), value: money('value'), date: d.get('date') || '', note: d.get('note').trim() };
+    const next = { ...i, qty: Math.min(99, Math.max(1, Math.round(+d.get('qty')) || 1)), paid: money('paid'), value: money('value'), date: d.get('date') || '', note: d.get('note').trim(), stock };
     if (bad.length) return toast('Prices should be numbers, like 12.50');
     if (!fig) { next.name = d.get('name').trim(); next.brand = d.get('brand'); if (!next.name) return toast('Give it a name first'); }
     next.updated = Date.now();

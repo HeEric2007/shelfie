@@ -18,7 +18,7 @@ Do this **before** you add any figures. Safari and the Home Screen app save sepa
 
 ## Make an account
 
-Open **Settings**, type your email and a password of at least 8 characters, and tap **Create account**. Your collection is then saved online too. Sign in on another phone or computer to see it there.
+You don't need an account. Without one, your collection saves on your phone by itself.
 
 An account is optional. Without one, everything stays on your phone.
 
@@ -33,7 +33,7 @@ An account is optional. Without one, everything stays on your phone.
 
 **Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Faded figures are the ones you're missing.
 
-When you add a figure you can also save what you paid, the date, a note, your own photo, and how many you have.
+When you add a figure you can also save what you paid, the date, a note, your own photo, and how many you have. If you added a photo, open the figure and choose **My photo** or **Official picture** to set which one shows on your shelf.
 
 ## See what it's worth
 
