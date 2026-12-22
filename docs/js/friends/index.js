@@ -16,6 +16,7 @@ const all = [birthday, taste, group, compare, note, trade, badge, gift, unbox, f
 export const draw = (place, ...a) => all.map((f) => f[place]?.(...a) ?? '').join('');
 export const news = () => all.reduce((n, f) => n + (f.news?.() || 0), 0);
 export const groupPage = group.full;
+export const double = trade.double;
 export const wire = (root, p) => { for (const f of all) f.wire?.(root, p); };
 export const wireSheet = (root, i) => { for (const f of all) f.wireSheet?.(root, i); };
 export const sync = async () => { for (const f of all) await f.sync?.(); };

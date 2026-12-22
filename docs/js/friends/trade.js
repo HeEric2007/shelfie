@@ -24,6 +24,16 @@ export const sheet = (i) => (uid() && app.prof.handle ? `<button type="button" c
 export function wireSheet(root, i) {
   on(root, '#trade', async (b) => { i.trade = !i.trade; i.updated = Date.now(); await db.put(i); b.textContent = label(i); b.setAttribute('aria-pressed', i.trade); app.push(); app.toast(i.trade ? 'Friends can see you’d trade this one' : 'No longer up for trade'); });
 }
+// Asks once each time the number of a figure goes up to two or more. Waits for the open figure to close first.
+export function double(i, was) {
+  if (!uid() || !app.prof.handle || !app.figOf.has(i.figId) || i.trade || i.qty < 2 || i.qty <= was) return;
+  const sheet = document.querySelector('#sheet'), ask = () => {
+    const f = app.figOf.get(i.figId), more = i.qty > 2, name = app.esc(f.name);
+    app.panel(`You have ${i.qty} of ${name}`, `<div class="hero">${app.pic(f.img)}</div><p>Offer your extra${more ? 's' : ''} for trade? Friends will see ${more ? 'them' : 'it'}, and Shelfie tells you if someone wants ${more ? 'one' : 'it'}.</p><div class="row" style="padding-bottom:26px"><button type="button" class="btn" id="offer">Offer for trade</button><button type="button" class="btn alt" data-close>Not now</button></div>`);
+    on(sheet, '#offer', async () => { const now = app.items.find((x) => x.id === i.id); if (now) { now.trade = true; now.updated = Date.now(); await db.put(now); app.push(); } app.close(); app.toast('Friends can see you’d trade this one'); app.render(true); });
+  };
+  if (sheet.open) sheet.addEventListener('close', ask, { once: true }); else ask();
+}
 export function wire(root) {
   on(root, '[data-offer]', async (b, { offer }) => { await send(offer, (m) => { m.note = [...m.note.filter((x) => x.k !== 'trade'), { k: 'trade', t: Date.now() }]; }); b.textContent = 'Trade idea sent'; app.toast(`${first(offer)} will see it in Shelfie`); });
 }

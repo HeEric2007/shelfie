@@ -250,6 +250,7 @@ async function openSheet({ item, figId, photo, custom }) {
     if (fig && !have && wish.delete(fig.id)) await saveWish();
     navigator.storage?.persist?.();
     const done = !have && s && isDone(s, owned); if (fig && !have) await fr.added(fig.id, done);
+    features.double(next, have ? i.qty : 0);
     await track(); push(); close(); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
@@ -260,7 +261,7 @@ async function openSheet({ item, figId, photo, custom }) {
 // Adds one without opening its form. Returns whether that finished the set.
 async function quickAdd(id) {
   const i = owned(id), s = seriesOf.get(id), was = isDone(s, owned), next = i ? { ...i, qty: Math.min(99, i.qty + 1), updated: Date.now() } : { id: crypto.randomUUID(), figId: id, name: '', brand: s.brand, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), updated: Date.now(), thumb: null, stock: false };
-  await db.put(next); items = [...items.filter((x) => x.id !== next.id), next]; if (wish.delete(id)) await saveWish(); await track(); push(); return !was && isDone(s, owned);
+  await db.put(next); items = [...items.filter((x) => x.id !== next.id), next]; if (wish.delete(id)) await saveWish(); await track(); push(); features.double(next, i ? i.qty : 0); return !was && isDone(s, owned);
 }
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
