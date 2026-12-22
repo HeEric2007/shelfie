@@ -45,7 +45,9 @@ Leave both values in `account-config.js` empty to hide accounts.
 npm start            # http://localhost:8080
 npm test
 npm run test:rules   # attacks the database rules in an emulator (needs Java 25+)
-npm install && npm run catalog   # pull new sets, cut out white backgrounds, make set pictures
+npm install && npm run catalog   # pull new sets, make every picture the same size, make set pictures
 ```
 
 Box photos for sets are listed in [tools/boxes.json](tools/boxes.json). A set without one gets a line-up of its figures.
+
+The picture step downloads a background remover once (170 MB, kept in `node_modules/.cache`) and lines every figure up by its eyes and feet. To redo some of them, run `ONLY=<part of the id> node tools/build-pictures.mjs`. If a figure's face isn't found, add its eyes to [tools/faces.json](tools/faces.json).

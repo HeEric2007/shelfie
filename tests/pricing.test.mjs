@@ -69,6 +69,6 @@ test('store prices map to real sets, and a box of 12 becomes one figure', () => 
 test('every cut-out and set picture the app asks for is there', () => {
   for (const s of series) {
     if (s.pic) assert.ok(existsSync(`docs/img/sets/${s.id}.webp`), s.id);
-    for (const f of s.figs) if (f.cut) assert.ok(existsSync(`docs/img/figs/${f.id}.webp`), f.id);
+    for (const f of s.figs) if (f.img) assert.ok(existsSync(`docs/img/figs/${f.id}.webp`), f.id);
   }
 });

@@ -29,7 +29,7 @@ function roll(el, key, to) {
 function entrance(root = view) { root.classList.remove('enter'); if (calm.matches) return; void root.offsetWidth; root.classList.add('enter'); root.querySelectorAll('.shelf .fig').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 14))); root.querySelectorAll('.series').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 10))); }
 let toastTimer;
 function toast(t) { const e = $('#toast'); e.textContent = t; if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); void e.offsetWidth; } e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); } // a popover, so it is not hidden behind an open figure
-const pic = (src, own) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async"${own ? ' class="own"' : ''}>` : GHOST);
+const pic = (src, own) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="sync"${own ? ' class="own"' : ''}>` : GHOST);
 // Her own photo or the official picture, whichever she picked for that figure.
 const usesOwn = (i) => !!i?.thumb && !(i.stock && figOf.get(i.figId)?.img);
 const cardPic = (i, f) => pic(usesOwn(i) ? i.thumb : (f || figOf.get(i?.figId))?.img, usesOwn(i));
@@ -596,7 +596,7 @@ async function boot() {
   if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
   try {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
-    for (const s of catalog) for (const f of s.figs) { if (f.cut) f.img = `img/figs/${f.id}.webp`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
+    for (const s of catalog) for (const f of s.figs) { if (f.img) f.img = `img/figs/${f.id}.webp`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
     await account.load(); await loadMine();
     if (items.length) await track();
     render(); runSync();
