@@ -37,23 +37,16 @@ function flood(open, w, h) {
   while (todo.length) { const i = todo.pop(), x = i % w; if (x > 0) go(i - 1); if (x < w - 1) go(i + 1); if (i >= w) go(i - w); if (i < w * (h - 1)) go(i + w); }
   return out;
 }
-// The picture with only the figure left. `erase` takes a circle out first.
-async function cut(buf, erase) {
+// The picture with only the figure left.
+async function cut(buf) {
   const { data: d, info: { width: w, height: h } } = await sharp(buf).rotate().resize(900, 900, { fit: 'inside', withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  if (erase) { const [x0, y0, r] = [erase[0] * w, erase[1] * h, erase[2] * h * 1.07]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (Math.hypot(x - x0, y - y0) < r) d[(y * w + x) * 4 + 3] = 0; }
   const rgb = Buffer.alloc(w * h * 3); for (let i = 0; i < w * h; i++) { const a = d[i * 4 + 3] / 255; for (let c = 0; c < 3; c++) rgb[i * 3 + c] = Math.round(d[i * 4 + c] * a + 255 * (1 - a)); }
   const m = await matte(rgb, w, h), white = (i) => Math.min(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]) > 246;
-  if (erase) { // these are small and busy, so anything coloured counts too, and only the biggest piece stays
-    const back = flood((i) => white(i) || d[i * 4 + 3] < 30, w, h); for (let i = 0; i < w * h; i++) if (!back[i]) m[i] = 255;
-    const label = new Int32Array(w * h); let best = 0, most = 0, n = 0;
-    for (let s = 0; s < w * h; s++) { if (label[s] || m[s] < 90) continue; const part = [s]; label[s] = ++n; for (let k = 0; k < part.length; k++) { const i = part[k], x = i % w; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < w * h && !label[j] && m[j] >= 90) { label[j] = n; part.push(j); } } if (part.length > most) { most = part.length; best = n; } }
-    for (let i = 0; i < w * h; i++) if (label[i] !== best) m[i] = 0;
-  }
   // The model sometimes fades dark or patterned clothes. On a white backdrop, anything clearly coloured or dark is figure.
   const low = (i) => Math.min(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]), high = (i) => Math.max(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]), bold = new Uint8Array(w * h); let rim = 0, plain = 0;
   for (let i = 0; i < w * h; i++) { if (i < w || i >= w * (h - 1) || i % w === 0 || i % w === w - 1) { rim++; plain += low(i) > 236; } bold[i] = high(i) - low(i) > 38 || high(i) < 120; }
   let lost = 0, area = 0;
-  if (!erase && plain > rim * 0.94) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (bold[i] && bold[i - 1] && bold[i + 1] && bold[i - w] && bold[i + w]) { area++; if (m[i] < 128) lost++; m[i] = 255; } }
+  if (plain > rim * 0.94) for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (bold[i] && bold[i - 1] && bold[i + 1] && bold[i - w] && bold[i + w]) { area++; if (m[i] < 128) lost++; m[i] = 255; } }
   // It missed a real part of this one: take everything that isn't the white backdrop, or a grey shadow at the feet.
   if (lost > area * 0.01) {
     const back = flood((i) => low(i) > 243, w, h); let foot = 0; for (let i = 0; i < w * h; i++) if (bold[i]) foot = (i / w) | 0;
@@ -104,21 +97,63 @@ function findEyes(d, w, h) {
 const blank = () => sharp({ create: { width: CW, height: CH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } });
 const save = (layers, file) => blank().composite(layers).webp({ quality: 84, alphaQuality: 90, effort: 6 }).toFile(file);
 const near = (v) => Math.round(v * 1000) / 1000;
+// These Hippers are photographed from behind, with the front in a ringed bubble. The app shows the front, leaning on the
+// shelf the way they do in real life. The number is how much to enlarge each set so all heads come out alike.
+const PEEK = { 'sa-hippers-2021': 1.15, 'sa-hippers-dreaming-series-2022': 1.42, 'sa-hippers-harvest-series-2022': 1.42, 'sa-hippers-cherry-blossom-series': 1.25 };
+async function peek(f, src, file) {
+  const wide = (await sharp(src).metadata()).width, u = wide / 300, cut0 = Math.round(95 * u);
+  const { data: d, info: { width: w, height: h } } = await sharp(await sharp(src).flatten({ background: '#fff' }).extract({ left: cut0, top: 0, width: wide - cut0, height: Math.round(222 * u) }).png().toBuffer()).resize({ width: 820, kernel: 'lanczos3' }).sharpen({ sigma: 1.6, m1: 0.6, m2: 1.6 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const low = (x, y) => { const i = (Math.round(y) * w + Math.round(x)) * 3; return i < 0 || i + 2 >= d.length || x < 0 || x >= w ? 255 : Math.min(d[i], d[i + 1], d[i + 2]); };
+  // The ring: the circle whose line is coloured while both sides of it are white.
+  let ring = null; const turns = Array.from({ length: 72 }, (_, i) => [Math.cos(i * Math.PI / 36), Math.sin(i * Math.PI / 36)]);
+  const score = (x, y, r) => turns.reduce((n, [c, q]) => n + Math.min(60, low(x + c * (r - 13), y + q * (r - 13)) - low(x + c * r, y + q * r)) + Math.min(60, low(x + c * (r + 13), y + q * (r + 13)) - low(x + c * r, y + q * r)), 0);
+  const seek = (X, Y, RR, span, step) => { for (let r = RR - span[2]; r <= RR + span[2]; r += step) for (let y = Y - span[1]; y <= Y + span[1]; y += step) for (let x = X - span[0]; x <= X + span[0]; x += step) { const n = score(x, y, r); if (!ring || n > ring[3]) ring = [x, y, r, n]; } };
+  seek(425, 500, 358, [30, 120, 14], 4); seek(ring[0], ring[1], ring[2], [4, 4, 4], 1);
+  const [cx, cy, r] = ring, tone = [0, 1, 2].map((c) => { const v = turns.map(([a, b]) => d[(Math.round(cy + b * r) * w + Math.round(cx + a * r)) * 3 + c]).filter((n) => n !== undefined).sort((a, b) => a - b); return v[v.length >> 1]; });
+  const yellow = (i) => d[i] > 225 && d[i + 1] > 215 && d[i + 2] < 215 && d[i] - d[i + 2] > 45 && d[i + 1] - d[i + 2] > 40;
+  // The front edge they lean on: where the yellow table starts, or a straight line through the arms if there is none.
+  let edge = Math.round(cy + 0.76 * r); const tops = [];
+  for (const side of [-1, 1]) for (let k = 0.5; k < 0.66; k += 0.02) { const x = Math.round(cx + side * r * k); for (let y = Math.round(cy + r * 0.4); y < Math.min(h, cy + r * 0.9); y++) if (yellow((y * w + x) * 3)) { tops.push(y); break; } }
+  if (tops.length > 5) edge = tops.sort((a, b) => a - b)[tops.length >> 1] - 2;
+  const first = Buffer.from(d), at = (x, y) => { x = Math.round(x); y = Math.round(y); const i = (y * w + x) * 3; return x < 0 || y < 0 || x >= w || y >= h ? 255 : Math.min(first[i], first[i + 1], first[i + 2]); };
+  const rgbAt = (x, y) => { const i = (Math.max(0, Math.min(h - 1, Math.round(y))) * w + Math.max(0, Math.min(w - 1, Math.round(x)))) * 3; return [first[i], first[i + 1], first[i + 2]]; }, apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  const loose = f.id.includes('harvest'); // leaves from the back view poke into these bubbles
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const far = Math.hypot(x - cx, y - cy), away = far - r, i = (y * w + x) * 3; let gone = y >= edge || (away > 6 && y > cy) || (loose && y > cy + r * 0.15 && Math.abs(x - cx) > r * 0.5);
+    if (!gone && loose && y > cy + r * 0.3 && Math.abs(x - cx) > r * 0.4 && first[i + 1] >= first[i] - 4) gone = true;
+    if (!gone && loose && Math.abs(away) <= 14 && apart(rgbAt(x, y), tone) < 55) gone = true;
+    // Ring with white on both sides goes. Next to an ear it goes only if the ear is clearly another colour.
+    if (!gone && Math.abs(away) <= 14) { const ux = (x - cx) / far, uy = (y - cy) / far, inner = at(cx + ux * (r - 17), cy + uy * (r - 17)) > 225, outer = at(cx + ux * (r + 17), cy + uy * (r + 17)) > 225; gone = (inner && outer) || (outer && Math.abs(away) <= 9 && apart(rgbAt(cx + ux * (r - 17), cy + uy * (r - 17)), tone) > 60 && apart(rgbAt(x, y), tone) < 45); }
+    if (gone) d[i] = d[i + 1] = d[i + 2] = 255;
+  }
+  // A leaf hides the left hand on these three, so the right one is mirrored.
+  if (loose && /--(carrot|pineapple|radish)$/.test(f.id)) for (let y = Math.round(edge - r * 0.17); y < edge; y++) for (let x = 0; x < cx - r * 0.17; x++) { const o = (y * w + Math.min(w - 1, Math.round(2 * cx - x))) * 3, i = (y * w + x) * 3; for (let c = 0; c < 3; c++) d[i + c] = d[o + c]; }
+  // On this clean white, whatever isn't reachable white is figure. The model settles the white hats.
+  const W = w, H = Math.min(h, edge), only = d.subarray(0, W * H * 3), m = await matte(only, W, H), low2 = (i) => Math.min(only[i * 3], only[i * 3 + 1], only[i * 3 + 2]);
+  const outside = flood((i) => low2(i) > 238 && m[i] < 150, W, H), keep = new Uint8Array(W * H).map((_, i) => (outside[i] ? 0 : 1));
+  const spot = new Uint8Array(W * H); // white gaps between ears or antlers
+  for (let q = 0; q < W * H; q++) { if (!keep[q] || spot[q] || low2(q) <= 246) continue; const part = [q]; spot[q] = 1; let sum = 0; for (let k = 0; k < part.length; k++) { const i = part[k]; sum += m[i]; for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && keep[j] && !spot[j] && low2(j) > 246) { spot[j] = 1; part.push(j); } } if (part.length > 60 && sum / part.length < 140) for (const i of part) keep[i] = 0; }
+  // Two or three pixels off the outline takes the white fringe with it. The bottom stays, it sits on the shelf.
+  const p = Buffer.alloc(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let ok = keep[i]; for (let q = -3; ok && q <= 3; q++) for (let o = -3; o <= 3; o++) { if (q * q + o * o > (/2021|dreaming/.test(f.id) ? 5 : 10)) continue; const X = x + o, Y = y + q; if (Y >= H) continue; if (X < 0 || Y < 0 || X >= W || !keep[Y * W + X]) { ok = 0; break; } } for (let c = 0; c < 3; c++) p[i * 4 + c] = only[i * 3 + c]; p[i * 4 + 3] = ok ? 255 : 0; }
+  const hard = Uint8Array.from({ length: W * H }, (_, i) => p[i * 4 + 3]); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; let sum = 0; for (const o of [-W - 1, -W, -W + 1, -1, 0, 1, W - 1, W, W + 1]) sum += hard[i + o]; p[i * 4 + 3] = Math.round(sum / 9); } // soft edge
+  // Only the figure itself stays, not specks left from the ring.
+  const seen = new Int32Array(W * H); let best = 0, most = 0, n = 0;
+  for (let q = 0; q < W * H; q++) { if (seen[q] || p[q * 4 + 3] < 60) continue; const part = [q]; seen[q] = ++n; for (let k = 0; k < part.length; k++) { const i = part[k], x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !seen[j] && p[j * 4 + 3] >= 60) { seen[j] = n; part.push(j); } } if (part.length > most) { most = part.length; best = n; } }
+  let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let i = 0; i < W * H; i++) { if (seen[i] !== best) { p[i * 4 + 3] = 0; continue; } const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const k = Math.min((PEEK[f.id.split('--')[0]] * 360) / 820, CW / (x1 - x0 + 1), CH / (y1 - y0 + 1)), bw = Math.round((x1 - x0 + 1) * k), bh = Math.round((y1 - y0 + 1) * k), left = Math.max(0, Math.min(CW - bw, Math.round(CW / 2 - (cx - x0) * k)));
+  await save([{ input: await sharp(await sharp(p, { raw: { width: W, height: H, channels: 4 } }).extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 }).png().toBuffer()).resize(bw, bh).png().toBuffer(), left, top: CH - bh }], file);
+  if (process.env.DEBUG) console.log(f.id, ring.map(Math.round).join(), 'edge', edge, tops.length, bw, bh, left);
+  f.face = [near((left + (cx - x0) * k) / CW), 0.775, 0.6]; return true;
+}
+// Some links point at a half-size copy. The full one sits next to it.
+const fullSize = (url) => url.replace(/\/cache\/(\d+\/\d+\/[^/]+)\/\d+(\.\w+)$/, '/$1$2');
 async function place(f, brand, file) {
-  const src = await download(f.img);
+  const src = await download(PEEK[f.id.split('--')[0]] ? fullSize(f.img) : f.img);
   if (brand === 'smiski') { // a round badge, already the same shape for all of them
     const { data, info: { width: w, height: h } } = await trimmed(src), full = data.reduce((n, v, i) => n + (i % 4 === 3 && v > 128 ? 1 : 0), 0) / (w * h), k = Math.min(340 / w, 340 / h), b = await sharp(data, { raw: { width: w, height: h, channels: 4 } }).resize(Math.round(w * k), Math.round(h * k)).png().toBuffer();
     await save([{ input: b, left: Math.round((CW - w * k) / 2), top: CH - Math.round(h * k) }], file); f.face = [0.5, near(1 - (h * k) / 2 / CH), near((full > 0.65 ? Math.min(w, h) : Math.max(w, h) * 1.1) * k / CW)]; return true;
   }
-  const bubble = faces[f.id]?.bubble;
-  if (bubble) { // seen from behind, with the face in a bubble: figure on the left, bubble bigger on the right
-    const { data: png, info: { width: w, height: h } } = await sharp(await sharp(src).flatten({ background: '#fff' }).png().toBuffer()).trim({ background: '#fff', threshold: 7 }).png().toBuffer({ resolveWithObject: true }), [bx, by, br] = [bubble[0] * w, bubble[1] * h, bubble[2] * h * 0.95], R = 88;
-    const t = await trimmed(await cut(png, bubble)), k = Math.min(400 / t.info.height, 240 / t.info.width), bw = Math.round(t.info.width * k), bh = Math.round(t.info.height * k), round = Buffer.from(`<svg width="${2 * R}" height="${2 * R}"><circle cx="${R}" cy="${R}" r="${R - 1}" fill="#fff"/></svg>`);
-    const x0 = Math.max(0, Math.round(bx - br)), y0 = Math.max(0, Math.round(by - br)), side = Math.min(Math.round(2 * br), w - x0, h - y0);
-    const face = await sharp(await sharp(png).extract({ left: x0, top: y0, width: side, height: side }).png().toBuffer()).resize(2 * R, 2 * R).flatten({ background: '#fff' }).ensureAlpha().composite([{ input: round, blend: 'dest-in' }]).png().toBuffer();
-    await save([{ input: await sharp(t.data, { raw: { width: t.info.width, height: t.info.height, channels: 4 } }).resize(bw, bh).png().toBuffer(), left: Math.max(0, Math.round(128 - bw / 2)), top: CH - bh }, { input: face, left: CW - 2 * R - 2, top: 2 }], file);
-    f.face = [near((CW - R - 2) / CW), near((R + 2) / CH), near((2 * R) / CW)]; return true;
-  }
+  if (PEEK[f.id.split('--')[0]]) return peek(f, src, file);
   const { data: d, info: { width: w, height: h } } = await trimmed(await cut(src));
   const eyes = findEyes(d, w, h) || faces[f.id]?.eyes, at = faces[f.id] = { eyes }, whole = () => sharp(d, { raw: { width: w, height: h, channels: 4 } });
   let k = Math.min(300 / w, 400 / h), cx = w / 2, eye = null; // not measured: just fits
@@ -134,7 +169,7 @@ async function place(f, brand, file) {
 await mkdir('docs/img/figs', { recursive: true }); await mkdir('docs/img/sets', { recursive: true });
 const figs = catalog.series.flatMap((s) => s.figs.filter((f) => f.img).map((f) => [f, s.brand])), before = new Map(JSON.parse(await readFile('tools/placed.json', 'utf8').catch(() => '[]'))); let made = 0; const odd = [];
 await pool(figs.filter(([f]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(f.id)), 1, async ([f, brand]) => {
-  const file = `docs/img/figs/${f.id}.webp`; delete f.cut; delete f.plain;
+  const file = `docs/img/figs/${f.id}.webp`; delete f.cut; delete f.plain; if (PEEK[f.id.split('--')[0]]) f.v = 2; // phones keep pictures, so a redone one needs a new address
   if (before.has(f.id) && !process.env.ONLY && await exists(file)) { f.face = before.get(f.id); return; }
   if (!await place(f, brand, file)) odd.push(f.id); made++;
 });
@@ -143,7 +178,7 @@ await writeFile('tools/placed.json', JSON.stringify(figs.map(([f]) => [f.id, f.f
 const W = 480, H = 270, SM = 'https://smiski.com/e/products/'; let art = null, sets = 0;
 const figure = async (f) => sharp(await sharp(await readFile(`docs/img/figs/${f.id}.webp`)).png().toBuffer()).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 1 }).png().toBuffer();
 for (const s of catalog.series) {
-  const file = `docs/img/sets/${s.id}.webp`; if (await exists(file)) { s.pic = 1; continue; }
+  const file = `docs/img/sets/${s.id}.webp`; if (await exists(file)) { s.pic = PEEK[s.id] ? 2 : 1; continue; }
   if (s.brand === 'smiski') {
     // The product page links each set's page around its artwork.
     art ??= [...(await download(SM)).toString().matchAll(/<a[^>]+href="([^"]+)"[^>]*>\s*(?:<[^a][^>]*>\s*)*<img[^>]+src="([^"]+)"/g)].map((m) => [m[1].replace(/\/$/, ''), new URL(m[2], SM).href]);
@@ -157,7 +192,7 @@ for (const s of catalog.series) {
     const place = parts.map((input, i) => { const left = x; x += sizes[i].width + gap; return { input, left: Math.max(0, left), top: H - 8 - sizes[i].height }; });
     await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(place).webp({ quality: 84, alphaQuality: 90 }).toFile(file);
   }
-  s.pic = 1; sets++;
+  s.pic = PEEK[s.id] ? 2 : 1; sets++;
 }
 await writeFile('docs/data/catalog.json', JSON.stringify(catalog));
 console.log(`${made} figures placed, ${sets} set pictures made. ${odd.length ? `No face found, look at: ${odd.join(', ')}` : ''}`);
