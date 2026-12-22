@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { storePrices, knownSets } from '../tools/store-prices.mjs';
 import { matches, summarize, valueOf, totalOf, costOf, searchText } from '../docs/js/pricing.js';
 const { series } = JSON.parse(readFileSync('docs/data/catalog.json'));
 const S = (id) => series.find((s) => s.id === id);
@@ -46,7 +47,7 @@ test('value order: own value, figure, series, none', () => {
   assert.equal(valueOf({ figId: 'a--x' }, p).each, 10);
   assert.equal(valueOf({ figId: 'a--y' }, p).each, 7);
   assert.equal(valueOf({ figId: 'a--secret' }, p), null);
-  assert.deepEqual(totalOf([{ figId: 'a--x', qty: 2 }, { figId: 'b--z' }], p), { total: 20, priced: 2, count: 3 });
+  assert.deepEqual(totalOf([{ figId: 'a--x', qty: 2 }, { figId: 'b--z' }], p), { total: 20, priced: 2, count: 3, retail: 0 });
   assert.equal(totalOf([], null).total, 0);
 });
 test('search text is readable', () => assert.equal(searchText(S('sa-animal-series-1-until-2018'), { name: 'Lion' }), 'Sonny Angel Animal Series 1 Lion'));
@@ -54,4 +55,14 @@ test('cost and gain only count what is known', () => {
   const p = { figs: { 'a--x': { p: 10 } }, series: {} };
   assert.deepEqual(costOf([{ figId: 'a--x', qty: 2, paid: 12.5 }, { figId: 'a--x', paid: null }, { figId: 'b--z', paid: 5 }], p), { paid: 30, gain: -5, known: 3 });
   assert.deepEqual(costOf([{ figId: 'a--x' }], p), { paid: null, gain: null, known: 0 });
+});
+test('store price is the last resort, never for secrets', () => {
+  const p = { figs: { 'a--x': { p: 10 } }, series: {}, retail: { a: 12.25 } };
+  assert.equal(valueOf({ figId: 'a--x' }, p).from, 'figure');
+  assert.deepEqual(valueOf({ figId: 'a--y' }, p), { each: 12.25, from: 'retail' });
+  assert.equal(valueOf({ figId: 'a--secret' }, p), null);
+});
+test('store prices map to real sets, and a box of 12 becomes one figure', () => {
+  for (const id of knownSets) assert.ok(S(id), id);
+  assert.deepEqual(storePrices([{ handle: 'minifigure-flower-series-2019', variants: [{ price: '147.00' }] }, { handle: 'smiski_bed', variants: [{ price: '12.25' }, { price: '147.00' }] }, { handle: 'other', variants: [{ price: '5' }] }]), { 'sa-flower-series': 12.25, 'sm-bed-series': 12.25 });
 });

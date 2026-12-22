@@ -55,12 +55,14 @@ export function valueOf(item, prices) {
   if (f) return { each: f.p, from: 'figure', ...f };
   const s = item.figId && !item.figId.endsWith('--secret') && prices?.series?.[item.figId.split('--')[0]];
   if (s) return { each: s.p, from: 'series', ...s };
+  const r = item.figId && !item.figId.endsWith('--secret') && prices?.retail?.[item.figId.split('--')[0]];
+  if (r) return { each: r, from: 'retail' };
   return null;
 }
 export function totalOf(items, prices) {
-  let total = 0, priced = 0, count = 0;
-  for (const i of items) { const q = i.qty || 1, v = valueOf(i, prices); count += q; if (v) { total += v.each * q; priced += q; } }
-  return { total: cents(total), priced, count };
+  let total = 0, priced = 0, count = 0, retail = 0;
+  for (const i of items) { const q = i.qty || 1, v = valueOf(i, prices); count += q; if (v) { total += v.each * q; priced += q; if (v.from === 'retail') retail += q; } }
+  return { total: cents(total), priced, count, retail };
 }
 // What she paid, and the gain or loss on figures that have both a cost and a value.
 export function costOf(items, prices) {

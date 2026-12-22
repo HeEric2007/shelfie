@@ -1,24 +1,31 @@
-// Looks up current eBay asking prices and writes docs/data/prices.json.
+// Looks up store prices and current eBay asking prices, and writes docs/data/prices.json.
 // Keeps only a middle price per figure: no listings, sellers or buyers are stored.
 // Needs EBAY_CLIENT_ID and EBAY_CLIENT_SECRET. Optional: LIVE_URL, FORCE=1, LIMIT=n.
 import { readFile, writeFile } from 'node:fs/promises';
+import { fetchStorePrices } from './store-prices.mjs';
 import { matches, plain, searchText, summarize } from '../docs/js/pricing.js';
 
 const { EBAY_CLIENT_ID: id, EBAY_CLIENT_SECRET: secret, LIVE_URL, FORCE, LIMIT } = process.env;
 const API = process.env.EBAY_API || 'https://api.ebay.com';
 const OUT = process.env.OUT || 'docs/data/prices.json';
-const save = (o) => writeFile(OUT, JSON.stringify(o));
+let retail = {};
+const save = (o) => writeFile(OUT, JSON.stringify({ ...o, retail }));
 const none = { updated: null, figs: {}, series: {} };
 const hours = (p) => (Date.now() - Date.parse(p.updated)) / 36e5;
 
 let live = null;
 if (LIVE_URL) try {
   const r = await fetch(`${LIVE_URL}?t=${Date.now()}`, { signal: AbortSignal.timeout(15000) });
-  if (r.ok) { const p = await r.json(); if (p.updated && hours(p) < 24) live = p; }
+  if (r.ok) { const p = await r.json(); retail = p.retail || {}; if (p.updated && hours(p) < 24) live = p; }
 } catch { /* first deploy: nothing live yet */ }
 
+try {
+  retail = await fetchStorePrices(process.env.STORE_URL);
+  console.log(`Store prices for ${Object.keys(retail).length} sets.`);
+} catch (e) { console.log(`::warning::Store prices not refreshed: ${e.message}`); }
+
 if (!id || !secret) {
-  console.log('No eBay keys set, so publishing without automatic prices.');
+  console.log('No eBay keys set, so publishing with store prices only.');
   await save(none);
   process.exit(0);
 }

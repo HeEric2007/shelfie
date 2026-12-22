@@ -77,14 +77,14 @@ const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator
 const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist']], ui.tab);
 function collection() {
   if (ui.tab === 'wish') return wishlist();
-  const { total, priced, count } = totalOf(items, prices), cost = costOf(items, prices);
+  const { total, priced, count, retail } = totalOf(items, prices), cost = costOf(items, prices);
   let list = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
   const worth = (i) => valueOf(i, prices)?.each ?? -1;
   list.sort({ new: (a, b) => b.added - a.added, value: (a, b) => worth(b) - worth(a), name: (a, b) => nameOf(a).localeCompare(nameOf(b)) }[ui.sort]);
   const due = items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
   view.innerHTML = `${installNote()}<h1>My collection</h1>${ownWish()}` + (!items.length
     ? `<div class="empty">${GHOST}<p><b>No figures yet</b></p><p class="soft">Scan one, or tick off the ones you own in Sets.</p><div class="row"><a class="btn" href="#scan">Scan a figure</a><a class="btn alt" href="#sets">Browse sets</a></div></div>`
-    : `<div class="chart"><h2>Worth today</h2><div class="worth" style="margin:2px 0 0"><div class="big">${usd(total)}</div><div class="small soft">${[priced < count ? `${count - priced} without a price yet` : '', priceNote()].filter(Boolean).join('. ')}</div></div>${plot(history, 'Collection value') || '<p class="small soft" style="margin:12px 0 0">Your value graph starts here. It adds a point each day you open the app.</p>'}</div>
+    : `<div class="chart"><h2>Worth today</h2><div class="worth" style="margin:2px 0 0"><div class="big">${usd(total)}</div><div class="small soft">${[priced < count ? `${count - priced} without a price yet` : '', retail ? `${retail === count ? 'Using' : `${retail} using`} store prices for a new box, not resale value` : '', priceNote()].filter(Boolean).join('. ')}</div></div>${plot(history, 'Collection value') || '<p class="small soft" style="margin:12px 0 0">Your value graph starts here. It adds a point each day you open the app.</p>'}</div>
     <div class="tiles"><div><b>${count}</b><span>Figure${count === 1 ? '' : 's'}</span></div><div><b>${cost.paid == null ? 'Not set' : usd(cost.paid)}</b><span>Paid</span></div><div><b>${cost.gain == null ? 'Not set' : `${cost.gain < 0 ? '−' : '+'}${usd(Math.abs(cost.gain))}`}</b><span>Up or down</span></div></div>
     ${cost.known < count ? `<p class="small soft">${cost.known ? `Paid covers ${cost.known} of ${count} figures.` : 'Open a figure to add what you paid for it.'}</p>` : ''}
     ${due ? '<div class="note"><p>Your collection is only saved on this device. <a href="#settings"><b>Make a backup</b></a></p></div>' : ''}
@@ -128,8 +128,8 @@ function priceBox(item, fig, s, have) {
   const hist = have ? figHist[item.id] || [] : [];
   const v = valueOf(item, prices), q = fig ? searchText(s, fig) : `${BRAND[item.brand]} ${item.name}`;
   const text = !v ? '<p>No price found yet. Check sold prices on eBay, then type a value below.</p>'
-    : `<div class="n">${usd(v.each)}</div><p class="soft small">${{ mine: 'Your own value', figure: `Middle asking price of ${v.n} eBay listings (${usd(v.lo || 0)} to ${usd(v.hi || 0)}), ${checked()}.`, series: `No clear price for this one, so this is typical for its set on eBay, ${checked()}.` }[v.from]}</p>`;
-  return `<div class="price">${text}<a href="${ebayUrl(q, true)}" target="_blank" rel="noopener">Sold prices</a> <a href="${ebayUrl(q)}" target="_blank" rel="noopener">For sale now</a>${have ? plot(hist, 'Price since added') || '<p class="small soft" style="margin:8px 0 0">Its price graph fills in each day you open the app.</p>' : ''}${have && v && item.paid != null ? `<p style="margin:10px 0 0"><b>${v.each < item.paid ? '−' : '+'}${usd(Math.abs(v.each - item.paid))}</b> <span class="soft">against the ${usd(item.paid)} you paid</span></p>` : ''}</div>`;
+    : `<div class="n">${usd(v.each)}</div><p class="soft small">${{ mine: 'Your own value', figure: `Middle asking price of ${v.n} eBay listings (${usd(v.lo || 0)} to ${usd(v.hi || 0)}), ${checked()}.`, series: `No clear price for this one, so this is typical for its set on eBay, ${checked()}.`, retail: 'What a new blind box from this set costs at the official US store. It is not a resale value, so check the listings below for rare ones.' }[v.from]}</p>`;
+  return `<div class="price">${text}<a href="${ebayUrl(q, true)}" target="_blank" rel="noopener">eBay sold</a> <a href="${ebayUrl(q)}" target="_blank" rel="noopener">eBay for sale</a> <a href="https://www.mercari.com/search/?keyword=${encodeURIComponent(q)}" target="_blank" rel="noopener">Mercari</a>${have ? plot(hist, 'Price since added') || '<p class="small soft" style="margin:8px 0 0">Its price graph fills in each day you open the app.</p>' : ''}${have && v && item.paid != null ? `<p style="margin:10px 0 0"><b>${v.each < item.paid ? '−' : '+'}${usd(Math.abs(v.each - item.paid))}</b> <span class="soft">against the ${usd(item.paid)} you paid</span></p>` : ''}</div>`;
 }
 async function openSheet({ item, figId, photo, custom }) {
   item ??= figId && owned(figId);
@@ -144,7 +144,7 @@ async function openSheet({ item, figId, photo, custom }) {
     ${fig || have ? priceBox(i, fig, s, have) : ''}
     ${have && photo ? '<p><b>You already have this one.</b> Raise “How many” if this is a duplicate.</p>' : ''}
     <div class="row"><label>How many<input name="qty" type="number" inputmode="numeric" min="1" max="99" value="${i.qty}"></label><label>I paid, each ($)<input name="paid" type="text" inputmode="decimal" placeholder="Optional" value="${n(i.paid)}"></label></div>
-    <div class="row"><label>Got it on<input name="date" type="date" value="${esc(i.date)}"></label><label>My own value ($)<input name="value" type="text" inputmode="decimal" placeholder="Uses eBay" value="${n(i.value)}"></label></div>
+    <div class="row"><label>Got it on<input name="date" type="date" value="${esc(i.date)}"></label><label>My own value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Note<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px">${have && i.thumb ? 'Change photo' : 'Add my own photo'}<input class="sr" type="file" accept="image/*" id="own"></label>
     <button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button>
@@ -251,7 +251,7 @@ function results(canvas, scores) {
 /* ---------- Settings ---------- */
 function settings() {
   view.innerHTML = `<h1>Settings</h1><div class="note"><h2 style="margin-top:0">Backup</h2><p>Your figures and photos are saved only on this device. Save a backup to Files or iCloud Drive now and then, and before switching phones.</p><div class="row"><button class="btn" id="out">Make a backup</button><label class="btn alt">Restore a backup<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : 'No backup made yet'}</p></div>
-  <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, open a figure to check its sold prices and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
+  <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official US store use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
   <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. Nothing you save or scan leaves your device.</p></div>`;
   $('#out').onclick = async () => {
     try {
