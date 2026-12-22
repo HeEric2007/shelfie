@@ -1,3 +1,3 @@
 - `ort*`: ONNX Runtime Web (MIT, Microsoft)
-- `dinov2-small-uint8.onnx`: DINOv2 small (Apache-2.0, Meta), ONNX export from huggingface.co/Xenova/dinov2-small
+- `figures-v1.onnx`: DINOv2 small (Apache-2.0, Meta), trained further to tell these figures apart, using generated pictures of every figure and photos from the official stores. Takes 168 by 168 pictures, gives 256 numbers each
 - `three-lite.js`: three.js (MIT), bundled with only the parts used by js/mascot.js

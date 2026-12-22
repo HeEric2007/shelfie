@@ -17,7 +17,7 @@ test('fingerprints line up with the catalogue', () => {
   const fp = JSON.parse(readFileSync('docs/data/fingerprints.json'));
   const want = series.flatMap((s) => s.figs.filter((f) => f.img).map((f) => f.id));
   assert.deepEqual(fp.items.map((i) => i[0]), want);
-  assert.equal(readFileSync('docs/data/fingerprints.bin').length, want.length * 2 * fp.dim);
+  assert.equal(readFileSync('docs/data/fingerprints.bin').length, want.length * fp.dim);
 });
 test('accepts normal single-figure listings', () => {
   assert.ok(m('Smiski Bed Series - Sleepy Glow in the Dark Figure', 'sm-bed-series', 'Sleepy'));

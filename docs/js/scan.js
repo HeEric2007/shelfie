@@ -15,7 +15,7 @@ function start() {
 }
 export const warm = () => start().postMessage({ warm: true });
 
-const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225], N = 224;
+const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225], N = 168;
 function pixels(src, sw, sh) {
   // Halve repeatedly first: one big downscale looks jagged and hurts matching.
   let c = src, w = sw, h = sh, srcH = sh;
@@ -34,11 +34,15 @@ function pixels(src, sw, sh) {
 }
 function OffscreenCanvasOr(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
-export function match(canvas, brand, progress) {
+// Looks at the whole frame and two closer views, so a loosely framed figure still matches.
+export function match(canvas, progress) {
   onProgress = progress || (() => {});
-  const sonny = brand === 'sonny';
-  const full = pixels(canvas, canvas.width, canvas.height);
-  const head = sonny ? pixels(canvas, canvas.width, Math.round(canvas.height * 0.52)) : null;
+  const zooms = [1, 0.86, 0.72], views = new Float32Array(zooms.length * 3 * N * N);
+  zooms.forEach((z, i) => {
+    const w = Math.round(canvas.width * z), h = Math.round(canvas.height * z), c = new OffscreenCanvasOr(w, h);
+    c.getContext('2d').drawImage(canvas, (w - canvas.width) / 2, (h - canvas.height) / 2);
+    views.set(pixels(c, w, h), i * 3 * N * N);
+  });
   const id = ++job;
-  return new Promise((ok, no) => { waiting.set(id, [ok, no]); start().postMessage({ job: id, full, head, prefix: sonny ? 'sa-' : 'sm-' }); });
+  return new Promise((ok, no) => { waiting.set(id, [ok, no]); start().postMessage({ job: id, views }, [views.buffer]); });
 }

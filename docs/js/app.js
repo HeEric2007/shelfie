@@ -280,7 +280,7 @@ function crop(img) {
     const cg = c.getContext('2d'); cg.fillStyle = '#fff'; cg.fillRect(0, 0, c.width, c.height); cg.drawImage(img, (x - fx) * q, (y - fy) * q, iw * k * q, ih * k * q);
     $('#go').disabled = true; stage.classList.add('looking'); const stat = $('#stat'); stat.textContent = 'Looking for a match…';
     try {
-      const scores = await match(c, ui.cat, (p) => { if (stat.isConnected) stat.textContent = p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Looking for a match…'; });
+      const scores = await match(c, (p) => { if (stat.isConnected) stat.textContent = p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Looking for a match…'; });
       if (stat.isConnected) results(c, scores);
     } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = 'The scanner could not load. Check your connection and try again, or pick from the Sets list.'; $('#go').disabled = false; stage.classList.remove('looking'); } }
   };
