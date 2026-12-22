@@ -1,0 +1,2 @@
+- `ort*`: ONNX Runtime Web (MIT, Microsoft)
+- `dinov2-small-uint8.onnx`: DINOv2 small (Apache-2.0, Meta), ONNX export from huggingface.co/Xenova/dinov2-small
