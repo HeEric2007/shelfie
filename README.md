@@ -65,6 +65,7 @@ To add a friend, you both need an account. In **Profile**, tap **Friends**, type
 - **Compare shelves:** open a friend's profile to see what you both have, what only one of you has, and who's closer to finishing each set.
 - **Set races:** challenge a friend to finish a set first.
 - **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
+- **Badges:** earn them as your shelf grows. These work without an account.
 
 A red dot on **Profile** means something new is waiting. Shelfie doesn't send notifications.
 
