@@ -20,8 +20,9 @@ async function load() {
     const [bytes, bin] = await Promise.all([model(m, k), file(`../data/${m[1]}`).then((r) => r.arrayBuffer())]);
     return { session: await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] }), bin: new Int8Array(bin) };
   };
-  const second = one(MODELS[1], 1).catch(() => null); // without it, the first still works alone
+  // One at a time: sharing the connection would make the first scan wait for both.
   const [meta, first] = await Promise.all([file('../data/fingerprints.json').then((r) => r.json()), one(MODELS[0], 0)]);
+  const second = one(MODELS[1], 1).catch(() => null); // without it, the first still works alone
   return { meta, first, second };
 }
 // Several zooms of the photo go through together, one row of numbers comes back for each.
