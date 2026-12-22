@@ -1,4 +1,4 @@
-// Profiles and friends. Friends see a name, favourites and (if allowed) which figures someone has or wants.
+// Profiles and friends. Friends see a name, favorites and (if allowed) which figures someone has or wants.
 // Prices, notes and photos are never part of a profile. The database rules decide who can read what.
 import { store, doc, DOCS, read, user } from './sync.js';
 import { cleanPics } from './db.js';

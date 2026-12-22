@@ -50,10 +50,10 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 ## Your profile and friends
 
-**Profile** shows your picture, banner, bio, how many figures you have, and up to six favourites. All of it works without an account.
+**Profile** shows your picture, banner, bio, how many figures you have, and up to six favorites. All of it works without an account.
 
 - **Edit profile** is where you change your name and bio, and pick a figure or your own photo as your picture. Banners work the same way: choose a design or use a photo. Drag a photo to move it, and slide to zoom.
-- **Favourites:** tap **Pick one**, or open a figure and add it from there.
+- **Favorites:** tap **Pick one**, or open a figure and add it from there.
 
 To add a friend, you both need an account. Type their username under **Friends** and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
 
@@ -79,7 +79,7 @@ Friends never see your prices, notes or the photos of your figures. To hide your
 
 **Can I make it bright instead of dark?** Yes. Tap **Lights on** on the home page, or open **Profile**, tap the settings button and look under **Look**. The whole app remembers it.
 
-**There's a coloured strip behind the clock.** Remove Shelfie from your Home Screen and add it again. If you don't have an account, make a backup first, because removing it can delete what's saved on the phone.
+**There's a colored strip behind the clock.** Remove Shelfie from your Home Screen and add it again. If you don't have an account, make a backup first, because removing it can delete what's saved on the phone.
 
 ---
 

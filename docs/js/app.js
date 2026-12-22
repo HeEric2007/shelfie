@@ -203,7 +203,7 @@ async function openSheet({ item, figId, photo, custom }) {
     ${fig ? `<h1 style="margin:0">${esc(fig.name)}</h1><p class="soft">${BRAND[s.brand]}, <a href="#sets/${s.id}" id="toset">${esc(s.name)}</a></p>` : `<h1>${have ? esc(i.name) : 'Add a figure'}</h1><label>Name<input name="name" maxlength="80" required value="${esc(i.name)}"></label><label>Type<select name="brand"><option value="smiski">Smiski</option><option value="sonny" ${i.brand === 'sonny' ? 'selected' : ''}>Sonny Angel</option></select></label>`}
     ${fig || have ? priceBox(i, fig, s, have) : ''}
     ${have && photo ? '<p><b>You already have this one.</b> Increase the quantity if this is a duplicate.</p>' : ''}
-    <div class="row"><div class="field"><span id="qtyl">Quantity</span><div class="step"><button type="button" data-step="-1" aria-label="One less">−</button><input name="qty" type="text" inputmode="numeric" maxlength="2" aria-labelledby="qtyl" value="${i.qty}"><button type="button" data-step="1" aria-label="One more">+</button></div></div><label>Purchase price, each ($)<input name="paid" type="text" inputmode="decimal" placeholder="Optional" value="${n(i.paid)}"></label></div>
+    <div class="row"><div class="field"><span id="qtyl">Quantity</span><div class="step"><button type="button" data-step="-1" aria-label="One less">−</button><input name="qty" type="text" inputmode="numeric" maxlength="2" aria-labelledby="qtyl" value="${i.qty}"><button type="button" data-step="1" aria-label="One more">+</button></div></div><label>Purchase price ($)<input name="paid" type="text" inputmode="decimal" placeholder="Per figure" value="${n(i.paid)}"></label></div>
     <div class="row"><label>Date acquired<input name="date" type="date" value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
@@ -341,15 +341,15 @@ let prof = db.cleanProfile(null), friends = null, asks = [], socialError = '';
 const people = new Map();
 let myPics = db.cleanPics(null);
 const isDone = (s, has) => { const f = s.figs.filter((x) => !x.secret); return f.length > 0 && f.every((x) => has(x.id)); };
-// What friends may see: which catalogue figures are on the shelf and wishlist. Nothing about prices, notes or photos.
+// What friends may see: which catalog figures are on the shelf and wishlist. Nothing about prices, notes or photos.
 const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: [...wish].filter((id) => figOf.has(id)).sort(), count: items.reduce((n, i) => n + i.qty, 0) });
 const favs = () => prof.favs.filter((id) => owned(id));
-const favLabel = (id) => (prof.favs.includes(id) ? '★ In your favourites' : '☆ Add to favourites');
+const favLabel = (id) => (prof.favs.includes(id) ? '★ In your favorites' : '☆ Add to favorites');
 async function keepProfile(next) { prof = { ...prof, ...next, updated: Date.now() }; await db.setKV('profile', prof); push(); }
 async function toggleFav(id) {
   const now = favs(), on = now.includes(id);
-  if (!on && now.length >= social.FAVS) { toast(`You can have ${social.FAVS} favourites. Remove one first.`); return false; }
-  await keepProfile({ favs: on ? now.filter((x) => x !== id) : [...now, id] }); toast(on ? 'Removed from favourites' : 'Added to favourites'); return true;
+  if (!on && now.length >= social.FAVS) { toast(`You can have ${social.FAVS} favorites. Remove one first.`); return false; }
+  await keepProfile({ favs: on ? now.filter((x) => x !== id) : [...now, id] }); toast(on ? 'Removed from favorites' : 'Added to favorites'); return true;
 }
 // Zooms the picture so the face fills the circle. Every picture says where its face is and how wide the view should be.
 const faceStyle = ([x, y, size]) => `width:${(100 / size).toFixed(1)}%;left:${(50 - (100 * x) / size).toFixed(1)}%;top:${(50 - (100 * y * 4) / 3 / size).toFixed(1)}%`;
@@ -396,12 +396,12 @@ function profilePage() {
       ${out.length ? `<ul class="codes ppl">${out.map((x) => row(x, `<button class="btn alt" data-no="${esc(x.id)}">Cancel</button>`)).join('')}</ul>` : ''}
       <button class="btn alt wide" id="tell" style="margin-top:12px">Share my username</button></div>`
     : account.user()?.member ? '<div class="note"><h2 style="margin-top:0">Friends</h2><p>Pick a username and your friends can find you.</p><button class="btn wide" data-edit>Set up my profile</button></div>'
-      : '<div class="note"><h2 style="margin-top:0">Friends</h2><p>With an account you can add friends and see each other’s favourites. Your favourites work without one.</p><a class="btn wide" href="#settings">Go to account</a></div>';
+      : '<div class="note"><h2 style="margin-top:0">Friends</h2><p>With an account you can add friends and see each other’s favorites. Your favorites work without one.</p><a class="btn wide" href="#settings">Go to account</a></div>';
   view.innerHTML = `<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Only on this phone'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}</span></div></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
-    <h2>Favourites</h2><div class="shelf">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
-    ${mine.length ? '<p style="margin:16px 0 22px"><button class="link" data-pick>Change favourites</button></p>' : '<div style="height:24px"></div>'}${friendCard}`;
+    <h2>Favorites</h2><div class="shelf">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
+    ${mine.length ? '<p style="margin:16px 0 22px"><button class="link" data-pick>Change favorites</button></p>' : '<div style="height:24px"></div>'}${friendCard}`;
   wireFriends();
 }
 function wireFriends() {
@@ -427,7 +427,7 @@ function friendPage(uid) {
   const part = (title, l2, note) => `<h2>${title}</h2>${note ? `<p class="soft small">${note}</p>` : ''}<div class="shelf">${l2.map(card).join('')}${gaps(l2.length)}</div>`, first = esc(p.name.split(' ')[0]);
   view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
     <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
-    ${known(p.favs).length ? part('Favourites', known(p.favs)) : '<p class="soft">No favourites picked yet.</p>'}
+    ${known(p.favs).length ? part('Favorites', known(p.favs)) : '<p class="soft">No favorites picked yet.</p>'}
     ${want.length ? part('On their wishlist', want, `Gift ideas for ${first}.`) : ''}
     ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A tick means you have it too.') : ''}
     <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;
@@ -442,11 +442,11 @@ const mineToPick = () => [...new Set([...items].sort((a, b) => b.added - a.added
 const NONE = '<p>Add a figure to your shelf first, then you can pick it here.</p><a class="btn wide" href="#scan" style="margin-bottom:24px">Scan a figure</a>';
 function pickFavs() {
   const all = mineToPick(); let sel = favs();
-  panel('Pick favourites', all.length ? `<p class="soft" id="left" role="status"></p><div class="shelf pick">${all.map((id) => `<button type="button" class="fig" data-choose="${id}">${`<span class="pic">${cardPic(owned(id), figOf.get(id))}</span>`}<span class="tag"></span><b>${esc(figOf.get(id).name)}</b></button>`).join('')}${gaps(all.length)}</div><div class="save"><button class="btn wide" id="okfav">Save favourites</button></div>` : NONE);
+  panel('Pick favorites', all.length ? `<p class="soft" id="left" role="status"></p><div class="shelf pick">${all.map((id) => `<button type="button" class="fig" data-choose="${id}">${`<span class="pic">${cardPic(owned(id), figOf.get(id))}</span>`}<span class="tag"></span><b>${esc(figOf.get(id).name)}</b></button>`).join('')}${gaps(all.length)}</div><div class="save"><button class="btn wide" id="okfav">Save favorites</button></div>` : NONE);
   if (!all.length) return;
   const draw = () => { $('#left').textContent = `${sel.length} of ${social.FAVS} picked`; sheet.querySelectorAll('[data-choose]').forEach((b) => { const n = sel.indexOf(b.dataset.choose); b.setAttribute('aria-pressed', n >= 0); $('.tag', b).textContent = n >= 0 ? n + 1 : ''; }); };
   sheet.querySelectorAll('[data-choose]').forEach((b) => { b.onclick = () => { const id = b.dataset.choose; if (sel.includes(id)) sel = sel.filter((x) => x !== id); else if (sel.length < social.FAVS) sel = [...sel, id]; else return toast(`That’s ${social.FAVS} already. Tap one to take it off.`); draw(); }; });
-  $('#okfav').onclick = async () => { await keepProfile({ favs: sel }); close(); toast('Favourites saved'); render(true); };
+  $('#okfav').onclick = async () => { await keepProfile({ favs: sel }); close(); toast('Favorites saved'); render(true); };
   draw();
 }
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -469,7 +469,7 @@ function editProfile(note = '') {
     <label>Bio<textarea name="bio" rows="2" maxlength="160" placeholder="A line or two about you">${esc(prof.bio)}</textarea></label>
     <div class="field"><span>Profile picture</span><div class="strip"><label class="add" aria-label="Use your own photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="photo"></label><button type="button" data-av="photo" ${myPics.photo ? '' : 'hidden'} aria-label="Your photo">${myPics.photo ? face({ avatar: 'photo', photo: myPics.photo }) : '<span class="face"></span>'}</button>${all.slice(0, 60).map((id) => `<button type="button" data-av="${id}" aria-label="${esc(figOf.get(id).name)}">${face({ avatar: id })}</button>`).join('')}</div><div data-crop="photo"></div></div>
     <div class="field"><span>Banner</span><div class="strip wide"><label class="add" aria-label="Use your own banner photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="banner"></label><button type="button" data-ban="photo" ${myPics.banner ? '' : 'hidden'} aria-label="Your banner">${cover({ banner: 'photo', cover: myPics.banner })}</button>${['Blush', 'Meadow', 'Night sky', 'Sunset', 'Clouds', 'Candy', 'Dusk', 'Ocean', 'Polka dots', 'Wildflowers', 'Fireflies', 'Gingham', 'Northern lights', 'Lavender', 'Rainbow', 'Retro waves'].map((n, i) => `<button type="button" data-ban="b${i + 1}" aria-label="${n}">${cover({ banner: `b${i + 1}` })}</button>`).join('')}</div><div data-crop="banner"></div></div>
-    ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, bio, picture, banner, favourites and how many figures you have. Never prices, notes or photos of your figures.</p>
+    ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, bio, picture, banner, favorites and how many figures you have. Never prices, notes or photos of your figures.</p>
     <label class="tick"><input type="checkbox" name="showShelf" ${prof.showShelf ? 'checked' : ''}>Which figures I have</label><label class="tick"><input type="checkbox" name="showWish" ${prof.showWish ? 'checked' : ''}>My wishlist</label></div>` : ''}
     <p class="err" id="perr" role="alert"></p><div class="save"><button class="btn wide">Save profile</button></div></form>`);
   const f = $('#pf'), mark = () => { sheet.querySelectorAll('[data-av]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.av === avatar)); sheet.querySelectorAll('[data-ban]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ban === banner)); for (const [k, v] of [['photo', avatar], ['banner', banner]]) $(`[data-crop=${k}]`, sheet).hidden = v !== 'photo'; }; mark();
