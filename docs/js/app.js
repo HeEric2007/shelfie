@@ -363,6 +363,10 @@ async function boot() {
     at = Math.max(0, ORDER.indexOf((location.hash.slice(1) || 'home').split('/')[0]));
     addEventListener('hashchange', () => { close(); go(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
-  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  const sw = navigator.serviceWorker; if (!sw) return;
+  // When a new version takes over, reload once, but never in the middle of a scan or an edit.
+  if (sw.controller) sw.addEventListener('controllerchange', () => { const t = setInterval(() => { if (sheet.open || $('#stage') || $('#hits') || view.contains(document.activeElement)) return; clearInterval(t); location.reload(); }, 400); }, { once: true });
+  const reg = await sw.register('sw.js', { updateViaCache: 'none' }).catch(() => null);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); });
 }
 boot();
