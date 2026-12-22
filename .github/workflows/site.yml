@@ -1,0 +1,60 @@
+name: Publish site and prices
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Twice a day, so prices shown are never more than about 12 hours old.
+    - cron: '23 9 * * *'
+    - cron: '23 21 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Look up prices now, even if they are recent
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Look up eBay prices
+        env:
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+          LIVE_URL: ${{ steps.pages.outputs.base_url }}/data/prices.json
+          FORCE: ${{ inputs.force && '1' || '' }}
+        run: node tools/fetch-prices.mjs
+      - run: node --test tests/*.test.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      - name: Keep the schedule switched on
+        # GitHub pauses schedules in public repos after 60 quiet days. Re-enabling resets that.
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/site.yml/enable"
