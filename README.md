@@ -31,7 +31,7 @@ With one, it's also stored online, so you can open it on another phone or comput
 - Some Sonny Angels were re-released looking almost the same. If yours is from 2019 or earlier, check the set name before you add it.
 - The first scan downloads about 40 MB, so use Wi-Fi.
 
-**Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Faded figures are the ones you're missing.
+**Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Faded figures are the ones you're missing. In your **Collection**, tap the set name under a figure to jump to its set.
 
 When you add a figure you can also save what you paid, the date, a note, your own photo, and how many you have. If you added a photo, open the figure and choose **My photo** or **Official picture** to set which one shows on your shelf.
 

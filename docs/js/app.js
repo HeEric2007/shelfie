@@ -126,7 +126,7 @@ function collection() {
     ${due ? '<div class="note"><p>Want a spare copy of your collection? It’s optional. <a href="#settings"><b>See backup</b></a></p></div>' : ''}
     ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
     <label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label>
-    <div class="shelf">${list.map((i) => { const v = valueOf(i, prices); return `<button class="fig" data-item="${esc(i.id)}"><span class="pic">${cardPic(i)}</span>${i.qty > 1 ? `<span class="tag">×${i.qty}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>`; }).join('')}${gaps(list.length)}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
+    <div class="shelf">${list.map((i) => { const v = valueOf(i, prices), s = seriesOf.get(i.figId); return `<div class="cell"><button class="fig" data-item="${esc(i.id)}"><span class="pic">${cardPic(i)}</span>${i.qty > 1 ? `<span class="tag">×${i.qty}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>${s ? `<a class="inset" href="#sets/${s.id}" aria-label="Open set: ${esc(s.name)}">${esc(s.name)}</a>` : ''}</div>`; }).join('')}${gaps(list.length)}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
   roll($('.big', view), 'all', total);
   if ($('#sort')) { $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; collection(); }; }
   wirePlots(view);
@@ -196,7 +196,7 @@ async function openSheet({ item, figId, photo, custom }) {
   const n = (v) => (v == null ? '' : v);
   sheet.innerHTML = `<div class="grip" id="grip" tabindex="-1"><i></i><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><form class="in" method="dialog" novalidate>
     <div class="hero" id="hero"></div><div id="which"></div>
-    ${fig ? `<h1 style="margin:0">${esc(fig.name)}</h1><p class="soft">${BRAND[s.brand]}, ${esc(s.name)}</p>` : `<h1>${have ? esc(i.name) : 'Add a figure'}</h1><label>Name<input name="name" maxlength="80" required value="${esc(i.name)}"></label><label>Type<select name="brand"><option value="smiski">Smiski</option><option value="sonny" ${i.brand === 'sonny' ? 'selected' : ''}>Sonny Angel</option></select></label>`}
+    ${fig ? `<h1 style="margin:0">${esc(fig.name)}</h1><p class="soft">${BRAND[s.brand]}, <a href="#sets/${s.id}" id="toset">${esc(s.name)}</a></p>` : `<h1>${have ? esc(i.name) : 'Add a figure'}</h1><label>Name<input name="name" maxlength="80" required value="${esc(i.name)}"></label><label>Type<select name="brand"><option value="smiski">Smiski</option><option value="sonny" ${i.brand === 'sonny' ? 'selected' : ''}>Sonny Angel</option></select></label>`}
     ${fig || have ? priceBox(i, fig, s, have) : ''}
     ${have && photo ? '<p><b>You already have this one.</b> Raise “How many” if this is a duplicate.</p>' : ''}
     <div class="row"><div class="field"><span id="qtyl">How many</span><div class="step"><button type="button" data-step="-1" aria-label="One less">−</button><input name="qty" type="text" inputmode="numeric" maxlength="2" aria-labelledby="qtyl" value="${i.qty}"><button type="button" data-step="1" aria-label="One more">+</button></div></div><label>I paid, each ($)<input name="paid" type="text" inputmode="decimal" placeholder="Optional" value="${n(i.paid)}"></label></div>
@@ -234,6 +234,7 @@ async function openSheet({ item, figId, photo, custom }) {
     navigator.storage?.persist?.();
     await track(); push(); close(); const done = !have && s && s.figs.filter((f) => !f.secret).every((f) => owned(f.id)); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
+  $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your shelf? Its photo and notes are deleted too.`)) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
 }
