@@ -9,6 +9,7 @@ export const DOCS = `projects/${config.projectId}/databases/(default)/documents`
 const WORDS = {
   EMAIL_EXISTS: 'That email already has an account. Tap Sign in instead.', INVALID_LOGIN_CREDENTIALS: 'That email and password don’t match.', INVALID_PASSWORD: 'That email and password don’t match.', EMAIL_NOT_FOUND: 'That email and password don’t match.',
   INVALID_EMAIL: 'That doesn’t look like an email address.', WEAK_PASSWORD: 'Use a password with at least 8 characters.', MISSING_PASSWORD: 'Type a password.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes.', ADMIN_ONLY_OPERATION: 'New accounts are switched off for this app.', OPERATION_NOT_ALLOWED: 'Email sign-in isn’t switched on in Firebase yet.', USER_DISABLED: 'This account was switched off.',
+  PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Use at least 8 characters, a capital letter and a symbol.',
   BAD_CODE: 'That access code didn’t work. Check it, or ask for a new one. Each code works once.', NEEDS_CODE: 'This account needs an access code before it can save online.',
 };
 let me = null, token = null, until = 0;
@@ -29,10 +30,12 @@ async function enter(kind, email, password) {
   await db.setKV('account', me);
 }
 export const signIn = (e, p) => enter('signInWithPassword', e, p);
+export const NEEDS = [['8 characters', (p) => p.length >= 8], ['a capital letter', (p) => /\p{Lu}/u.test(p)], ['a symbol, like ! or ?', (p) => /[^\p{L}\p{N}\s]/u.test(p)]];
+export const weak = (p) => NEEDS.filter(([, ok]) => !ok(p)).map(([t]) => t);
 // Codes are typed by hand, so spaces, dashes and small letters don't matter.
 export const tidy = (code) => String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const signUp = async (e, p, code) => {
-  if (p.length < 8) throw fail('WEAK_PASSWORD');
+  if (weak(p).length) throw fail('PASSWORD_DOES_NOT_MEET_REQUIREMENTS');
   if (tidy(code).length !== 8) throw fail('BAD_CODE');
   await enter('signUp', e, p);
   try { await claim(code); } catch (err) {

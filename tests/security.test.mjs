@@ -45,3 +45,8 @@ test('no private keys are published', () => {
   const files = ['docs/js', 'docs/data', 'tools', '.github/workflows'].flatMap((d) => readdirSync(d).filter((f) => /\.(m?js|json|yml)$/.test(f)).map((f) => `${d}/${f}`));
   for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /PRD-[0-9a-f]{8,}|SBX-[0-9a-f]{8,}|BEGIN [A-Z ]*PRIVATE KEY|"private_key"|gh[pousr]_\w{30,}|ya29\./, f);
 });
+test('new passwords need 8 characters, a capital letter and a symbol', async () => {
+  const { weak } = await import('../docs/js/sync.js');
+  for (const p of ['Secret12!', 'ÉCOLE été?', 'Correct horse-battery']) assert.deepEqual(weak(p), [], p);
+  for (const p of ['', 'Short1!', 'secret12!', 'Secret123', 'Secret 123']) assert.ok(weak(p).length, p);
+});

@@ -28,6 +28,8 @@ Profiles and friends use the same project. The rules make sure each username bel
 
 After changing `firestore.rules`, publish it with `npx firebase-tools deploy --only firestore:rules`. Pushing to GitHub doesn't do that.
 
+The app checks that new passwords have 8 characters, a capital letter and a symbol. To have Firebase check it too, turn on the same rules under **Authentication > Settings > Password policy** in the Firebase console.
+
 To use your own project instead:
 
 1. Create one at <https://console.firebase.google.com>, with a Firestore database and a web app.

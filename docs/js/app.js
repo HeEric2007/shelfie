@@ -470,7 +470,7 @@ function accountCard() {
   if (u) return box(`<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div>`) + '<div id="codes"></div>';
   const up = authMode === 'up';
   return box(`<p>${up ? 'New accounts need an access code. Ask whoever runs this Shelfie for one.' : 'You don’t need one. Your collection saves on this phone by itself. With an account it’s also stored online, so you can open it on another device.'}</p>
-    <form id="auth" novalidate>${up ? `${codeField}${handleField('')}` : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password${up ? ' (8 characters or more)' : ''}<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label><p class="err" id="autherr" role="alert"></p>
+    <form id="auth" novalidate>${up ? `${codeField}${handleField('')}` : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label>${up ? '<ul class="needs" id="needs"></ul>' : ''}<p class="err" id="autherr" role="alert"></p>
     <button class="btn wide">${up ? 'Create account' : 'Sign in'}</button></form>
     <button class="btn alt wide" id="mode" style="margin-top:10px">${up ? 'I already have an account' : 'Create an account with a code'}</button>${up ? '' : '<p style="margin:12px 0 0;text-align:center"><button class="link" id="forgot">Forgot password</button></p>'}`);
 }
@@ -484,6 +484,7 @@ function wireAccount() {
       const handle = up && !u ? social.handleOf(val('handle')) : '';
       if (up && !u && !social.okHandle(handle)) return say('Pick a username: 3 to 20 letters, numbers or _.');
       if (!u && (!val('email') || !f.elements.password.value)) return say('Type your email and a password first.');
+      if (up && !u) { const miss = account.weak(f.elements.password.value); if (miss.length) return say(`Your password needs ${miss.join(' and ')}.`); }
       b.disabled = true; b.classList.add('busy'); b.textContent = u ? 'Checking code…' : up ? 'Creating account…' : 'Signing in…'; say('');
       try {
         await (u ? account.claim(val('code')) : up ? account.signUp(val('email'), f.elements.password.value, val('code')) : account.signIn(val('email'), f.elements.password.value));
@@ -492,6 +493,7 @@ function wireAccount() {
         await runSync(); if (location.hash === '#settings') settings(); if (taken) editProfile(`Your account is ready. ${taken}`);
       } catch (err) { if (!f.isConnected) return; if (!u && account.user()) { settings(); return say(err.message); } say(err.message); b.disabled = false; b.classList.remove('busy'); b.textContent = label; }
     };
+    if ($('#needs')) { const draw = () => { const miss = account.weak(f.elements.password.value); $('#needs').innerHTML = account.NEEDS.map(([t]) => `<li class="${miss.includes(t) ? '' : 'ok'}">${t}</li>`).join(''); }; f.elements.password.oninput = draw; draw(); }
     $('#mode')?.addEventListener('click', () => { const email = f.elements.email.value; authMode = authMode === 'up' ? 'in' : 'up'; settings(); $('#auth').elements.email.value = email; });
     $('#forgot')?.addEventListener('click', async () => { const email = f.elements.email.value.trim(); if (!email) return say('Type your email above first.'); say('Sending…'); try { await account.reset(email); say('If that email has an account, a reset link is on its way.'); } catch (err) { say(err.message); } });
   }

@@ -24,7 +24,7 @@ With one, it's also stored online, so you can open it on another phone or comput
 
 1. Ask whoever runs the site for an access code. Each code works once.
 2. Open **Profile**, tap the settings button at the top right, then **Create an account with a code**.
-3. Fill in the code, a username, your email and a password. The password needs at least 8 characters.
+3. Fill in the code, a username, your email and a password. The password needs at least 8 characters, a capital letter and a symbol.
 
 No two people can have the same username. You can change yours once a week.
 
