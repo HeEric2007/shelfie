@@ -1,0 +1,201 @@
+import * as db from './db.js';
+import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
+
+const $ = (s, r = document) => r.querySelector(s), view = $('#view'), sheet = $('#sheet');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const usd = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const BRAND = { smiski: 'Smiski', sonny: 'Sonny Angel' };
+const GHOST = '<svg class="ghost" viewBox="0 0 58 92" aria-hidden="true"><circle cx="29" cy="25" r="23"/><path d="M10 92c-4-28 4-46 19-46s23 18 19 46z"/></svg>';
+
+let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'sonny', q: '', tab: 'owned' }, figHist = {};
+const seriesOf = new Map(), figOf = new Map();
+const owned = (figId) => items.find((i) => i.figId === figId);
+const nameOf = (i) => figOf.get(i.figId)?.name || i.name || 'Unnamed figure';
+const brandOf = (i) => seriesOf.get(i.figId)?.brand || i.brand;
+let toastTimer;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); }
+const pic = (src) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : GHOST);
+document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.outerHTML = GHOST; }, true);
+const seg = (name, opts, cur) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button data-${name}="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+
+/* ---------- Shelf ---------- */
+const checked = () => priceNote().replace(/^eBay asking prices(, | are )/, '');
+const priceNote = () => {
+  if (!prices?.updated) return '';
+  const h = (Date.now() - Date.parse(prices.updated)) / 36e5;
+  return h < 24 ? `eBay asking prices, checked ${h < 1 ? 'within the hour' : `${Math.round(h)}h ago`}` : `eBay asking prices are ${Math.floor(h / 24)} day${h >= 48 ? 's' : ''} old`;
+};
+const shortDate = (d, y) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y && { year: 'numeric' }) });
+function plot(points, label) {
+  const p = points.slice(-365); if (p.length < 2) return '';
+  const W = 600, H = 96, vs = p.map((x) => x.v), lo = Math.min(...vs), hi = Math.max(...vs), t0 = Date.parse(p[0].d), t1 = Date.parse(p.at(-1).d);
+  const xy = p.map((x) => [((Date.parse(x.d) - t0) / (t1 - t0)) * W, hi === lo ? H / 2 : H - 8 - ((x.v - lo) / (hi - lo)) * (H - 24)]);
+  return `<figure class="plot" data-points="${esc(JSON.stringify(p))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${label}: ${usd(p[0].v)} on ${p[0].d}, ${usd(p.at(-1).v)} on ${p.at(-1).d}">
+  <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+  <polyline points="${xy.map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  <line class="hair" y1="0" y2="${H}" stroke="var(--soft)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><output hidden></output>
+  <figcaption class="small soft" style="display:flex;justify-content:space-between"><span>${shortDate(p[0].d, 1)}</span><span>${shortDate(p.at(-1).d)}</span></figcaption></figure>`;
+}
+function wirePlots(root) {
+  root.querySelectorAll('.plot').forEach((f) => {
+    const p = JSON.parse(f.dataset.points), t0 = Date.parse(p[0].d), t1 = Date.parse(p.at(-1).d), o = $('output', f), hair = $('.hair', f);
+    f.onpointermove = f.onpointerdown = (e) => {
+      const r = f.getBoundingClientRect(), k = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), t = t0 + k * (t1 - t0);
+      const b = p.reduce((a, x) => (Math.abs(Date.parse(x.d) - t) < Math.abs(Date.parse(a.d) - t) ? x : a)), bx = (Date.parse(b.d) - t0) / (t1 - t0);
+      o.hidden = false; o.textContent = `${usd(b.v)}, ${shortDate(b.d)}`;
+      o.style.left = `${Math.min(r.width - 65, Math.max(65, bx * r.width))}px`;
+      hair.setAttribute('x1', bx * 600); hair.setAttribute('x2', bx * 600); hair.setAttribute('visibility', 'visible');
+    };
+    f.onpointerleave = () => { o.hidden = true; hair.setAttribute('visibility', 'hidden'); };
+  });
+}
+/* ---------- Home ---------- */
+let lightsOff = false, no3d = false;
+function setTheme() {
+  const dark = lightsOff && ui.cat === 'smiski' && ['', '#home'].includes(location.hash);
+  document.body.dataset.theme = ui.cat; dark ? (document.body.dataset.dark = '') : delete document.body.dataset.dark;
+  $('meta[name=theme-color]').content = dark ? '#08130c' : ui.cat === 'sonny' ? '#f9b3c0' : '#c5db82';
+}
+function setCat(c) { ui.cat = c; db.setKV('cat', c).catch(() => {}); setTheme(); }
+function home() { setsPage(); }
+
+const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
+  ? '<div class="note"><p><b>Put this on your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from there. Figures saved here in Safari will not show up in the Home Screen app.</p></div>' : '');
+
+const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist']], ui.tab);
+function collection() { ui.tab === 'wish' ? wishlist() : setsPage(); }
+
+/* ---------- Series and wishlist ---------- */
+const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${pic(owned(f.id)?.thumb || f.img)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
+function setsPage() {
+  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search figures or sets" value="${esc(ui.q)}"></label><div id="list"></div>`;
+  $('#q').oninput = (e) => { ui.q = e.target.value; fill(); };
+  function fill() {
+    const q = plain(ui.q), mine = catalog.filter((s) => s.brand === ui.cat);
+    if (q) {
+      const hits = mine.flatMap((s) => s.figs.filter((f) => q.split(' ').every((w) => plain(`${f.name} ${s.name}`).includes(w))).map((f) => [f, s]));
+      $('#list').innerHTML = hits.length ? `<div class="shelf">${hits.slice(0, 60).map(([f, s]) => figCard(f) + `<small>${esc(s.name)}</small></button>`).join('')}</div>` : `<p class="soft">Nothing matches. <button class="btn alt" data-custom>Add it by hand</button></p>`;
+      return;
+    }
+    $('#list').innerHTML = mine.map((s) => { const n = s.figs.filter((f) => owned(f.id)).length, all = n === s.figs.length; return `<button class="series" data-series="${s.id}"><span>${esc(s.name)}<em>${all ? 'Complete' : n ? `${n} of ${s.figs.length}` : `0 of ${s.figs.length}`}</em></span><div class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></div></button>`; }).join('') + '<button class="btn alt wide" data-custom>Add a figure that isn’t listed</button>';
+  }
+  fill();
+}
+function seriesPage(id) {
+  const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
+  view.innerHTML = `<p><a href="#sets">‹ All sets</a></p><h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+}
+function wishlist() {
+  const l = [...wish].filter((id) => figOf.has(id));
+  view.innerHTML = `<h1>My collection</h1>${ownWish()}${l.length ? `<div class="shelf">${l.map((id) => { const v = valueOf({ figId: id }, prices); return figCard(figOf.get(id)) + `<small>${v ? usd(v.each) : esc(seriesOf.get(id).name)}</small></button>`; }).join('')}</div>` : `<div class="empty">${GHOST}<p><b>Nothing wished for</b></p><p class="soft">Open any figure and tap Add to wishlist.</p><a class="btn" href="#sets">Browse sets</a></div>`}`;
+}
+
+/* ---------- Figure sheet ---------- */
+function close() { if (sheet.open) sheet.close(); sheet.innerHTML = ''; }
+sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
+sheet.addEventListener('close', () => { sheet.innerHTML = ''; });
+function priceBox(item, fig, s, have) {
+  const hist = have ? figHist[item.id] || [] : [];
+  const v = valueOf(item, prices), q = fig ? searchText(s, fig) : `${BRAND[item.brand]} ${item.name}`;
+  const text = !v ? '<p>No price found yet. Check sold prices on eBay, then type a value below.</p>'
+    : `<div class="n">${usd(v.each)}</div><p class="soft small">${{ mine: 'Your own value', figure: `Middle asking price of ${v.n} eBay listings (${usd(v.lo || 0)} to ${usd(v.hi || 0)}), ${checked()}.`, series: `No clear price for this one, so this is typical for its set on eBay, ${checked()}.` }[v.from]}</p>`;
+  return `<div class="price">${text}<a href="${ebayUrl(q, true)}" target="_blank" rel="noopener">Sold prices</a> <a href="${ebayUrl(q)}" target="_blank" rel="noopener">For sale now</a>${have ? plot(hist, 'Price since added') || '<p class="small soft" style="margin:8px 0 0">Its price graph fills in each day you open the app.</p>' : ''}${have && v && item.paid != null ? `<p style="margin:10px 0 0"><b>${v.each < item.paid ? '−' : '+'}${usd(Math.abs(v.each - item.paid))}</b> <span class="soft">against the ${usd(item.paid)} you paid</span></p>` : ''}</div>`;
+}
+async function openSheet({ item, figId, photo, custom }) {
+  item ??= figId && owned(figId);
+  const have = !!item, fig = figOf.get(item?.figId || figId), s = fig && seriesOf.get(fig.id);
+  const i = item || { id: crypto.randomUUID(), figId: fig?.id || null, name: '', brand: s?.brand || ui.cat, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), thumb: null };
+  let shot = photo || null;
+  const big = shot?.full || (have && await db.photo(i.id)) || fig?.img;
+  const n = (v) => (v == null ? '' : v);
+  sheet.innerHTML = `<form class="in" method="dialog" novalidate><button type="button" class="x" data-close aria-label="Close">×</button>
+    <div class="hero" id="hero">${pic(big)}</div>
+    ${fig ? `<h1 style="margin:0">${esc(fig.name)}</h1><p class="soft">${BRAND[s.brand]}, ${esc(s.name)}</p>` : `<h1>${have ? esc(i.name) : 'Add a figure'}</h1><label>Name<input name="name" maxlength="80" required value="${esc(i.name)}"></label><label>Type<select name="brand"><option value="smiski">Smiski</option><option value="sonny" ${i.brand === 'sonny' ? 'selected' : ''}>Sonny Angel</option></select></label>`}
+    ${fig || have ? priceBox(i, fig, s, have) : ''}
+    ${have && photo ? '<p><b>You already have this one.</b> Raise “How many” if this is a duplicate.</p>' : ''}
+    <div class="row"><label>How many<input name="qty" type="number" inputmode="numeric" min="1" max="99" value="${i.qty}"></label><label>I paid, each ($)<input name="paid" type="text" inputmode="decimal" placeholder="Optional" value="${n(i.paid)}"></label></div>
+    <div class="row"><label>Got it on<input name="date" type="date" value="${esc(i.date)}"></label><label>My own value ($)<input name="value" type="text" inputmode="decimal" placeholder="Uses eBay" value="${n(i.value)}"></label></div>
+    <label>Note<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
+    <label class="btn alt wide" style="margin-bottom:10px">${have && i.thumb ? 'Change photo' : 'Add my own photo'}<input class="sr" type="file" accept="image/*" id="own"></label>
+    <button class="btn wide" id="save">${have ? 'Save changes' : 'Add to my shelf'}</button>
+    <div class="row" style="margin-top:10px">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from shelf</button>' : ''}</div></form>`;
+  wirePlots(sheet);
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  const form = $('form', sheet);
+  $('#own').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { shot = shrink(await loadImage(f)); $('#hero').innerHTML = pic(shot.full); } catch { toast('That photo could not be opened'); } };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = new FormData(form), bad = [];
+    const money = (k) => { const t = String(d.get(k)).replace(/[$,\s]/g, ''); if (!t) return null; const v = +t; if (!Number.isFinite(v) || v < 0) bad.push(k); return Math.round(v * 100) / 100; };
+    const next = { ...i, qty: Math.min(99, Math.max(1, Math.round(+d.get('qty')) || 1)), paid: money('paid'), value: money('value'), date: d.get('date') || '', note: d.get('note').trim() };
+    if (bad.length) return toast('Prices should be numbers, like 12.50');
+    if (!fig) { next.name = d.get('name').trim(); next.brand = d.get('brand'); if (!next.name) return toast('Give it a name first'); }
+    if (shot) next.thumb = shot.thumb;
+    try { await db.put(next, shot?.full); } catch (err) { return toast(`Could not save: ${err.message}`); }
+    items = [...items.filter((x) => x.id !== next.id), next];
+    if (fig && !have && wish.delete(fig.id)) await db.setKV('wishlist', [...wish]);
+    navigator.storage?.persist?.();
+    await track(); close(); toast(have ? 'Saved' : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
+  };
+  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await db.setKV('wishlist', [...wish]); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
+  $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your shelf? Its photo and notes are deleted too.`)) return; await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); close(); toast('Removed'); render(true); });
+}
+async function track() {
+  const d = today(), v = totalOf(items, prices).total;
+  history = [...history.filter((h) => h.d !== d), { d, v }];
+  await db.setKV('history', history);
+  const next = {};
+  for (const i of items) { const w = valueOf(i, prices), old = (figHist[i.id] || []).filter((h) => h.d !== d); next[i.id] = w ? [...old, { d, v: w.each }] : old; }
+  await db.setKV('figHist', (figHist = next));
+}
+
+/* ---------- Scan ---------- */
+const loadImage = (file) => new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => ok(im); im.onerror = () => { URL.revokeObjectURL(u); no(new Error('bad image')); }; im.src = u; });
+function shrink(src) {
+  const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+  const to = (max, q) => { const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
+  return { full: to(900, 0.82), thumb: to(260, 0.8) };
+}
+function scan() { setsPage(); }
+
+/* ---------- Settings ---------- */
+function settings() { setsPage(); }
+
+/* ---------- Start ---------- */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('close' in d) close();
+  else if (d.item) openSheet({ item: items.find((i) => i.id === d.item) });
+  else if (d.fig) openSheet({ figId: d.fig });
+  else if (d.series) location.hash = `#sets/${d.series}`;
+  else if ('custom' in d) openSheet({ custom: true });
+  else if (d.brand) { ui.brand = d.brand; collection(); }
+  else if (d.tab) { ui.tab = d.tab; collection(); }
+  else if (d.cat) { setCat(d.cat); render(true); }
+  else if ('flip' in d) { lightsOff = false; setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); home(); }
+  else if ('lights' in d) { lightsOff = !lightsOff; setTheme(); home(); }
+});
+function render(stay) {
+  const [tab, id] = (location.hash.slice(1) || 'home').split('/');
+  setTheme();
+  ({ home, collection, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  if (stay !== true) scrollTo(0, 0);
+}
+async function loadMine() {
+  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('cat', ui.cat)) === 'smiski' ? 'smiski' : 'sonny';
+}
+async function boot() {
+  try {
+    [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
+    for (const s of catalog) for (const f of s.figs) { seriesOf.set(f.id, s); figOf.set(f.id, f); }
+    await loadMine();
+    if (items.length) await track();
+    render();
+    addEventListener('hashchange', () => { close(); render(); });
+  } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
+}
+boot();
