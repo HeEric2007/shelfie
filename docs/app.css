@@ -210,3 +210,17 @@ button.setpic{border:0;padding:0;width:100%;cursor:pointer}.post .setpic.wide{ma
 .find{display:flex;gap:8px;margin-bottom:12px}.find label{flex:1;margin:0;min-width:0}.find input{margin:0}#order{background:var(--card);padding:10px 16px 10px 12px;white-space:nowrap}#order svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .meter{display:grid;grid-template-columns:76px 1fr auto;gap:10px;align-items:center;font-size:14px;font-weight:600;margin-top:6px}.meter>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meter>span:last-child{color:var(--soft)}.meter .bar{margin:0;height:10px;background:var(--field)}.meter .bar i{background:var(--fill)}
 .duel{padding:12px 0;border-top:1px solid var(--line)}.shelf.flush{margin:0 -18px}.in .seg{background:var(--field)}.in .seg small{color:var(--soft)}
+
+
+/* shelf styles: each one is a wall behind the figures and a board under them. Names stay on the page, so they're always readable. */
+.look{--wall:none}.look .pic,.look>.gap::before{background:var(--wall)}
+.look-wood{--ledge:#b9824f;--ledge2:#7d5230;--wall:linear-gradient(90deg,#0000 97%,#5a381c40 97%) 0 0/33.340% 100%,linear-gradient(#ecd0a6,#dcb685)}
+.look-cloud{--ledge:#fff;--ledge2:#a9cbea;--wall:radial-gradient(11px 11px at 24% 74%,#fff 97%,#0000),radial-gradient(15px 15px at 34% 69%,#fff 97%,#0000),radial-gradient(11px 11px at 45% 74%,#fff 97%,#0000),radial-gradient(24px 7px at 34% 78%,#fff 97%,#0000),radial-gradient(7px 7px at 71% 24%,#ffffffd0 97%,#0000),radial-gradient(10px 10px at 78% 21%,#ffffffd0 97%,#0000),radial-gradient(16px 5px at 77% 27%,#ffffffd0 97%,#0000),linear-gradient(#8ec9f5,#d6eefc)}
+.look-candy{--ledge:#ff8fb3;--ledge2:#d95c86;--wall:linear-gradient(90deg,#fff 50%,#ffd3e1 50%) 0 0/25% 100%}
+.look-marble{--ledge:#f7f4ee;--ledge2:#c5a25a;--wall:linear-gradient(118deg,#0000 47%,#b9b4ac88 48%,#0000 50%),linear-gradient(64deg,#0000 67%,#cfcac288 68%,#0000 70%),linear-gradient(#f6f4f1,#e3dfd9)}
+.look-garden{--ledge:#7fb35a;--ledge2:#8a5d3b;--wall:radial-gradient(5px 5px at 18% 86%,#ff9dbb 97%,#0000),radial-gradient(5px 5px at 82% 80%,#ffe07a 97%,#0000),radial-gradient(4px 4px at 64% 91%,#fff 97%,#0000),linear-gradient(#cdeeff 0 45%,#c9e9a4 78%,#a8d47c)}
+.look-neon{--ledge:#ff5cd6;--ledge2:#7a1fd1;--wall:linear-gradient(#22e3ff55 0 2px,#0000 2px),radial-gradient(75% 80% at 50% 105%,#ff4fd077,#0000),linear-gradient(#160a35,#2b0f55)}
+.look-space{--ledge:#8f9bd6;--ledge2:#3d4680;--wall:radial-gradient(1.500px 1.500px at 15% 22%,#fff 97%,#0000),radial-gradient(1.500px 1.500px at 72% 14%,#fff 97%,#0000),radial-gradient(2px 2px at 88% 52%,#ffe7a3 97%,#0000),radial-gradient(1.500px 1.500px at 32% 58%,#fff 97%,#0000),radial-gradient(5px 5px at 86% 24%,#e9a5ff 0 60%,#b56fe0 97%,#0000),linear-gradient(#0c1136,#2c2a6b)}
+.look:not(.look-wood,.look-cloud,.look-candy,.look-marble,.look-garden,.look-neon,.look-space) .pic{background:none}
+.look[class*=look-] .slot .pic i{background:#fff;color:#4a3a40;border-color:var(--ledge2)}.look[class*=look-] .ghost{fill:#ffffff8c}
+.sample{display:block!important;width:92px;margin:0;border-radius:12px;overflow:hidden;background:var(--field)}.sample .fig{padding:0;cursor:pointer;display:block}.sample .fig .pic{height:84px;margin:0;box-shadow:inset 0 0 0 0,0 5px 0 var(--ledge2);margin-bottom:5px}.sample .fig img{width:56px;height:72px}.strip small{display:block;margin-top:4px;color:var(--soft);font-size:13px}

@@ -26,7 +26,7 @@ test('tampered backups are cleaned before they are saved', () => {
 });
 
 test('profiles are cleaned, empty or tampered', () => {
-  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, showFeed: true, updated: 0, bio: '', banner: '', pics: 0, extras: false });
+  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, showFeed: true, theme: '', updated: 0, bio: '', banner: '', pics: 0, extras: false });
   const p = cleanProfile({ name: 'x'.repeat(99), handle: '<b>', avatar: 'javascript:1', favs: ['__proto__', 'sm-a--b', 'sm-a--b', ...Array.from({ length: 9 }, (_, i) => `sa-a--${i}`)], showShelf: false });
   assert.equal(p.name.length, 30); assert.equal(p.handle, ''); assert.equal(p.avatar, ''); assert.equal(p.favs.length, 6); assert.equal(p.showShelf, false);
   const q = cleanProfile({ avatar: 'photo', bio: 'a\n'.repeat(200), banner: 'url(https://x)', pics: 'x' });

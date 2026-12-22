@@ -48,8 +48,9 @@ service cloud.firestore {
           : request.resource.data.handleAt == request.time && request.time > resource.data.handleAt + duration.value(7, 'd');
       }
       allow create, update: if member() && me() == uid && handleTiming()
-        && request.resource.data.keys().hasOnly(['name', 'handle', 'avatar', 'favs', 'shelf', 'wish', 'count', 'updated', 'handleAt', 'bio', 'banner', 'pics', 'feed'])
+        && request.resource.data.keys().hasOnly(['name', 'handle', 'avatar', 'favs', 'shelf', 'wish', 'count', 'updated', 'handleAt', 'bio', 'banner', 'pics', 'feed', 'theme'])
         && request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 160 && request.resource.data.get('banner', '') is string && request.resource.data.get('banner', '').matches('^(b([1-9]|1[0-6])|photo)?$') && request.resource.data.get('pics', 0) is int && request.resource.data.get('feed', true) is bool
+        && request.resource.data.get('theme', '') is string && request.resource.data.get('theme', '').matches('^[a-z]{0,12}$')
         && request.resource.data.keys().hasAll(['name', 'handle', 'avatar', 'favs', 'shelf', 'wish', 'count', 'updated', 'handleAt'])
         && short('name', 30) && short('avatar', 130) && short('favs', 1000) && short('shelf', 150000) && short('wish', 150000)
         && request.resource.data.count is int && request.resource.data.updated is int
