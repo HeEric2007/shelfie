@@ -537,7 +537,7 @@ function editProfile(note = '') {
 
 // What the friend features may use from here.
 const setOf = new Map();
-Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, quickAdd, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, quickAdd, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
