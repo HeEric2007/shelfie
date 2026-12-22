@@ -6,7 +6,7 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 
 ![Shelfie's home page: a 3D baby frog on pink, and a glowing Smiski-style figure in the dark](.github/images/home.jpg)
 
-![Shelfie on a phone with an example collection: the home page, collection value, a set with missing figures faded, and scan results](.github/images/phone.jpg)
+![Shelfie on a phone with an example collection: the home page, collection value, sets with their boxes, and scan results](.github/images/phone.jpg)
 
 ## Put it on your iPhone
 

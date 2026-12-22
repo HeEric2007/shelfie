@@ -144,13 +144,16 @@ function setsPage() {
       $('#list').innerHTML = hits.length ? `<div class="shelf">${hits.slice(0, 60).map(([f, s]) => figCard(f) + `<small>${esc(s.name)}</small></button>`).join('')}</div>` : `<p class="soft">Nothing matches. <button class="btn alt" data-custom>Add it by hand</button></p>`;
       return;
     }
-    $('#list').innerHTML = mine.map((s) => { const n = s.figs.filter((f) => owned(f.id)).length, all = n === s.figs.length; return `<button class="series" data-series="${s.id}"><span>${esc(s.name)}<em>${all ? 'Complete' : n ? `${n} of ${s.figs.length}` : `0 of ${s.figs.length}`}</em></span><div class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></div></button>`; }).join('') + '<button class="btn alt wide" data-custom>Add a figure that isn’t listed</button>';
+    $('#list').innerHTML = `<div class="setgrid">${mine.map((s) => {
+      const n = s.figs.filter((f) => owned(f.id)).length, worth = totalOf(items.filter((i) => seriesOf.get(i.figId) === s), prices).total;
+      return `<button class="series" data-series="${s.id}"><span class="setpic">${s.pic ? `<img src="img/sets/${s.id}.webp" alt="" loading="lazy" decoding="async">` : GHOST}</span><b>${esc(s.name)}</b><small>${n === s.figs.length ? 'Complete' : `${n} of ${s.figs.length}`}${worth ? `, ${usd(worth)}` : ''}</small><span class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></span></button>`;
+    }).join('')}</div>` + '<button class="btn alt wide" data-custom>Add a figure that isn’t listed</button>';
   }
   fill();
 }
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
-  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a><h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="img/sets/${s.id}.webp" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
 }
 function wishlist() {
   const l = [...wish].filter((id) => figOf.has(id));

@@ -41,3 +41,5 @@ npm test
 npm run test:rules   # attacks the database rules in an emulator (needs Java 25+)
 npm install && npm run catalog   # pull new sets, cut out white backgrounds, make set pictures
 ```
+
+Box photos for sets are listed in [tools/boxes.json](tools/boxes.json). A set without one gets a line-up of its figures.
