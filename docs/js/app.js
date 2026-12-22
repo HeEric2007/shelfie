@@ -83,7 +83,7 @@ function home() {
     <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
   roll($('.nums b'), ui.cat, total);
   if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
-  else import('./mascot.js').then((m) => { const el = $('#mascot'); if (el) m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
+  else import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOff && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
 }
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone

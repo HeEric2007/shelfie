@@ -5,16 +5,27 @@ import * as T from '../vendor/three-lite.js';
 const ball = (x, y, z, r, sx = 1, sy = 1, sz = 1) => (p, q, s) => (Math.hypot((p - x) / sx, (q - y) / sy, (s - z) / sz) - r) * Math.min(sx, sy, sz);
 const limb = (a, b, ra, rb) => {
   const d = b.map((v, i) => v - a[i]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-  return (x, y, z) => { const p = [x - a[0], y - a[1], z - a[2]], t = Math.min(1, Math.max(0, (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / l)); return Math.hypot(p[0] - d[0] * t, p[1] - d[1] * t, p[2] - d[2] * t) - (ra + (rb - ra) * t); };
+  const [ax, ay, az] = a, [dx, dy, dz] = d;
+  return (x, y, z) => { const p = x - ax, q = y - ay, s = z - az, t = Math.min(1, Math.max(0, (p * dx + q * dy + s * dz) / l)); return Math.hypot(p - dx * t, q - dy * t, s - dz * t) - (ra + (rb - ra) * t); };
 };
 const blend = (parts, k) => (x, y, z) => { let a = 9; for (const f of parts) { const b = f(x, y, z), h = Math.max(k - Math.abs(a - b), 0) / k; a = Math.min(a, b) - (h * h * k) / 4; } return a; };
 const cut = (a, b, k = 0.07) => (x, y, z) => { const p = a(x, y, z), q = -b(x, y, z), h = Math.max(k - Math.abs(p - q), 0) / k; return Math.max(p, q) + (h * h * k) / 4; };
 
-function mesh(f, min, max, step) {
+// Lets the page draw and respond between pieces of work.
+const rest = () => new Promise((r) => setTimeout(r));
+const mesh = async (...a) => { await rest(); return sculpt(...a); };
+function sculpt(f, min, max, step) {
   const n = min.map((m, i) => Math.ceil((max[i] - m) / step) + 1), [X, Y, Z] = n, v = new Float32Array(X * Y * Z), at = (i, j, k) => i + X * (j + Y * k);
-  for (let k = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) v[at(i, j, k)] = f(min[0] + i * step, min[1] + j * step, min[2] + k * step);
+  // Distances say how far the surface is, so blocks of 4x4x4 points that cannot touch it are filled in one go.
+  const far = step * (1.5 * Math.sqrt(3) + 1) * 1.15;
+  for (let K = 0; K < Z; K += 4) for (let J = 0; J < Y; J += 4) for (let I = 0; I < X; I += 4) {
+    const mid = f(min[0] + (I + 1.5) * step, min[1] + (J + 1.5) * step, min[2] + (K + 1.5) * step), skip = Math.abs(mid) > far;
+    for (let k = K; k < Math.min(Z, K + 4); k++) for (let j = J; j < Math.min(Y, J + 4); j++) for (let i = I; i < Math.min(X, I + 4); i++) v[at(i, j, k)] = skip ? mid : f(min[0] + i * step, min[1] + j * step, min[2] + k * step);
+  }
   const id = new Int32Array(v.length).fill(-1), pos = [], idx = [];
   for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+    const o = at(i, j, k), s0 = v[o] < 0, W = X * Y;
+    if (s0 === v[o + 1] < 0 && s0 === v[o + X] < 0 && s0 === v[o + X + 1] < 0 && s0 === v[o + W] < 0 && s0 === v[o + W + 1] < 0 && s0 === v[o + W + X] < 0 && s0 === v[o + W + X + 1] < 0) continue;
     let c = 0, x = 0, y = 0, z = 0;
     const edge = (a, b) => {
       const p = v[at(i + (a & 1), j + ((a >> 1) & 1), k + (a >> 2))], q = v[at(i + (b & 1), j + ((b >> 1) & 1), k + (b >> 2))];
@@ -70,7 +81,7 @@ function paint(to, f, x, y, lift = 0) {
 const line = (to, len, r, mat, x, y, turn) => { const m = add(to, new T.CapsuleGeometry(r, len, 5, 10), mat, x, y, 0.004); m.rotation.z = turn; return m; };
 
 // A baby frog on a lily pad: tummy down, chin on folded arms, feet kicking.
-function frog() {
+async function frog() {
   const g = new T.Group(), head = new T.Group(), eyes = [], looks = [], kicks = [];
   const satin = { roughness: 0.46, clearcoat: 0.45, clearcoatRoughness: 0.3, envMapIntensity: 0.6 };
   const skin = jelly(0xffbd9f, 0xffe0d2, satin), face = jelly(0xffffff, 0xffe0d2, { ...satin, vertexColors: true }), hood = jelly(0x4fa336, 0xc2ea94, { envMapIntensity: 0.5 }), wing = jelly(0xfffafa, 0xffffff), pad = jelly(0x3c8f5c, 0x8fd3a0, { roughness: 0.6, clearcoat: 0.3, envMapIntensity: 0.45 });
@@ -78,17 +89,18 @@ function frog() {
     limb([0.2, -0.62, -0.95], [0.27, -0.76, -1.42], 0.25, 0.17), limb([-0.2, -0.62, -0.95], [-0.27, -0.76, -1.42], 0.25, 0.17),
     limb([0.27, -0.47, 0.08], [0.66, -0.76, 0.42], 0.15, 0.125), limb([-0.27, -0.47, 0.08], [-0.66, -0.76, 0.42], 0.15, 0.125),
     limb([0.66, -0.77, 0.42], [0.1, -0.77, 0.86], 0.125, 0.11), limb([-0.66, -0.77, 0.42], [-0.12, -0.7, 0.8], 0.125, 0.11), ball(0.04, -0.76, 0.89, 0.13, 1.25, 0.85, 0.9), ball(-0.08, -0.68, 0.84, 0.13, 1.25, 0.85, 0.9)], 0.1);
-  add(g, mesh(body, [-0.9, -1.05, -1.7], [0.9, 0, 1.12], 0.036), skin);
-  const shin = mesh(blend([limb([0, 0, 0], [0, 0.44, -0.1], 0.168, 0.13), ball(0, 0.56, -0.16, 0.15, 0.95, 0.8, 1.35), ball(0, 0.54, 0.03, 0.09)], 0.1), [-0.25, -0.25, -0.5], [0.25, 0.78, 0.3], 0.032);
+  add(g, await mesh(body, [-0.9, -1.05, -1.7], [0.9, 0, 1.12], 0.036), skin);
+  const shin = await mesh(blend([limb([0, 0, 0], [0, 0.44, -0.1], 0.168, 0.13), ball(0, 0.56, -0.16, 0.15, 0.95, 0.8, 1.35), ball(0, 0.54, 0.03, 0.09)], 0.1), [-0.25, -0.25, -0.5], [0.25, 0.78, 0.3], 0.032);
   for (const x of [0.27, -0.27]) { const k = new T.Group(); k.position.set(x, -0.76, -1.42); add(k, shin, skin); g.add(k); kicks.push(k); }
 
   const skull = blend([ball(0, 0.03, 0, 0.68, 1, 0.98, 0.96), ball(0.3, -0.25, 0.27, 0.33), ball(-0.3, -0.25, 0.27, 0.33), ball(0, -0.42, 0.3, 0.27), ball(0, -0.235, 0.665, 0.04)], 0.2);
-  const fm = mesh(skull, [-0.85, -0.85, -0.8], [0.85, 0.85, 0.9], 0.034), P = fm.attributes.position, col = new Float32Array(P.count * 3), base = new T.Color(0xffbd9f), pink = new T.Color(0xff8478), c = new T.Color();
+  const fm = await mesh(skull, [-0.85, -0.85, -0.8], [0.85, 0.85, 0.9], 0.034), P = fm.attributes.position, col = new Float32Array(P.count * 3), base = new T.Color(0xffbd9f), pink = new T.Color(0xff8478), c = new T.Color();
   for (let i = 0; i < P.count; i++) { const d = Math.hypot(Math.abs(P.getX(i)) - 0.43, (P.getY(i) + 0.29) * 1.25), k = P.getZ(i) > 0 ? Math.exp(-((d / 0.15) ** 2)) * 0.62 : 0; c.copy(base).lerp(pink, k).toArray(col, i * 3); }
   fm.setAttribute('color', new T.BufferAttribute(col, 3)); add(head, fm, face);
 
   const shell = blend([ball(0, 0.06, -0.05, 0.765, 1.02, 0.98, 0.97), ball(0.4, 0.66, 0.12, 0.215), ball(-0.4, 0.66, 0.12, 0.215)], 0.13), cap = cut(shell, ball(0, -0.42, 0.8, 0.82, 0.86, 0.86, 1), 0.08);
-  add(head, mesh(cap, [-0.95, -0.85, -0.95], [0.95, 1, 0.85], 0.03), hood);
+  add(head, await mesh(cap, [-0.95, -0.85, -0.95], [0.95, 1, 0.85], 0.03), hood);
+  const feather = await mesh(blend([ball(0.14, 0, 0, 0.15, 1.2, 0.5, 0.85), ball(0.29, 0.05, -0.08, 0.12, 1.1, 0.5, 0.95), ball(0.2, 0.01, -0.19, 0.1, 1.1, 0.5, 0.9)], 0.07), [-0.15, -0.16, -0.4], [0.52, 0.2, 0.25], 0.03);
   for (const s of [1, -1]) {
     const e = paint(head, skull, s * 0.255, -0.105); eyes.push(e);
     add(e, S, white, 0, 0, 0, 0.098, 0.112, 0.016);
@@ -100,24 +112,24 @@ function frog() {
     const big = paint(head, shell, s * 0.42, 0.7); add(big, S, white, 0, 0, 0, 0.135, 0.135, 0.03);
     const pupil = new T.Group(); big.add(pupil); looks.push(pupil); add(pupil, S, ink, 0, 0, 0.018, 0.08, 0.08, 0.026); add(pupil, S, white, 0.026, 0.03, 0.044, 0.022, 0.022, 0.008);
     add(paint(head, shell, s * 0.075, 0.5), S, jelly(0x2f6e1f, 0x2f6e1f), 0, 0, 0, 0.017, 0.022, 0.01);
-    const w = add(g, mesh(blend([ball(0.14, 0, 0, 0.15, 1.2, 0.5, 0.85), ball(0.29, 0.05, -0.08, 0.12, 1.1, 0.5, 0.95), ball(0.2, 0.01, -0.19, 0.1, 1.1, 0.5, 0.9)], 0.07), [-0.15, -0.16, -0.4], [0.52, 0.2, 0.25], 0.03), wing, s * 0.05, -0.17, -0.28); w.scale.x = s; w.rotation.z = s * 0.3;
+    const w = add(g, feather, wing, s * 0.05, -0.17, -0.28); w.scale.x = s; w.rotation.z = s * 0.3;
   }
   const smile = add(paint(head, skull, 0, -0.335, 0.002), new T.TorusGeometry(0.085, 0.0105, 8, 24, 1.7), jelly(0xb4483f, 0xb4483f), 0, 0.045, 0); smile.rotation.z = -Math.PI / 2 - 0.85;
   head.position.set(0, 0.07, 0.4); g.add(head);
   const disc = (x, y, z) => { const q = Math.max(0, (Math.hypot(x / 1.4, (z + 0.32) / 1.62) - 1) * 1.45 + 0.06), h = Math.max(0, Math.abs(y + 1) - 0.02); return Math.hypot(q, h) - 0.06; };
   const leaf = cut(disc, limb([0.25, -1, 0.1], [1.7, -1, 1.55], 0.02, 0.4), 0.06);
-  add(g, mesh(leaf, [-1.55, -1.2, -2.1], [1.55, -0.8, 1.45], 0.028), pad);
+  add(g, await mesh(leaf, [-1.55, -1.2, -2.1], [1.55, -0.8, 1.45], 0.028), pad);
   g.scale.setScalar(0.9); g.position.set(0, 0.06, 0.25);
   return { g, head, eyes, looks, kicks, yaw: -0.52, pitch: 0.2, floor: -1.02, wide: 2.9, mats: [skin, face, hood, wing, pad] };
 }
-function hider() {
+async function hider() {
   const eyes = [];
   const g = new T.Group(), head = new T.Group(), skin = jelly(0xc3da76, 0xf0ffb8);
   // Sitting and hugging its knees.
   const body = blend([ball(0, -0.42, -0.08, 0.42, 1, 0.9, 0.9), ball(0, 0, -0.05, 0.34, 1, 1.1, 0.85), limb([0.2, -0.62, 0.02], [0.19, -0.1, 0.5], 0.2, 0.17), limb([-0.2, -0.62, 0.02], [-0.19, -0.1, 0.5], 0.2, 0.17),
     limb([0.19, -0.1, 0.5], [0.18, -0.7, 0.58], 0.165, 0.13), limb([-0.19, -0.1, 0.5], [-0.18, -0.7, 0.58], 0.165, 0.13), ball(0.18, -0.77, 0.68, 0.13, 1, 0.75, 1.5), ball(-0.18, -0.77, 0.68, 0.13, 1, 0.75, 1.5),
     limb([0.32, 0.14, 0], [0.47, -0.18, 0.34], 0.13, 0.11), limb([-0.32, 0.14, 0], [-0.47, -0.18, 0.34], 0.13, 0.11), limb([0.47, -0.18, 0.34], [0.07, -0.26, 0.74], 0.11, 0.105), limb([-0.47, -0.18, 0.34], [-0.07, -0.3, 0.72], 0.11, 0.105)], 0.075);
-  add(g, mesh(body, [-0.75, -1.05, -0.65], [0.75, 0.55, 1.05], 0.036), skin);
+  add(g, await mesh(body, [-0.75, -1.05, -0.65], [0.75, 0.55, 1.05], 0.036), skin);
   add(head, new T.SphereGeometry(0.76, 72, 52), skin, 0, 0, 0, 1.02, 0.96, 0.97);
   for (const s of [1, -1]) eyes.push(add(head, S, ink, s * 0.24, -0.06, 0.69, 0.046, 0.05, 0.026));
   for (const e of eyes) e.userData.h = 0.05;
@@ -159,7 +171,7 @@ function size() {
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); cam.aspect = w / h; cam.position.z = 7.4 * Math.max(1, 0.72 / cam.aspect); cam.updateProjectionMatrix();
 }
 function frame(t) {
-  raf = 0; if (!host?.isConnected) return;
+  raf = 0; if (!cur || !host?.isConnected) return;
   const dt = Math.min(0.04, (t - last) / 1000 || 0.016); last = t;
   const ease = 1 - Math.exp(-dt * 7); now.x += (aim.x - now.x) * ease; now.y += (aim.y - now.y) * ease;
   if (!down) { spin.a += spin.v; spin.v *= Math.exp(-dt * 3); const home = Math.round(spin.a / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(spin.v) < 0.01) spin.a += (home - spin.a) * (1 - Math.exp(-dt * 2.2)); }
@@ -188,9 +200,14 @@ const stop = () => { cancelAnimationFrame(raf); raf = 0; };
 function swap() { stand.clear(); stand.add(models[next].g); cur = next; next = null; label(); }
 function label() { R.domElement.setAttribute('aria-label', cur === 'sonny' ? '3D baby in a frog hood lying on a lily pad' : '3D pale green figure hugging its knees'); }
 export const cheer = () => { if (R) { hop.v = 3.4; spin.v = 0.32; } };
-export function show(el, which, lightsOff) {
-  if (!R) init();
-  models[which] ??= which === 'sonny' ? frog() : hider();
+const making = {}, make = (which) => (making[which] ??= (which === 'sonny' ? frog() : hider()).then((m) => { models[which] = m; }));
+let want;
+export async function show(el, which, lightsOff) {
+  want = which; darkTo = lightsOff ? 1 : 0; host = el;
+  if (!R) { await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); if (!R) init(); } // page first, figure second
+  if (!models[which]) await make(which);
+  if (want !== which || host !== el) return; // switched again meanwhile
   if (!cur) { next = which; swap(); } else if (which !== cur) { next = which; pop.to = 0; spin.v = 0.22; } else { next = null; pop.to = 1; }
-  darkTo = lightsOff ? 1 : 0; host = el; if (R.domElement.parentNode !== el) el.append(R.domElement); size(); go();
+  if (R.domElement.parentNode !== el) el.append(R.domElement); size(); go();
+  setTimeout(() => make(which === 'sonny' ? 'smiski' : 'sonny').catch(() => {}), 1500); // so the first switch is instant
 }
