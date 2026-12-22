@@ -25,16 +25,20 @@ export async function dump() {
   return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}) };
 }
 export const wipe = () => tx(['items', 'photos', 'kv'], 'readwrite', (t) => { for (const n of ['items', 'photos', 'kv']) t.objectStore(n).clear(); });
+export const wishes = (l) => (Array.isArray(l) ? l : []).filter(isFig);
 export const isPic = (s) => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+const isDay = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s));
+const isId = (s) => typeof s === 'string' && /^[\w-]{1,64}$/.test(s) && s !== '__proto__';
+const isFig = (s) => typeof s === 'string' && /^s[am]-[a-z0-9-]{1,120}$/.test(s);
 const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
 // Everything arriving from a file or the account goes through here.
-export const clean = (list) => list.filter((i) => i && /^[\w-]{1,64}$/.test(i.id)).map((i) => ({
-  id: i.id, figId: typeof i.figId === 'string' ? i.figId : null, name: String(i.name || '').slice(0, 80), brand: i.brand === 'sonny' ? 'sonny' : 'smiski',
-  qty: Math.min(99, Math.max(1, Math.round(i.qty) || 1)), paid: num(i.paid), value: num(i.value), date: /^\d{4}-\d\d-\d\d$/.test(i.date) ? i.date : '', note: String(i.note || '').slice(0, 500),
-  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0) }));
+export const clean = (list) => list.filter((i) => i && isId(i.id)).map((i) => ({
+  id: i.id, figId: isFig(i.figId) ? i.figId : null, name: String(i.name || '').slice(0, 80), brand: i.brand === 'sonny' ? 'sonny' : 'smiski',
+  qty: Math.min(99, Math.max(1, Math.round(i.qty) || 1)), paid: num(i.paid), value: num(i.value), date: isDay(i.date) ? i.date : '', note: String(i.note || '').slice(0, 500),
+  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) && i.thumb.length < 3e5 ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0) }));
 export function joinHistory(...lists) {
   const days = new Map();
-  for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (/^\d{4}-\d\d-\d\d$/.test(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
+  for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
   return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1));
 }
 export async function restore(b) {
@@ -42,7 +46,7 @@ export async function restore(b) {
   const items = clean(b.items).map((i) => ({ ...i, updated: Date.now() }));
   // Merges by id, so restoring never removes anything already saved.
   await tx(['items', 'photos'], 'readwrite', (t) => { for (const i of items) { t.objectStore('items').put(i); if (isPic(b.photos?.[i.id])) t.objectStore('photos').put(b.photos[i.id], i.id); } });
-  const wish = (Array.isArray(b.wishlist) ? b.wishlist : []).filter((x) => typeof x === 'string');
+  const wish = wishes(b.wishlist);
   await setKV('wishlist', [...new Set([...(await getKV('wishlist', [])), ...wish])]); await setKV('wishAt', Date.now());
   await setKV('history', joinHistory(b.history, await getKV('history', [])));
   const fh = await getKV('figHist', {}); for (const i of items) fh[i.id] = joinHistory(b.figHist?.[i.id], fh[i.id]);

@@ -370,3 +370,5 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); });
 }
 boot();
+  // Another site showing Shelfie inside its own page could trick someone into tapping things.
+  if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }

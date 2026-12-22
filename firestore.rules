@@ -1,9 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each person can only reach their own shelf.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // Each person can only reach their own shelf, and only save the kinds of data the app uses.
+    // Anything not listed here is refused.
+    match /users/{uid} {
+      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function fields(names) { return request.resource.data.keys().hasOnly(names) && request.resource.data.keys().hasAll(names); }
+      function text(name, max) { return request.resource.data[name] is string && request.resource.data[name].size() <= max; }
+
+      match /items/{id} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && id.matches('^[A-Za-z0-9_-]{1,64}$')
+          && fields(['data', 'hist', 'updated', 'deleted']) && text('data', 500000) && text('hist', 500000)
+          && request.resource.data.updated is int && request.resource.data.deleted is bool;
+      }
+      match /photos/{id} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && id.matches('^[A-Za-z0-9_-]{1,64}$')
+          && fields(['data']) && text('data', 900000) && request.resource.data.data.matches('^data:image/(jpeg|png|webp);base64,.*');
+      }
+      match /meta/state {
+        allow read, delete: if mine();
+        allow create, update: if mine() && fields(['wishlist', 'wishAt', 'history', 'rev'])
+          && text('wishlist', 200000) && text('history', 500000) && text('rev', 64) && request.resource.data.wishAt is int;
+      }
     }
   }
 }

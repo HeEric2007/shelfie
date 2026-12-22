@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { clean, joinHistory, isPic, wishes } from '../docs/js/db.js';
+import { valueOf } from '../docs/js/pricing.js';
+
+const html = readFileSync('docs/index.html', 'utf8');
+const csp = Object.fromEntries(html.match(/Content-Security-Policy" content="([^"]+)"/)[1].split(';').map((d) => { const [k, ...v] = d.trim().split(/\s+/); return [k, v]; }));
+
+test('the page only runs its own code and only talks to the account service', () => {
+  assert.deepEqual(csp['script-src'], ["'self'", "'wasm-unsafe-eval'"]);
+  assert.deepEqual(csp['connect-src'], ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://firestore.googleapis.com']);
+  for (const d of ['object-src', 'frame-src', 'base-uri', 'form-action']) assert.deepEqual(csp[d], ["'none'"], d);
+  assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)|\son\w+=/i, 'no inline scripts');
+  assert.doesNotMatch(html, /(src|href)="(https?:)?\/\//, 'nothing loaded from another site');
+});
+
+test('tampered backups are cleaned before they are saved', () => {
+  const evil = '"><img src=x onerror=alert(1)>', id = 'ok-1';
+  const [i] = clean([{ id, figId: 'constructor', name: evil.repeat(20), brand: evil, qty: 1e9, paid: -5, value: '12', date: '2026-99-99', note: 'x'.repeat(9999), added: 'never', thumb: 'javascript:alert(1)' }]);
+  assert.equal(i.figId, null); assert.equal(i.brand, 'smiski'); assert.equal(i.qty, 99); assert.equal(i.paid, null); assert.equal(i.value, null);
+  assert.equal(i.date, ''); assert.equal(i.note.length, 500); assert.equal(i.name.length, 80); assert.equal(i.thumb, null); assert.ok(Number.isFinite(i.added));
+  assert.deepEqual(clean([null, 5, {}, { id: '../x' }, { id: evil }, { id: '__proto__' }, { id: ['a'] }]), []);
+  assert.deepEqual(wishes(['sm-bed-series--reading', '__proto__', evil, 7, null]), ['sm-bed-series--reading']);
+  assert.deepEqual(wishes('nope'), []);
+});
+
+test('names built into JavaScript never pass for a figure', () => {
+  for (const figId of ['constructor', '__proto__', 'toString']) assert.equal(valueOf(clean([{ id: 'a', figId }])[0], { figs: {}, series: {}, retail: {} }), null);
+});
+
+test('only real pictures and real days are accepted', () => {
+  assert.ok(isPic('data:image/jpeg;base64,/9j/4AAQ'));
+  for (const s of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,AAAA', 'https://example.com/a.png', 'data:image/png;base64,AA" onerror="x']) assert.equal(isPic(s), false, s);
+  assert.deepEqual(joinHistory([{ d: '2026-01-02', v: 3 }, { d: '<b>', v: 1 }, { d: '2026-13-40', v: 1 }, { d: '2026-01-03', v: 'x' }, null]), [{ d: '2026-01-02', v: 3 }]);
+});
+
+test('no private keys are published', () => {
+  const files = ['docs/js', 'docs/data', 'tools', '.github/workflows'].flatMap((d) => readdirSync(d).filter((f) => /\.(m?js|json|yml)$/.test(f)).map((f) => `${d}/${f}`));
+  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /PRD-[0-9a-f]{8,}|SBX-[0-9a-f]{8,}|BEGIN [A-Z ]*PRIVATE KEY|"private_key"|gh[pousr]_\w{30,}|ya29\./, f);
+});
