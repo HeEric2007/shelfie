@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import { match, warm } from './scan.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
 
 const $ = (s, r = document) => r.querySelector(s), view = $('#view'), sheet = $('#sheet');
@@ -186,7 +187,66 @@ function shrink(src) {
   const to = (max, q) => { const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); };
   return { full: to(900, 0.82), thumb: to(260, 0.8) };
 }
-function scan() { setsPage(); }
+function scan() {
+  view.innerHTML = `<h1>Scan a figure</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}
+    <div class="note"><p>One figure at a time, facing you, in good light. A plain background helps.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 40 MB, so use Wi-Fi.</p></div>
+    <div class="row"><label class="btn">Take a photo<input class="sr" type="file" accept="image/*" capture="environment" data-shot></label><label class="btn alt" style="background:var(--card)">Choose a photo<input class="sr" type="file" accept="image/*" data-shot></label></div>
+    <p style="margin-top:20px"><a href="#sets">Pick from the list instead</a></p>`;
+  view.querySelectorAll('[data-shot]').forEach((el) => { el.onchange = async () => { const f = el.files[0]; if (!f) return; try { crop(await loadImage(f)); } catch { toast('That photo could not be opened'); } }; });
+}
+function crop(img) {
+  const ratio = ui.cat === 'sonny' ? 0.6 : 0.85;
+  view.innerHTML = `<h1>Fit the figure in the frame</h1><div class="stage" id="stage"><canvas></canvas></div>
+    <label style="margin-top:12px">Zoom<input type="range" id="zoom" min="0" max="100" value="0"></label>
+    <div class="row"><button class="btn alt" style="background:var(--card)" id="back">Different photo</button><button class="btn" id="go">Find it</button></div><p id="stat" class="soft" role="status" style="margin-top:12px"></p>`;
+  warm();
+  const stage = $('#stage'), cv = $('canvas', stage), g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+  const W = stage.clientWidth, H = stage.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const fh = Math.min(H - 36, (W - 36) / ratio), fw = fh * ratio, fx = (W - fw) / 2, fy = (H - fh) / 2;
+  const iw = img.naturalWidth, ih = img.naturalHeight, min = Math.min(fw / iw, fh / ih), max = min * 12;
+  let k = Math.max(fw / iw, fh / ih), x = W / 2 - (iw * k) / 2, y = H / 2 - (ih * k) / 2;
+  const zoomTo = (n, cx = W / 2, cy = H / 2) => { n = Math.min(max, Math.max(min, n)); x = cx - ((cx - x) / k) * n; y = cy - ((cy - y) / k) * n; k = n; draw(); };
+  function draw() {
+    x = Math.min(fx + fw - 30, Math.max(fx + 30 - iw * k, x)); y = Math.min(fy + fh - 30, Math.max(fy + 30 - ih * k, y));
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(img, x, y, iw * k, ih * k);
+    g.fillStyle = 'rgba(11,18,32,.55)'; g.beginPath(); g.rect(0, 0, W, H); g.roundRect(fx, fy, fw, fh, 22); g.fill('evenodd');
+    g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.roundRect(fx, fy, fw, fh, 22); g.stroke();
+    $('#zoom').value = (Math.log(k / min) / Math.log(max / min)) * 100;
+  }
+  draw();
+  $('#zoom').oninput = (e) => zoomTo(min * (max / min) ** (e.target.value / 100));
+  const pts = new Map(); let gap = 0;
+  stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
+  stage.onpointerup = stage.onpointercancel = (e) => { pts.delete(e.pointerId); gap = 0; };
+  stage.onpointermove = (e) => {
+    const o = pts.get(e.pointerId); if (!o) return;
+    if (pts.size === 1) { x += e.clientX - o[0]; y += e.clientY - o[1]; }
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], r = stage.getBoundingClientRect(), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoomTo(k * (d / gap), (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); gap = d; }
+    draw();
+  };
+  stage.onwheel = (e) => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomTo(k * Math.exp(-e.deltaY / 400), e.clientX - r.left, e.clientY - r.top); };
+  $('#back').onclick = scan;
+  $('#go').onclick = async () => {
+    const c = document.createElement('canvas'), out = Math.min(1100, fh / k), q = out / fh; c.width = Math.round(fw * q); c.height = Math.round(out);
+    const cg = c.getContext('2d'); cg.fillStyle = '#fff'; cg.fillRect(0, 0, c.width, c.height); cg.drawImage(img, (x - fx) * q, (y - fy) * q, iw * k * q, ih * k * q);
+    $('#go').disabled = true; const stat = $('#stat'); stat.textContent = 'Looking for a match…';
+    try {
+      const scores = await match(c, ui.cat, (p) => { if (stat.isConnected) stat.textContent = p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Looking for a match…'; });
+      if (stat.isConnected) results(c, scores);
+    } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = 'The scanner could not load. Check your connection and try again, or pick from the Sets list.'; $('#go').disabled = false; } }
+  };
+}
+function results(canvas, scores) {
+  const shot = shrink(canvas), here = [...new Set(scores.map(([id]) => seriesOf.get(id)))];
+  view.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="${shot.thumb}" alt="Your photo" style="height:104px;border-radius:16px"><h1 style="margin:0">Which one is it?</h1></div>
+    <label>Know the set? Picking it makes this much more accurate<select id="only"><option value="">Any set</option>${here.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
+    <div class="shelf pics" id="hits"></div><p style="margin-top:26px" class="row"><button class="btn alt" style="background:var(--card)" id="again">Scan again</button><a class="btn alt" style="background:var(--card)" href="#sets">Search by name</a></p>`;
+  const fill = (only) => { $('#hits').innerHTML = scores.filter(([id]) => !only || id.startsWith(only + '--')).slice(0, 12).map(([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`).join(''); };
+  fill(''); $('#only').onchange = (e) => fill(e.target.value); $('#again').onclick = scan;
+  $('#hits').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
+  scrollTo(0, 0);
+}
 
 /* ---------- Settings ---------- */
 function settings() { setsPage(); }
