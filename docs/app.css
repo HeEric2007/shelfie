@@ -51,6 +51,7 @@ dialog::backdrop{background:rgba(10,18,32,.55)}
 .stage{position:relative;width:100%;height:min(44dvh,470px);background:#0b1220;border-radius:22px;overflow:hidden;touch-action:none;cursor:grab}
 .stage canvas{width:100%;height:100%;display:block}
 .pics .fig{padding-top:10px}
+.plot.first i{position:absolute;right:-1px;top:37px;width:14px;height:14px;border-radius:50%;background:var(--series);border:3px solid var(--card)}
 .best{background:var(--card);border-radius:24px;padding:6px 16px 16px}.best .fig{width:100%}.best .pic{height:190px;border:0;box-shadow:none}.best img{max-height:180px}.best .fig b{font-size:20px}.best .fig small{font-size:15px;margin-top:3px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:22px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .2s;z-index:21;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
@@ -78,7 +79,8 @@ input[type=range]{padding:0;accent-color:var(--cherry);border:0;background:none}
 .arrows button{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:0;background:var(--glass);display:grid;place-items:center;cursor:pointer}
 .arrows button:last-child{background:var(--cherry);color:var(--on-cherry)}
 .arrows svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.nums{grid-area:nums;align-self:end;padding-top:16px}.nums b{display:block;font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.02em}.nums span{color:var(--soft);font-size:14px;font-weight:550}
+.nums{text-decoration:none;grid-area:nums;align-self:end;padding-top:16px}.nums b{display:block;font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.02em}.nums span{color:var(--soft);font-size:14px;font-weight:550}
+.nums .more{display:block;margin-top:3px;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .home .go{grid-area:go;align-self:end;display:flex;gap:8px;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:10px;min-height:56px;border-radius:30px;border:0;padding:6px 20px 6px 7px;background:#fff;color:#2a1118;font-weight:700;text-decoration:none;cursor:pointer}
 .pill i{width:44px;height:44px;border-radius:50%;background:var(--field);color:var(--cherry);display:grid;place-items:center}.pill svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

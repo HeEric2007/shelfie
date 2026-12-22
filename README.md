@@ -41,7 +41,7 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 - **Prices are a guide.** They come from eBay asking prices when available. Otherwise they're the official store's price for a new box, which isn't a resale value. The app tells you which one you're looking at.
 - **Older and rare figures may say "No price yet".** Tap the eBay or Mercari links to check, then type in your own value.
-- **Graphs grow over time.** They add a point each day you open the app.
+- **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
 ## Keep it safe
 

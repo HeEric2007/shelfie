@@ -41,7 +41,8 @@ const priceNote = () => {
 };
 const shortDate = (d, y) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y && { year: 'numeric' }) });
 function plot(points, label) {
-  const p = points.slice(-365); if (p.length < 2) return '';
+  const p = points.slice(-365); if (!p.length) return '';
+  if (p.length < 2) return `<figure class="plot first"><svg viewBox="0 0 600 96" preserveAspectRatio="none" role="img" aria-label="${label}: ${usd(p[0].v)} today"><line x1="0" x2="600" y1="96" y2="96" stroke="var(--line)" vector-effect="non-scaling-stroke"/><line x1="0" x2="600" y1="44" y2="44" stroke="var(--series)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><i></i><figcaption class="small soft">Your graph starts today at ${usd(p[0].v)}. Open the app on other days and the line grows.</figcaption></figure>`;
   const W = 600, H = 96, vs = p.map((x) => x.v), lo = Math.min(...vs), hi = Math.max(...vs), t0 = Date.parse(p[0].d), t1 = Date.parse(p.at(-1).d);
   const xy = p.map((x) => [((Date.parse(x.d) - t0) / (t1 - t0)) * W, hi === lo ? H / 2 : H - 8 - ((x.v - lo) / (hi - lo)) * (H - 24)]);
   return `<figure class="plot" data-points="${esc(JSON.stringify(p))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${label}: ${usd(p[0].v)} on ${p[0].d}, ${usd(p.at(-1).v)} on ${p.at(-1).d}">
@@ -51,7 +52,7 @@ function plot(points, label) {
   <figcaption class="small soft" style="display:flex;justify-content:space-between"><span>${shortDate(p[0].d, 1)}</span><span>${shortDate(p.at(-1).d)}</span></figcaption></figure>`;
 }
 function wirePlots(root) {
-  root.querySelectorAll('.plot').forEach((f) => {
+  root.querySelectorAll('.plot[data-points]').forEach((f) => {
     const p = JSON.parse(f.dataset.points), t0 = Date.parse(p[0].d), t1 = Date.parse(p.at(-1).d), o = $('output', f), hair = $('.hair', f);
     f.onpointermove = f.onpointerdown = (e) => {
       const r = f.getBoundingClientRect(), k = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), t = t0 + k * (t1 - t0);
@@ -94,7 +95,7 @@ function home() {
   const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
     <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
-    <div class="nums">${count ? `<b>${usd(total)}</b><span>${count} on your shelf</span>` : '<span>Your shelf is empty.<br>Add your first one.</span>'}</div>
+    ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
     <div class="go">${sonny ? `<a class="pill" href="#scan"><i>${arrow('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 12h6M12 9v6')}</i>Scan one</a>` : `<button class="pill" data-lights aria-pressed="${lightsOff}"><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOff ? 'Lights on' : 'Lights off'}</button>`}</div></section>`;
   roll($('.nums b'), ui.cat, total);
   if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
@@ -114,7 +115,7 @@ function collection() {
   const due = !account.user() && items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
   view.innerHTML = `${installNote()}<h1>My collection</h1>${ownWish()}` + (!items.length
     ? `<div class="empty">${GHOST}<p><b>No figures yet</b></p><p class="soft">Scan one, or tick off the ones you own in Sets.</p><div class="row"><a class="btn" href="#scan">Scan a figure</a><a class="btn alt" href="#sets">Browse sets</a></div></div>`
-    : `<div class="chart"><h2>Worth today</h2><div class="worth" style="margin:2px 0 0"><div class="big">${usd(total)}</div><div class="small soft">${[priced < count ? `${count - priced} without a price yet` : '', retail ? `${retail === count ? 'Using' : `${retail} using`} store prices for a new box, not resale value` : '', priceNote()].filter(Boolean).join('. ')}</div></div>${plot(history, 'Collection value') || '<p class="small soft" style="margin:12px 0 0">Your value graph starts here. It adds a point each day you open the app.</p>'}</div>
+    : `<div class="chart"><h2>What it’s worth</h2><div class="worth" style="margin:2px 0 0"><div class="big">${usd(total)}</div><div class="small soft">${[priced < count ? `${count - priced} without a price yet` : '', retail ? `${retail === count ? 'Using' : `${retail} using`} store prices for a new box, not resale value` : '', priceNote()].filter(Boolean).join('. ')}</div></div>${plot(history, 'Collection value')}</div>
     <div class="tiles"><div><b>${count}</b><span>Figure${count === 1 ? '' : 's'}</span></div><div><b>${cost.paid == null ? 'Not set' : usd(cost.paid)}</b><span>Paid</span></div><div><b>${cost.gain == null ? 'Not set' : `${cost.gain < 0 ? '−' : '+'}${usd(Math.abs(cost.gain))}`}</b><span>Up or down</span></div></div>
     ${cost.known < count ? `<p class="small soft">${cost.known ? `Paid covers ${cost.known} of ${count} figures.` : 'Open a figure to add what you paid for it.'}</p>` : ''}
     ${due ? '<div class="note"><p>Want a spare copy of your collection? It’s optional. <a href="#settings"><b>See backup</b></a></p></div>' : ''}
