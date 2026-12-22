@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import * as account from './sync.js';
 import { match, warm } from './scan.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
 
@@ -72,7 +73,7 @@ function home() {
 }
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
-  ? '<div class="note"><p><b>Put this on your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from there. Figures saved here in Safari will not show up in the Home Screen app.</p></div>' : '');
+  ? `<div class="note"><p><b>Put this on your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from there. Figures saved here in Safari will not show up in the Home Screen app${account.available ? ' unless you sign in' : ''}.</p></div>` : '');
 
 const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist']], ui.tab);
 function collection() {
@@ -81,7 +82,7 @@ function collection() {
   let list = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
   const worth = (i) => valueOf(i, prices)?.each ?? -1;
   list.sort({ new: (a, b) => b.added - a.added, value: (a, b) => worth(b) - worth(a), name: (a, b) => nameOf(a).localeCompare(nameOf(b)) }[ui.sort]);
-  const due = items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
+  const due = !account.user() && items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
   view.innerHTML = `${installNote()}<h1>My collection</h1>${ownWish()}` + (!items.length
     ? `<div class="empty">${GHOST}<p><b>No figures yet</b></p><p class="soft">Scan one, or tick off the ones you own in Sets.</p><div class="row"><a class="btn" href="#scan">Scan a figure</a><a class="btn alt" href="#sets">Browse sets</a></div></div>`
     : `<div class="chart"><h2>Worth today</h2><div class="worth" style="margin:2px 0 0"><div class="big">${usd(total)}</div><div class="small soft">${[priced < count ? `${count - priced} without a price yet` : '', retail ? `${retail === count ? 'Using' : `${retail} using`} store prices for a new box, not resale value` : '', priceNote()].filter(Boolean).join('. ')}</div></div>${plot(history, 'Collection value') || '<p class="small soft" style="margin:12px 0 0">Your value graph starts here. It adds a point each day you open the app.</p>'}</div>
@@ -161,16 +162,26 @@ async function openSheet({ item, figId, photo, custom }) {
     const next = { ...i, qty: Math.min(99, Math.max(1, Math.round(+d.get('qty')) || 1)), paid: money('paid'), value: money('value'), date: d.get('date') || '', note: d.get('note').trim() };
     if (bad.length) return toast('Prices should be numbers, like 12.50');
     if (!fig) { next.name = d.get('name').trim(); next.brand = d.get('brand'); if (!next.name) return toast('Give it a name first'); }
-    if (shot) next.thumb = shot.thumb;
+    next.updated = Date.now();
+    if (shot) { next.thumb = shot.thumb; next.photoAt = next.updated; }
     try { await db.put(next, shot?.full); } catch (err) { return toast(`Could not save: ${err.message}`); }
     items = [...items.filter((x) => x.id !== next.id), next];
-    if (fig && !have && wish.delete(fig.id)) await db.setKV('wishlist', [...wish]);
+    if (fig && !have && wish.delete(fig.id)) await saveWish();
     navigator.storage?.persist?.();
-    await track(); close(); toast(have ? 'Saved' : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
+    await track(); push(); close(); toast(have ? 'Saved' : 'Added to your shelf'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
-  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await db.setKV('wishlist', [...wish]); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
-  $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your shelf? Its photo and notes are deleted too.`)) return; await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); close(); toast('Removed'); render(true); });
+  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
+  $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your shelf? Its photo and notes are deleted too.`)) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
 }
+const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
+let pushTimer, syncError = '';
+const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(runSync, 1500); } };
+async function runSync() {
+  if (!account.user()) return;
+  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; }
+  const st = $('#syncstate'); if (st) st.textContent = syncText();
+}
+const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
 async function track() {
   const d = today(), v = totalOf(items, prices).total;
   history = [...history.filter((h) => h.d !== d), { d, v }];
@@ -249,10 +260,34 @@ function results(canvas, scores) {
 }
 
 /* ---------- Settings ---------- */
+function accountCard() {
+  if (!account.available) return '';
+  const u = account.user();
+  return `<div class="note"><h2 style="margin-top:0">Account</h2>${u ? `<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div>`
+    : `<p>Sign in to keep your collection safe online and see it on any device.</p><form id="auth" novalidate><label>Email<input name="email" type="email" autocomplete="username" autocapitalize="none" required></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="6" required></label><p id="autherr" role="alert" style="font-weight:650"></p><div class="row"><button class="btn" value="in">Sign in</button><button class="btn alt" value="up">Create account</button></div><p style="margin-top:12px"><button type="button" class="btn alt wide" id="forgot">Forgot password</button></p></form>`}</div>`;
+}
+function wireAccount() {
+  const f = $('#auth'), say = (t) => { const e = $('#autherr'); if (e) e.textContent = t; };
+  if (f) {
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const up = e.submitter?.value === 'up', email = f.email.value.trim(), pw = f.password.value;
+      if (!email || !pw) return say('Fill in both boxes.');
+      const bs = f.querySelectorAll('button'); bs.forEach((b) => { b.disabled = true; }); say('');
+      try { await (up ? account.signUp : account.signIn)(email, pw); toast(up ? 'Account created' : 'Signed in'); document.activeElement?.blur(); settings(); await runSync(); settings(); } catch (err) { say(err.message); bs.forEach((b) => { b.disabled = false; }); }
+    };
+    $('#forgot').onclick = async () => { const email = f.email.value.trim(); if (!email) return say('Type your email above first.'); try { await account.reset(email); say('If that email has an account, a reset link is on its way.'); } catch (err) { say(err.message); } };
+  }
+  $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
+  $('#leave')?.addEventListener('click', async () => {
+    if (!confirm('Sign out? Your collection stays in your account and is removed from this device.')) return;
+    try { await account.signOut(); await loadMine(); toast('Signed out'); settings(); } catch (err) { $('#syncstate').textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+  });
+}
 function settings() {
-  view.innerHTML = `<h1>Settings</h1><div class="note"><h2 style="margin-top:0">Backup</h2><p>Your figures and photos are saved only on this device. Save a backup to Files or iCloud Drive now and then, and before switching phones.</p><div class="row"><button class="btn" id="out">Make a backup</button><label class="btn alt">Restore a backup<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : 'No backup made yet'}</p></div>
+  view.innerHTML = `<h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user() ? 'Your account already keeps a copy. A backup file is a spare.' : 'Your figures and photos are saved only on this device.'} Save a backup to Files or iCloud Drive now and then, and before switching phones.</p><div class="row"><button class="btn" id="out">Make a backup</button><label class="btn alt">Restore a backup<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : 'No backup made yet'}</p></div>
   <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official US store use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are what sellers are asking on eBay, not what figures sold for, and shipping is not included. Not affiliated with or endorsed by eBay.</p></div>
-  <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. Nothing you save or scan leaves your device.</p></div>`;
+  <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. ${account.available ? 'Scans never leave your device. Your collection only leaves it if you sign in.' : 'Nothing you save or scan leaves your device.'}</p></div>`;
+  wireAccount();
   $('#out').onclick = async () => {
     try {
       const file = new File([JSON.stringify(await db.dump())], `shelfie-backup-${today()}.json`, { type: 'application/json' });
@@ -261,7 +296,7 @@ function settings() {
       ui.backup = Date.now(); await db.setKV('backup', ui.backup); toast('Backup made'); settings();
     } catch (e) { if (e.name !== 'AbortError') toast(`Backup failed: ${e.message}`); }
   };
-  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await db.restore(JSON.parse(await f.text())); await loadMine(); await track(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
+  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await db.restore(JSON.parse(await f.text())); await loadMine(); await track(); push(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
 }
 
 /* ---------- Start ---------- */
@@ -292,9 +327,10 @@ async function boot() {
   try {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
     for (const s of catalog) for (const f of s.figs) { seriesOf.set(f.id, s); figOf.set(f.id, f); }
-    await loadMine();
+    await account.load(); await loadMine();
     if (items.length) await track();
-    render();
+    render(); runSync();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) runSync(); }); addEventListener('online', runSync);
     addEventListener('hashchange', () => { close(); render(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
   navigator.serviceWorker?.register('sw.js').catch(() => {});

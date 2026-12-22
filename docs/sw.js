@@ -1,6 +1,6 @@
 // Pages and prices: network first, saved copy when offline. Big scanner files: saved copy first.
 const PAGES = 'pages-v1', BIG = 'scanner-v1';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(PAGES).then((c) => c.addAll(['./', 'app.css', 'js/app.js', 'js/db.js', 'js/pricing.js', 'js/scan.js', 'js/scan-worker.js', 'js/mascot.js', 'manifest.webmanifest', 'icons/icon-180.png', 'data/catalog.json']))); });
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(PAGES).then((c) => c.addAll(['./', 'app.css', 'js/app.js', 'js/db.js', 'js/sync.js', 'js/account-config.js', 'js/pricing.js', 'js/scan.js', 'js/scan-worker.js', 'js/mascot.js', 'manifest.webmanifest', 'icons/icon-180.png', 'data/catalog.json']))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== PAGES && x !== BIG).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);

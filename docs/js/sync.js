@@ -1,0 +1,116 @@
+// Optional account. The phone's copy is always the working copy; this keeps a second one online.
+// Newest edit of each figure wins, and price histories are joined, so nothing is lost by signing in.
+import config from './account-config.js';
+import * as db from './db.js';
+
+export const available = !!(config.apiKey && config.projectId);
+const AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts', TOKEN = 'https://securetoken.googleapis.com/v1/token';
+const DOCS = `projects/${config.projectId}/databases/(default)/documents`, STORE = 'https://firestore.googleapis.com/v1';
+const WORDS = {
+  EMAIL_EXISTS: 'That email already has an account. Tap Sign in instead.', INVALID_LOGIN_CREDENTIALS: 'That email and password don’t match.', INVALID_PASSWORD: 'That email and password don’t match.', EMAIL_NOT_FOUND: 'That email and password don’t match.',
+  INVALID_EMAIL: 'That doesn’t look like an email address.', WEAK_PASSWORD: 'Use a password with at least 6 characters.', MISSING_PASSWORD: 'Type a password.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes.', ADMIN_ONLY_OPERATION: 'New accounts are switched off for this app.', OPERATION_NOT_ALLOWED: 'Email sign-in isn’t switched on in Firebase yet.',
+};
+let me = null, token = null, until = 0;
+export const user = () => me;
+export const load = async () => { me = available ? await db.getKV('account', null) : null; return me; };
+
+async function call(url, body, form) {
+  let r;
+  try { r = await fetch(`${url}?key=${config.apiKey}`, { method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? new URLSearchParams(body) : JSON.stringify(body) }); } catch { throw new Error('No connection. Try again when you’re online.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const code = String(j.error?.message || '').split(' ')[0]; const e = new Error(WORDS[code] || `Sign-in problem (${code || r.status})`); e.code = code; throw e; }
+  return j;
+}
+async function enter(kind, email, password) {
+  const j = await call(`${AUTH}:${kind}`, { email, password, returnSecureToken: true });
+  me = { uid: j.localId, email: j.email, refresh: j.refreshToken }; token = j.idToken; until = Date.now() + (j.expiresIn - 120) * 1000;
+  await db.setKV('account', me);
+}
+export const signIn = (e, p) => enter('signInWithPassword', e, p);
+export const signUp = (e, p) => enter('signUp', e, p);
+export const reset = (email) => call(`${AUTH}:sendOobCode`, { requestType: 'PASSWORD_RESET', email }).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
+async function bearer() {
+  if (Date.now() < until) return token;
+  try {
+    const j = await call(TOKEN, { grant_type: 'refresh_token', refresh_token: me.refresh }, true);
+    token = j.id_token; until = Date.now() + (j.expires_in - 120) * 1000;
+    if (j.refresh_token !== me.refresh) { me = { ...me, refresh: j.refresh_token }; await db.setKV('account', me); }
+    return token;
+  } catch (e) { if (/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(e.code)) throw new Error('Please sign in again.'); throw e; }
+}
+async function store(path, init = {}) {
+  const auth = await bearer(); let r;
+  try { r = await fetch(`${STORE}/${path}`, { ...init, headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json' } }); } catch { throw new Error('No connection. Your changes are saved here and will sync later.'); }
+  if (r.status === 404 && !init.method) return null;
+  if (!r.ok) throw new Error(r.status === 403 ? 'The account storage refused access. Check the Firestore rules.' : r.status === 429 ? 'The free daily limit was reached. It will sync tomorrow.' : `Sync problem (HTTP ${r.status})`);
+  return r.json();
+}
+const home = () => `${DOCS}/users/${me.uid}`;
+const write = (path, f) => ({ update: { name: `${home()}/${path}`, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : { integerValue: String(Math.round(v)) }])) } });
+const read = (d) => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.stringValue ?? v.booleanValue ?? Number(v.integerValue)]));
+async function commit(writes) {
+  // Kept well under the 10 MB request limit.
+  for (let i = 0, batch = [], size = 0; i <= writes.length; i++) {
+    const n = i < writes.length ? JSON.stringify(writes[i]).length : 0;
+    if (batch.length && (i === writes.length || size + n > 4e6 || batch.length >= 200)) { await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: batch }) }); batch = []; size = 0; }
+    if (i < writes.length) { batch.push(writes[i]); size += n; }
+  }
+}
+const parse = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+const stamp = (i) => i.updated || i.added || 1;
+
+let running = null, again = false;
+export function sync() {
+  if (!me) return Promise.resolve(false);
+  if (running) { again = true; return running; }
+  running = (async () => { try { let c = false; do { again = false; c = (await once()) || c; } while (again); return c; } finally { running = null; } })();
+  return running;
+}
+async function once() {
+  const remote = new Map(); let page = '';
+  do {
+    const r = await store(`${home()}/items?pageSize=300${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
+    for (const d of r?.documents || []) remote.set(d.name.split('/').pop(), read(d));
+    page = r?.nextPageToken || '';
+  } while (page);
+  const [stateDoc, local, gone, hist] = [await store(`${home()}/meta/state`), new Map((await db.all()).map((i) => [i.id, i])), await db.getKV('gone', {}), await db.getKV('figHist', {})];
+  const state = stateDoc ? read(stateDoc) : {}, up = [], newHist = {}; let changed = false;
+
+  for (const id of new Set([...remote.keys(), ...local.keys(), ...Object.keys(gone)])) {
+    const r = remote.get(id), l = local.get(id), lt = Math.max(l ? stamp(l) : 0, gone[id] || 0);
+    if (r && r.updated > lt) {
+      if (r.deleted) { if (l) { await db.del(id); changed = true; } continue; }
+      const [item] = db.clean([{ ...parse(r.data, {}), id }]); if (!item) continue;
+      if (l && l.photoAt !== item.photoAt) await db.dropPhoto(id);
+      await db.put({ ...item, updated: r.updated }); changed = true;
+    } else if (lt && (!r || lt > r.updated)) {
+      if (!l || (gone[id] || 0) >= stamp(l)) { up.push(write(`items/${id}`, { deleted: true, updated: lt, data: '', hist: '' })); if (r?.data) up.push({ delete: `${home()}/photos/${id}` }); continue; }
+      const p = await db.photo(id);
+      if (p && p.length < 9e5 && !(r && !r.deleted && parse(r.data, {}).photoAt === l.photoAt)) up.push(write(`photos/${id}`, { data: p }));
+    } else if (!l) continue;
+    const joined = db.joinHistory(parse(r?.hist, []), hist[id]), text = JSON.stringify(joined);
+    newHist[id] = joined;
+    if (JSON.stringify(hist[id] || []) !== text) changed = true;
+    const mine = lt >= (r?.updated || 0) ? l : null;
+    if (!r || lt > r.updated || r.hist !== text) up.push(write(`items/${id}`, { deleted: false, updated: mine ? stamp(l) : r.updated, data: mine ? JSON.stringify(l) : r.data, hist: text }));
+  }
+  const wish = await db.getKV('wishlist', []), wishAt = await db.getKV('wishAt', 0), history = await db.getKV('history', []);
+  const joinedDays = db.joinHistory(parse(state.history, []), history), firstTime = !wishAt && wish.length;
+  // Lists from before the first sign-in are joined; after that the newest list wins.
+  const theirs = parse(state.wishlist, []).filter((x) => typeof x === 'string');
+  const list = firstTime ? [...new Set([...theirs, ...wish])] : (state.wishAt || 0) > wishAt ? theirs : wish, at = firstTime ? Date.now() : Math.max(wishAt, state.wishAt || 0);
+  if (JSON.stringify(list) !== JSON.stringify(wish) || JSON.stringify(joinedDays) !== JSON.stringify(history)) changed = true;
+  if (state.wishlist !== JSON.stringify(list) || state.history !== JSON.stringify(joinedDays) || state.wishAt !== at) up.push(write('meta/state', { wishlist: JSON.stringify(list), wishAt: at, history: JSON.stringify(joinedDays) }));
+  await commit(up);
+  // Edits made while syncing are newer than what was read, so join again instead of overwriting.
+  const nowHist = await db.getKV('figHist', {}); for (const id in newHist) nowHist[id] = db.joinHistory(newHist[id], nowHist[id]);
+  await db.setKV('figHist', nowHist); await db.setKV('history', db.joinHistory(joinedDays, await db.getKV('history', [])));
+  if ((await db.getKV('wishAt', 0)) === wishAt) { await db.setKV('wishlist', list); await db.setKV('wishAt', at); }
+  for (const i of await db.all()) if (i.photoAt && (await db.photo(i.id)) === null) { const d = await store(`${home()}/photos/${i.id}`), p = d && read(d).data; if (db.isPic(p)) await db.put(i, p); }
+  me = { ...me, synced: Date.now() }; await db.setKV('account', me);
+  return changed;
+}
+export async function signOut() {
+  await sync(); // throws if it cannot upload, so nothing unsaved is cleared
+  me = null; token = null; until = 0; await db.wipe();
+}

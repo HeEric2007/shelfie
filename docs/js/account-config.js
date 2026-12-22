@@ -1,0 +1,3 @@
+// From Firebase console > Project settings. Both values are public identifiers, not secrets:
+// what protects the data is the sign-in plus firestore.rules. Leave empty to hide accounts.
+export default { apiKey: '', projectId: '' };

@@ -15,6 +15,7 @@ export const all = () => tx('items', 'readonly', (t) => t.objectStore('items').g
 export const photo = (id) => tx('photos', 'readonly', (t) => t.objectStore('photos').get(id)).then((v) => (typeof v === 'string' ? v : null));
 export const put = (item, pic) => tx(['items', 'photos'], 'readwrite', (t) => { t.objectStore('items').put(item); if (pic) t.objectStore('photos').put(pic, item.id); });
 export const del = (id) => tx(['items', 'photos'], 'readwrite', (t) => { t.objectStore('items').delete(id); t.objectStore('photos').delete(id); });
+export const dropPhoto = (id) => tx('photos', 'readwrite', (t) => { t.objectStore('photos').delete(id); });
 export const getKV = (k, d) => tx('kv', 'readonly', (t) => t.objectStore('kv').get(k)).then((v) => (v instanceof IDBRequest || v === undefined ? d : v));
 export const setKV = (k, v) => tx('kv', 'readwrite', (t) => { t.objectStore('kv').put(v, k); });
 
@@ -23,22 +24,28 @@ export async function dump() {
   for (const i of items) { const p = await photo(i.id); if (p) photos[i.id] = p; }
   return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}) };
 }
-const isPic = (s) => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+export const wipe = () => tx(['items', 'photos', 'kv'], 'readwrite', (t) => { for (const n of ['items', 'photos', 'kv']) t.objectStore(n).clear(); });
+export const isPic = (s) => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+// Everything arriving from a file or the account goes through here.
+export const clean = (list) => list.filter((i) => i && /^[\w-]{1,64}$/.test(i.id)).map((i) => ({
+  id: i.id, figId: typeof i.figId === 'string' ? i.figId : null, name: String(i.name || '').slice(0, 80), brand: i.brand === 'sonny' ? 'sonny' : 'smiski',
+  qty: Math.min(99, Math.max(1, Math.round(i.qty) || 1)), paid: num(i.paid), value: num(i.value), date: /^\d{4}-\d\d-\d\d$/.test(i.date) ? i.date : '', note: String(i.note || '').slice(0, 500),
+  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0) }));
+export function joinHistory(...lists) {
+  const days = new Map();
+  for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (/^\d{4}-\d\d-\d\d$/.test(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
+  return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1));
+}
 export async function restore(b) {
   if (b?.app !== 'shelfie' || !Array.isArray(b.items)) throw new Error('That file is not a Shelfie backup.');
-  const items = b.items.filter((i) => i && typeof i.id === 'string').map((i) => ({
-    id: i.id, figId: typeof i.figId === 'string' ? i.figId : null, name: String(i.name || '').slice(0, 80), brand: i.brand === 'sonny' ? 'sonny' : 'smiski',
-    qty: Math.min(99, Math.max(1, Math.round(i.qty) || 1)), paid: num(i.paid), value: num(i.value), date: /^\d{4}-\d\d-\d\d$/.test(i.date) ? i.date : '', note: String(i.note || '').slice(0, 500),
-    added: num(i.added) || Date.now(), thumb: isPic(i.thumb) ? i.thumb : null }));
+  const items = clean(b.items).map((i) => ({ ...i, updated: Date.now() }));
   // Merges by id, so restoring never removes anything already saved.
   await tx(['items', 'photos'], 'readwrite', (t) => { for (const i of items) { t.objectStore('items').put(i); if (isPic(b.photos?.[i.id])) t.objectStore('photos').put(b.photos[i.id], i.id); } });
   const wish = (Array.isArray(b.wishlist) ? b.wishlist : []).filter((x) => typeof x === 'string');
-  await setKV('wishlist', [...new Set([...(await getKV('wishlist', [])), ...wish])]);
-  const hist = new Map([...(Array.isArray(b.history) ? b.history : []), ...(await getKV('history', []))].filter((h) => /^\d{4}-\d\d-\d\d$/.test(h?.d) && Number.isFinite(h.v)).map((h) => [h.d, { d: h.d, v: h.v }]));
-  await setKV('history', [...hist.values()].sort((x, y) => (x.d < y.d ? -1 : 1)));
-  const ok = (l) => (Array.isArray(l) ? l : []).filter((h) => /^\d{4}-\d\d-\d\d$/.test(h?.d) && Number.isFinite(h.v)).map((h) => ({ d: h.d, v: h.v })), fh = await getKV('figHist', {});
-  for (const i of items) fh[i.id] = [...new Map([...ok(b.figHist?.[i.id]), ...ok(fh[i.id])].map((h) => [h.d, h])).values()].sort((x, y) => (x.d < y.d ? -1 : 1));
+  await setKV('wishlist', [...new Set([...(await getKV('wishlist', [])), ...wish])]); await setKV('wishAt', Date.now());
+  await setKV('history', joinHistory(b.history, await getKV('history', [])));
+  const fh = await getKV('figHist', {}); for (const i of items) fh[i.id] = joinHistory(b.figHist?.[i.id], fh[i.id]);
   await setKV('figHist', fh);
   return items.length;
 }
