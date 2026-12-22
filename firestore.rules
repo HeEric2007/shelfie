@@ -27,7 +27,8 @@ service cloud.firestore {
         && request.resource.data.code is string && request.resource.data.code.matches('^[A-Z2-9]{8}$')
         && get(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.uid == ''
         && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.uid == uid;
-      allow delete: if owner() && uid != request.auth.uid;
+      // The owner can remove someone. Anyone else can leave, which uses up their code for good.
+      allow delete: if owner() && uid != request.auth.uid || member() && uid == request.auth.uid && !owner();
     }
 
     // Profiles. Only the person and their friends can read one. Someone who sent a request shows theirs to the person they asked.
@@ -38,7 +39,8 @@ service cloud.firestore {
     function short(name, max) { return request.resource.data[name] is string && request.resource.data[name].size() <= max; }
     match /profiles/{uid} {
       allow get: if member() && (me() == uid || knows(uid));
-      allow delete: if owner(); // not the person, or deleting and starting over would get around the weekly limit
+      // Someone can only delete their own while leaving for good, or starting over would get around the weekly limit.
+      allow delete: if owner() || member() && me() == uid && !existsAfter(/databases/$(database)/documents/members/$(request.auth.uid));
       // A username can change once a week. The date comes from the database's clock, not the phone's.
       function handleTiming() {
         return resource == null ? request.resource.data.handleAt == request.time

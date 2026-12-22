@@ -28,6 +28,8 @@ Only people with an access code can store anything, which keeps strangers from u
 
 Profiles and friends use the same project. The rules make sure each username belongs to one person, can change once every 7 days, and that a profile only opens for friends. Profile photos and banners are small files in `pics/<their id>`, with the same readers.
 
+Someone can delete their own account in the app. That also uses up their access code. The code's record stays in the list until you remove it.
+
 After changing `firestore.rules`, publish it with `npx firebase-tools deploy --only firestore:rules`. Pushing to GitHub doesn't do that.
 
 The app checks that new passwords have 8 characters, a capital letter and a symbol. To have Firebase check it too, turn on the same rules under **Authentication > Settings > Password policy** in the Firebase console.

@@ -106,7 +106,7 @@ async function localMark() {
 }
 let running = null, again = false;
 export function sync() {
-  if (!me) return Promise.resolve(false);
+  if (!me || leaving) return Promise.resolve(false);
   if (running) { again = true; return running; }
   running = (async () => {
     try {
@@ -168,6 +168,30 @@ async function once() {
   // Only a pass that found nothing to do proves both sides match, so only that one lets the next sync skip.
   const same = !up.length && !changed; me = { ...me, synced: Date.now(), rev: same ? state.rev : '', mark: same ? mark : '' }; await db.setKV('account', me);
   return changed;
+}
+// Deletes everything this account has stored online, then the sign-in itself. What is on this device stays.
+export async function remove(password, handle, links) {
+  await enterAgain(password);
+  if (await codes()) throw new Error('This account runs Shelfie and holds the access codes, so it can’t be deleted here.');
+  leaving = true; // or a sync in between would upload everything again
+  try {
+    const names = async (kind) => { const out = []; let page = ''; do { const r = await store(`${home()}/${kind}?pageSize=300&mask.fieldPaths=updated${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`); out.push(...(r?.documents || []).map((d) => d.name)); page = r?.nextPageToken || ''; } while (page); return out; };
+    const drop = async (list) => { for (let i = 0; i < list.length; i += 200) await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: list.slice(i, i + 200).map((n) => ({ delete: n })) }) }); };
+    if (me.member) {
+      await running?.catch(() => {});
+      await drop([...(await names('items')), ...(await names('photos')), `${home()}/meta/state`, doc(`pics/${me.uid}`), ...links.map((id) => doc(`links/${id}`))]);
+      // The profile, username and membership only go together. The database checks that.
+      await drop([doc(`members/${me.uid}`), doc(`profiles/${me.uid}`), ...(handle ? [doc(`handles/${handle}`)] : [])]);
+      me = { ...me, member: false };
+    }
+    await call(`${AUTH}:delete`, { idToken: token });
+    await forget();
+  } finally { leaving = false; }
+}
+let leaving = false;
+async function enterAgain(password) {
+  const j = await call(`${AUTH}:signInWithPassword`, { email: me.email, password, returnSecureToken: true });
+  token = j.idToken; until = Date.now() + (j.expiresIn - 120) * 1000; me = { ...me, refresh: j.refreshToken }; await db.setKV('account', me);
 }
 export async function signOut() {
   if (!me.member) return forget(); // nothing was stored online, so everything stays on this device

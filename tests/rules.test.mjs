@@ -107,6 +107,16 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     for (const w of [null, 'eve', 'dan']) assert.equal(await call(w, 'GET', 'pics/amy'), 403, `${w} is a stranger`); assert.equal(await call('bob', 'GET', 'pics'), 403, 'no listing');
     assert.equal(await call('bob', 'DELETE', id), 200); assert.equal(await call('amy', 'GET', 'profiles/bob'), 403, 'after unfriending'); assert.equal(await call('bob', 'GET', 'pics/amy'), 403, 'pictures too');
   });
+  await t.test('someone can delete everything of theirs, but only for good', async () => {
+    await admin('codes/LEAVELVE', code('liz')); await admin('members/liz', { code: s('LEAVELVE') });
+    assert.equal(await commit('liz', [keep('liz', 'liz_1', true, { banner: s('b16') }), set('handles/liz_1', { uid: s('liz') }, false)]), 200, 'the newest banner'); assert.equal(await call('liz', 'PATCH', 'users/liz/items/a-1', item), 200);
+    assert.notEqual(await commit('liz', [del('profiles/liz'), del('handles/liz_1')]), 200, 'only the profile');
+    for (const w of ['amy', 'eve']) assert.notEqual(await commit(w, [del('members/liz')]), 200, `${w} throwing liz out`);
+    assert.notEqual(await commit('boss', [del('members/boss')]), 200, 'the owner cannot lock everyone out');
+    assert.equal(await call('liz', 'DELETE', 'users/liz/items/a-1'), 200);
+    assert.equal(await commit('liz', [del('members/liz'), del('profiles/liz'), del('handles/liz_1')]), 200, 'leaving');
+    assert.equal(await call('liz', 'PATCH', 'users/liz/items/a-1', item), 403); assert.notEqual(await commit('liz', [use('LEAVELVE', 'liz'), join('LEAVELVE', 'liz')]), 200, 'the code stays used');
+  });
   await t.test('a removed person is cut off', async () => {
     assert.notEqual(await commit('amy', [del('profiles/dan'), del('handles/dan_1')]), 200);
     assert.equal(await commit('boss', [del('members/dan'), del('profiles/dan'), del('handles/dan_1'), del('codes/GQQDCQDE')]), 200, 'and their username is free again');

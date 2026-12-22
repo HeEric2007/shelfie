@@ -69,6 +69,8 @@ Friends never see your prices, notes or the photos of your figures. To hide your
 
 **Can anyone see my collection?** Only friends you've said yes to, or asked, and only what's on your profile. Without an account, your figures and photos stay on your device. With one, a copy is stored online with Google Firebase, and only your sign-in can open the full collection. Whoever runs the site can technically see what's stored there, but not your password. Photos you scan are matched on your phone; one is only saved if you add the figure. The [privacy notice](https://heeric2007.github.io/shelfie/privacy.html) has the details.
 
+**How do I delete my account?** Open **Profile**, tap the settings button, then **Delete account**. Everything stored online is deleted. What's on your phone stays.
+
 **Does it work offline?** Yes, once you've opened it. Scanning works offline after your first scan, and changes sync once you're back online. Pictures you haven't seen yet need a connection.
 
 **A figure isn't listed. What do I do?** In **Sets**, scroll to the bottom and tap **Add a figure that isn't listed**.

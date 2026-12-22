@@ -507,7 +507,7 @@ function accountCard() {
   if (!account.available) return '';
   const u = account.user(), box = (inner) => `<div class="note"><h2 style="margin-top:0">Account${u ? '' : ' (optional)'}</h2>${inner}</div>`;
   if (u && !u.member && u.member !== undefined) return box(`<p><b>${esc(u.email)}</b></p><p>This account needs an access code before it can save online. Ask whoever runs this Shelfie for one. Your collection is still saved on this phone.</p><form id="auth" novalidate>${codeField}<p class="err" id="autherr" role="alert"></p><button class="btn wide">Use code</button></form><button class="btn alt wide" id="leave" style="margin-top:10px">Sign out</button>`);
-  if (u) return box(`<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div>`) + '<div id="codes"></div>';
+  if (u) return box(`<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div><p style="margin:12px 0 0;text-align:center"><button class="link" id="erase">Delete account</button></p>`) + '<div id="codes"></div>';
   const up = authMode === 'up';
   return box(`<p>${up ? 'New accounts require an access code. Ask whoever runs this Shelfie for one.' : 'With an account, your collection is also stored online, so it’s safe if you lose this phone and available on your other devices. Creating one requires an access code.'}</p>
     <form id="auth" novalidate>${up ? `${codeField}${handleField('')}` : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label>${up ? '<ul class="needs" id="needs"></ul><p class="small soft">By creating an account, you confirm you’re 13 or older, or have a parent’s permission, and that you’ve read the <a href="privacy.html">privacy notice</a>.</p>' : ''}<p class="err" id="autherr" role="alert"></p>
@@ -542,7 +542,20 @@ function wireAccount() {
     if (!confirm(account.user().member === false ? 'Sign out? Your collection stays on this phone.' : 'Sign out? Your collection stays in your account and is removed from this device.')) return;
     try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); nudged = false; dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
+  if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
+}
+function eraseAccount() {
+  panel('Delete account', `<p>This permanently deletes your account and everything stored online: your collection, photos, notes, profile, username and friends. It can’t be undone, and your access code can’t be used again.</p><p>The collection on this device stays. Your other devices keep what’s already on them.</p><form id="gone" novalidate><label>Password<input name="password" type="password" autocomplete="current-password"></label><p class="err" id="goneerr" role="alert"></p><div class="save"><button class="btn wide">Permanently delete account</button></div></form>`);
+  $('#gone').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, b = $('button', f), say = (t) => { $('#goneerr').textContent = t; }; if (!f.elements.password.value) return say('Enter your password to confirm.');
+    b.disabled = true; b.textContent = 'Deleting…'; say(''); clearTimeout(pushTimer);
+    try {
+      const links = prof.handle ? (await social.links()).map((l) => l.id) : [];
+      await account.remove(f.elements.password.value, prof.handle, links);
+      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); nudged = false; dot(); close(); toast('Account deleted'); settings();
+    } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Permanently delete account'; say(err.message); }
+  };
 }
 const listCodes = async () => { const l = await account.codes(); if (l) { const names = await social.handles().catch(() => new Map()); for (const c of l) c.handle = names.get(c.uid) || ''; } return l; };
 // Only shows for the owner's account: the database refuses the list to everyone else.
