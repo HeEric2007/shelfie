@@ -159,7 +159,8 @@ function init() {
     if (down) { spin.v = (e.clientX - down.x) * 0.012; spin.a += spin.v; down.x = e.clientX; down.moved += Math.abs(spin.v); }
   }, { passive: true });
   el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, moved: 0 }; el.setPointerCapture(e.pointerId); });
-  const up = () => { if (down && down.moved < 0.08) hop.v = 3.1; down = null; };
+  // One hop at a time, with a short rest in between.
+  let rest = 0; const up = () => { const t = performance.now(); if (down && down.moved < 0.08 && !hop.y && t > rest) { hop.v = 3.1; rest = t + 1500; } down = null; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = null; });
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : host?.isConnected && go()));
   new ResizeObserver(size).observe(el);
@@ -177,7 +178,7 @@ function frame(t) {
   const dt = Math.min(0.04, (t - last) / 1000 || 0.016); last = t;
   const ease = 1 - Math.exp(-dt * 7); now.x += (aim.x - now.x) * ease; now.y += (aim.y - now.y) * ease;
   if (!down) { spin.a += spin.v; spin.v *= Math.exp(-dt * 3); const home = Math.round(spin.a / (Math.PI * 2)) * Math.PI * 2; if (Math.abs(spin.v) < 0.01) spin.a += (home - spin.a) * (1 - Math.exp(-dt * 2.2)); }
-  hop.v -= 11 * dt; hop.y += hop.v * dt; if (hop.y < 0) { hop.y = 0; hop.v = hop.v < -1 ? -hop.v * 0.32 : 0; }
+  hop.v -= 11 * dt; hop.y += hop.v * dt; if (hop.y < 0) { hop.y = 0; hop.v = 0; }
   // Switching figures: shrink away with a twist, then spring back in as the other one.
   if (calm.matches) { pop.x = 1; if (next) swap(); }
   else { if (next && pop.x < 0.14) { swap(); pop.x = 0.14; pop.v = 5; pop.to = 1; spin.a = -2.4; } pop.v += ((pop.to - pop.x) * (pop.to ? 150 : 420) - pop.v * (pop.to ? 13 : 30)) * dt; pop.x = Math.max(0.02, pop.x + pop.v * dt); }
