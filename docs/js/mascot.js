@@ -60,33 +60,55 @@ const white = new T.MeshBasicMaterial({ color: 0xffffff });
 const add = (to, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); to.add(o); return o; };
 const S = new T.SphereGeometry(1, 40, 28);
 
-function angel() {
-  const eyes = [];
-  const g = new T.Group(), head = new T.Group(), skin = jelly(0xffae95, 0xffd9cc), hood = jelly(0xe8265a, 0xff9ab4), wing = jelly(0xfff3f4, 0xffffff, { side: T.DoubleSide });
-  const body = blend([ball(0, 0.06, 0, 0.4, 1, 1.02, 0.86), ball(0, -0.24, 0.05, 0.42, 1, 0.92, 0.94), limb([0.3, 0.2, 0], [0.68, -0.06, 0.1], 0.14, 0.115), limb([-0.3, 0.2, 0], [-0.68, -0.06, 0.1], 0.14, 0.115),
-    limb([0.2, -0.45, 0.02], [0.22, -0.88, 0.02], 0.215, 0.18), limb([-0.2, -0.45, 0.02], [-0.22, -0.88, 0.02], 0.215, 0.18), ball(0.23, -0.97, 0.1, 0.18, 1, 0.66, 1.35), ball(-0.23, -0.97, 0.1, 0.18, 1, 0.66, 1.35)], 0.13);
-  add(g, mesh(body, [-0.95, -1.25, -0.6], [0.95, 0.6, 0.65], 0.036), skin);
-  add(g, S, skin, 0, -0.27, 0.448, 0.022, 0.03, 0.012);
-  const face = blend([ball(0, 0, 0, 0.7, 1.06, 0.95, 0.95), ball(0.36, -0.2, 0.3, 0.3), ball(-0.36, -0.2, 0.3, 0.3)], 0.22);
-  add(head, mesh(face, [-0.95, -0.85, -0.85], [0.95, 0.85, 0.85], 0.045), skin);
-  // Bunny hood, opened at the front so the face shows.
-  const cap = cut(blend([ball(0, 0.06, -0.05, 0.79, 1.06, 0.98, 0.97), limb([0.27, 0.66, -0.05], [0.4, 1.36, -0.08], 0.15, 0.175), limb([-0.27, 0.66, -0.05], [-0.4, 1.36, -0.08], 0.15, 0.175)], 0.12), ball(0, -0.27, 0.72, 0.72, 1.02, 0.86, 1));
-  add(head, mesh(cap, [-1, -0.85, -0.95], [1, 1.65, 0.9], 0.03), hood);
-  const inner = jelly(0xffd0da, 0xffffff);
+// Finds the surface in front of (x, y) so painted details sit exactly on it.
+const UP = new T.Vector3(0, 0, 1);
+function paint(to, f, x, y, lift = 0) {
+  let z = 1.4; while (z > -1 && f(x, y, z) > 0.0005) z -= Math.max(0.0008, f(x, y, z) * 0.7);
+  const e = 0.01, n = new T.Vector3(f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)).normalize();
+  const g = new T.Group(); g.position.set(x, y, z).addScaledVector(n, lift); g.quaternion.setFromUnitVectors(UP, n); to.add(g); return g;
+}
+const line = (to, len, r, mat, x, y, turn) => { const m = add(to, new T.CapsuleGeometry(r, len, 5, 10), mat, x, y, 0.004); m.rotation.z = turn; return m; };
+
+// A baby frog on a lily pad: tummy down, chin on folded arms, feet kicking.
+function frog() {
+  const g = new T.Group(), head = new T.Group(), eyes = [], looks = [], kicks = [];
+  const satin = { roughness: 0.46, clearcoat: 0.45, clearcoatRoughness: 0.3, envMapIntensity: 0.6 };
+  const skin = jelly(0xffbd9f, 0xffe0d2, satin), face = jelly(0xffffff, 0xffe0d2, { ...satin, vertexColors: true }), hood = jelly(0x4fa336, 0xc2ea94, { envMapIntensity: 0.5 }), wing = jelly(0xfffafa, 0xffffff), pad = jelly(0x3c8f5c, 0x8fd3a0, { roughness: 0.6, clearcoat: 0.3, envMapIntensity: 0.45 });
+  const body = blend([ball(0, -0.5, 0.02, 0.33), ball(0, -0.56, -0.38, 0.35, 1.02, 0.95, 1), ball(0, -0.5, -0.84, 0.4, 1.08, 0.98, 0.95),
+    limb([0.2, -0.62, -0.95], [0.27, -0.76, -1.42], 0.25, 0.17), limb([-0.2, -0.62, -0.95], [-0.27, -0.76, -1.42], 0.25, 0.17),
+    limb([0.27, -0.47, 0.08], [0.66, -0.76, 0.42], 0.15, 0.125), limb([-0.27, -0.47, 0.08], [-0.66, -0.76, 0.42], 0.15, 0.125),
+    limb([0.66, -0.77, 0.42], [0.1, -0.77, 0.86], 0.125, 0.11), limb([-0.66, -0.77, 0.42], [-0.12, -0.7, 0.8], 0.125, 0.11), ball(0.04, -0.76, 0.89, 0.13, 1.25, 0.85, 0.9), ball(-0.08, -0.68, 0.84, 0.13, 1.25, 0.85, 0.9)], 0.1);
+  add(g, mesh(body, [-0.9, -1.05, -1.7], [0.9, 0, 1.12], 0.036), skin);
+  const shin = mesh(blend([limb([0, 0, 0], [0, 0.44, -0.1], 0.168, 0.13), ball(0, 0.56, -0.16, 0.15, 0.95, 0.8, 1.35), ball(0, 0.54, 0.03, 0.09)], 0.1), [-0.25, -0.25, -0.5], [0.25, 0.78, 0.3], 0.032);
+  for (const x of [0.27, -0.27]) { const k = new T.Group(); k.position.set(x, -0.76, -1.42); add(k, shin, skin); g.add(k); kicks.push(k); }
+
+  const skull = blend([ball(0, 0.03, 0, 0.68, 1, 0.98, 0.96), ball(0.3, -0.25, 0.27, 0.33), ball(-0.3, -0.25, 0.27, 0.33), ball(0, -0.42, 0.3, 0.27), ball(0, -0.235, 0.665, 0.04)], 0.2);
+  const fm = mesh(skull, [-0.85, -0.85, -0.8], [0.85, 0.85, 0.9], 0.034), P = fm.attributes.position, col = new Float32Array(P.count * 3), base = new T.Color(0xffbd9f), pink = new T.Color(0xff8478), c = new T.Color();
+  for (let i = 0; i < P.count; i++) { const d = Math.hypot(Math.abs(P.getX(i)) - 0.43, (P.getY(i) + 0.29) * 1.25), k = P.getZ(i) > 0 ? Math.exp(-((d / 0.15) ** 2)) * 0.62 : 0; c.copy(base).lerp(pink, k).toArray(col, i * 3); }
+  fm.setAttribute('color', new T.BufferAttribute(col, 3)); add(head, fm, face);
+
+  const shell = blend([ball(0, 0.06, -0.05, 0.765, 1.02, 0.98, 0.97), ball(0.4, 0.66, 0.12, 0.215), ball(-0.4, 0.66, 0.12, 0.215)], 0.13), cap = cut(shell, ball(0, -0.42, 0.8, 0.82, 0.86, 0.86, 1), 0.08);
+  add(head, mesh(cap, [-0.95, -0.85, -0.95], [0.95, 1, 0.85], 0.03), hood);
   for (const s of [1, -1]) {
-    const e = add(head, S, inner, s * 0.365, 1.06, 0.1, 0.075, 0.27, 0.035); e.rotation.z = -s * 0.18;
-    const eye = new T.Group(); eye.position.set(s * 0.285, -0.08, 0.628); head.add(eye); eyes.push(eye);
-    add(eye, S, ink, 0, 0, 0, 0.098, 0.128, 0.05).rotation.y = s * 0.38;
-    add(eye, S, white, 0.035, 0.045, 0.054, 0.03, 0.036, 0.014);
-    add(head, S, jelly(0xff8f8f, 0xffb0a8), s * 0.46, -0.27, 0.53, 0.1, 0.066, 0.03).rotation.y = s * 0.7;
-    const brow = add(head, new T.TorusGeometry(0.07, 0.011, 8, 16, 1.5), ink, s * 0.29, 0.075, 0.632); brow.rotation.set(-0.12, s * 0.4, 0.82);
-    const w = add(g, mesh(blend([ball(0.18, 0.1, 0, 0.17, 1.25, 0.85, 0.42), ball(0.32, 0.23, 0, 0.13, 1.1, 0.9, 0.42), ball(0.2, -0.06, 0, 0.12, 1.1, 0.8, 0.42)], 0.09), [-0.15, -0.3, -0.15], [0.6, 0.5, 0.15], 0.034), wing, s * 0.14, 0.12, -0.38);
-    w.scale.x = s; w.rotation.y = s * 0.35;
+    const e = paint(head, skull, s * 0.255, -0.105); eyes.push(e);
+    add(e, S, white, 0, 0, 0, 0.098, 0.112, 0.016);
+    const iris = new T.Group(); e.add(iris); looks.push(iris);
+    add(iris, S, ink, 0, 0, 0.008, 0.076, 0.093, 0.018); add(iris, S, white, 0.026, 0.036, 0.024, 0.022, 0.026, 0.008); add(iris, S, white, -0.026, -0.034, 0.024, 0.01, 0.012, 0.006);
+    const lid = add(e, new T.TorusGeometry(0.108, 0.009, 8, 24, 2.1), ink, 0, 0, 0.006); lid.rotation.z = 0.52; lid.scale.y = 1.1;
+    line(e, 0.03, 0.006, ink, s * 0.108, 0.075, -s * 0.95); line(e, 0.03, 0.006, ink, s * 0.122, 0.04, -s * 1.25);
+    line(paint(head, skull, s * 0.235, 0.085, 0.003), 0.05, 0.0085, jelly(0x9a5a3c, 0x9a5a3c), 0, 0, Math.PI / 2 + s * 0.22);
+    const big = paint(head, shell, s * 0.42, 0.7); add(big, S, white, 0, 0, 0, 0.135, 0.135, 0.03);
+    const pupil = new T.Group(); big.add(pupil); looks.push(pupil); add(pupil, S, ink, 0, 0, 0.018, 0.08, 0.08, 0.026); add(pupil, S, white, 0.026, 0.03, 0.044, 0.022, 0.022, 0.008);
+    add(paint(head, shell, s * 0.075, 0.5), S, jelly(0x2f6e1f, 0x2f6e1f), 0, 0, 0, 0.017, 0.022, 0.01);
+    const w = add(g, mesh(blend([ball(0.14, 0, 0, 0.15, 1.2, 0.5, 0.85), ball(0.29, 0.05, -0.08, 0.12, 1.1, 0.5, 0.95), ball(0.2, 0.01, -0.19, 0.1, 1.1, 0.5, 0.9)], 0.07), [-0.15, -0.16, -0.4], [0.52, 0.2, 0.25], 0.03), wing, s * 0.05, -0.17, -0.28); w.scale.x = s; w.rotation.z = s * 0.3;
   }
-  add(head, S, skin, 0, -0.19, 0.706, 0.05, 0.038, 0.04);
-  const mouth = add(head, new T.TorusGeometry(0.075, 0.014, 8, 20, 1.9), ink, 0, -0.285, 0.672); mouth.rotation.z = Math.PI + 0.62; mouth.rotation.x = 0.1;
-  head.position.y = 0.93; g.add(head); g.position.y = -0.38; g.scale.setScalar(0.84);
-  return { g, head, eyes, floor: -1.31, mats: [skin, hood, wing] };
+  const smile = add(paint(head, skull, 0, -0.335, 0.002), new T.TorusGeometry(0.085, 0.0105, 8, 24, 1.7), jelly(0xb4483f, 0xb4483f), 0, 0.045, 0); smile.rotation.z = -Math.PI / 2 - 0.85;
+  head.position.set(0, 0.07, 0.4); g.add(head);
+  const disc = (x, y, z) => { const q = Math.max(0, (Math.hypot(x / 1.4, (z + 0.32) / 1.62) - 1) * 1.45 + 0.06), h = Math.max(0, Math.abs(y + 1) - 0.02); return Math.hypot(q, h) - 0.06; };
+  const leaf = cut(disc, limb([0.25, -1, 0.1], [1.7, -1, 1.55], 0.02, 0.4), 0.06);
+  add(g, mesh(leaf, [-1.55, -1.2, -2.1], [1.55, -0.8, 1.45], 0.028), pad);
+  g.scale.setScalar(0.9); g.position.set(0, 0.06, 0.25);
+  return { g, head, eyes, looks, kicks, yaw: -0.52, pitch: 0.2, floor: -1.02, wide: 2.9, mats: [skin, face, hood, wing, pad] };
 }
 function hider() {
   const eyes = [];
@@ -146,13 +168,17 @@ function frame(t) {
   if (calm.matches) { pop.x = 1; if (next) swap(); }
   else { if (next && pop.x < 0.14) { swap(); pop.x = 0.14; pop.v = 5; pop.to = 1; spin.a = -2.4; } pop.v += ((pop.to - pop.x) * (pop.to ? 150 : 420) - pop.v * (pop.to ? 13 : 30)) * dt; pop.x = Math.max(0.02, pop.x + pop.v * dt); }
   const m = models[cur], idle = calm.matches ? 0 : Math.sin(t / 900);
-  m.head.rotation.set(now.y * 0.34, now.x * 0.75, -now.x * 0.06 + idle * 0.015);
-  stand.rotation.set(now.y * 0.08, spin.a + now.x * 0.3, 0);
+  const yaw = m.yaw || 0, tip = m.pitch || 0;
+  m.head.rotation.set(now.y * (yaw ? 0.2 : 0.34) - tip * 0.7, now.x * (yaw ? 0.55 : 0.75) - yaw * 0.85, -now.x * 0.06 + (yaw ? 0.07 : 0) + idle * 0.02);
+  stand.rotation.set(now.y * 0.08 + tip, spin.a + now.x * 0.3 + yaw, 0);
+  // Never quite straight ahead: that sideways glance is the charm.
+  for (const l of m.looks || []) l.position.set(Math.max(-0.02, Math.min(0.02, 0.012 + now.x * 0.03)), -now.y * 0.014, 0);
+  (m.kicks || []).forEach((k, i) => { k.rotation.x = calm.matches ? i * -0.35 : -0.22 + Math.sin(t / 420 + i * Math.PI) * 0.4; });
   const sq = 1 + Math.max(-0.08, Math.min(0.08, hop.v * 0.02)) * (hop.y > 0 ? 1 : 0) + idle * 0.006; stand.scale.set(pop.x / Math.sqrt(sq), pop.x * sq, pop.x / Math.sqrt(sq)); stand.position.y = hop.y;
   dark += (darkTo - dark) * (1 - Math.exp(-dt * 5)); keyLight.intensity = 1.5 * (1 - dark * 0.97); fill.intensity = 0.8 * (1 - dark * 0.97); scene.environmentIntensity = 1 - dark * 0.95;
   if (t > blinkAt + 170) blinkAt = t + 1800 + Math.random() * 3200;
   const lid = calm.matches || t < blinkAt ? 1 : Math.max(0.08, Math.abs((t - blinkAt - 85) / 85)); for (const e of m.eyes) e.scale.y = (e.userData.h || 1) * lid;
-  const w = (2.1 - hop.y * 0.9) * pop.x; shadow.position.y = m.floor * pop.x - 0.02; shadow.scale.set(Math.max(0.2, w), Math.max(0.2, w), 1); shadow.material.opacity = Math.max(0, 1 - hop.y * 0.8) * (1 - dark);
+  const w = ((m.wide || 2.1) - hop.y * 0.9) * pop.x; shadow.position.y = m.floor * pop.x - 0.02; shadow.scale.set(Math.max(0.2, w), Math.max(0.2, w), 1); shadow.material.opacity = Math.max(0, 1 - hop.y * 0.8) * (1 - dark);
   for (const f of flies) { const u = f.userData, k = calm.matches ? u.a : u.a + (t / 1000) * u.s; f.position.set(Math.cos(k) * u.r, u.y + Math.sin(k * 2.3) * 0.22, Math.sin(k) * 0.8); f.material.opacity = cur === 'smiski' ? dark * (0.35 + 0.65 * Math.abs(Math.sin(k * 5))) : 0; }
   for (const x of m.mats) x.userData.glow.value = cur === 'smiski' ? dark : 0;
   R.render(scene, cam); go();
@@ -160,11 +186,11 @@ function frame(t) {
 const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
 const stop = () => { cancelAnimationFrame(raf); raf = 0; };
 function swap() { stand.clear(); stand.add(models[next].g); cur = next; next = null; label(); }
-function label() { R.domElement.setAttribute('aria-label', cur === 'sonny' ? '3D cherub figure in a pink bunny hood' : '3D pale green figure hugging its knees'); }
+function label() { R.domElement.setAttribute('aria-label', cur === 'sonny' ? '3D baby in a frog hood lying on a lily pad' : '3D pale green figure hugging its knees'); }
 export const cheer = () => { if (R) { hop.v = 3.4; spin.v = 0.32; } };
 export function show(el, which, lightsOff) {
   if (!R) init();
-  models[which] ??= which === 'sonny' ? angel() : hider();
+  models[which] ??= which === 'sonny' ? frog() : hider();
   if (!cur) { next = which; swap(); } else if (which !== cur) { next = which; pop.to = 0; spin.v = 0.22; } else { next = null; pop.to = 1; }
   darkTo = lightsOff ? 1 : 0; host = el; if (R.domElement.parentNode !== el) el.append(R.domElement); size(); go();
 }
