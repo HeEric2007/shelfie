@@ -14,10 +14,17 @@ async function withEbay(handler, env = {}) {
   srv.close(); return { stdout, out: JSON.parse(await readFile(OUT, 'utf8')) };
 }
 const token = (q, s) => q.url.startsWith('/identity') && s.end('{"access_token":"t"}');
-test('writes middle prices from search results', async () => {
+test('writes estimates from search results', async () => {
   const { out } = await withEbay((q, s) => { if (token(q, s)) return; if (q.url.startsWith('/identity')) return;
     s.end(JSON.stringify({ itemSummaries: [9, 11, 13].map((v, i) => ({ itemId: q.url + i, title: 'Smiski Series 1 Hugging Knees', price: { value: String(v), currency: 'USD' } })) })); }, () => ({}));
-  assert.equal(out.figs['sm-series-1--hugging-knees'].p, 11); assert.equal(Object.keys(out.figs).length, 1); assert.ok(out.updated);
+  assert.equal(out.figs['sm-series-1--hugging-knees'].p, 10); assert.equal(Object.keys(out.figs).length, 1); assert.ok(out.updated);
+});
+test("a set's price is the middle of its figures' estimates", async () => {
+  const cost = { 'Hugging Knees': 10, Sitting: 20, 'Looking Back': 60 };
+  const { out } = await withEbay((q, s) => { if (token(q, s)) return; if (q.url.startsWith('/identity')) return;
+    const text = new URL(q.url, 'http://x').searchParams.get('q'), [name, v] = Object.entries(cost).find(([n]) => text.includes(n)) || [];
+    s.end(JSON.stringify({ itemSummaries: name ? [0, 0, 0].map((_, i) => ({ itemId: name + i, title: `Smiski Series 1 ${name}`, price: { value: String(v), currency: 'USD' } })) : [] })); }, () => ({}));
+  assert.equal(out.series['sm-series-1'].p, 20);
 });
 test('bad keys still publish, with a warning', async () => {
   const { out, stdout } = await withEbay((q, s) => { s.statusCode = 401; s.end('{}'); }, () => ({}));

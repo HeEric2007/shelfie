@@ -39,7 +39,9 @@ test('rejects lots, accessories, and the wrong series', () => {
 });
 test('middle price ignores outliers and needs 3 listings', () => {
   assert.equal(summarize([10, 12]), null);
-  assert.deepEqual(summarize([10, 12, 14, 500]), { p: 12, n: 3, lo: 10, hi: 14 });
+  assert.deepEqual(summarize([10, 12, 14, 500]), { p: 11, n: 3, lo: 10, hi: 14 });
+  // Eleven listings: a quarter of the way up is halfway between the third and fourth cheapest.
+  assert.equal(summarize([25, 28, 30, 34, 40, 45, 50, 55, 60, 70, 80]).p, 32);
 });
 test('value order: own value, figure, series, none', () => {
   const p = { figs: { 'a--x': { p: 10 } }, series: { a: { p: 7 } } };

@@ -1,9 +1,9 @@
 // Looks up store prices and current eBay asking prices, and writes docs/data/prices.json.
-// Keeps only a middle price per figure: no listings, sellers or buyers are stored.
+// Keeps only an estimate and a range per figure: no listings, sellers or buyers are stored.
 // Needs EBAY_CLIENT_ID and EBAY_CLIENT_SECRET. Optional: LIVE_URL, FORCE=1, LIMIT=n.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fetchJapanPrices, fetchStorePrices } from './store-prices.mjs';
-import { matches, plain, rareWords, searchText, shortText, summarize } from '../docs/js/pricing.js';
+import { matches, median, plain, rareWords, searchText, shortText, summarize } from '../docs/js/pricing.js';
 
 const { EBAY_CLIENT_ID: id, EBAY_CLIENT_SECRET: secret, LIVE_URL, FORCE, LIMIT } = process.env;
 const API = process.env.EBAY_API || 'https://api.ebay.com';
@@ -79,7 +79,11 @@ try {
   }));
   if (stop || failed > jobs.length * 0.3) throw new Error(`too many failed lookups (${failed} of ${jobs.length}${stop ? `, stopped at ${stop}` : ''})`);
   const seriesOut = {};
-  for (const [k, m] of Object.entries(bySeries)) { const p = summarize([...m.values()], 4); if (p) seriesOut[k] = p; }
+  for (const [k, m] of Object.entries(bySeries)) { const p = summarize([...m.values()], 4); if (!p) continue;
+    // A set's price is its typical figure, not its cheapest one, so use the middle of the figures' own estimates.
+    const own = series.find((s) => s.id === k).figs.filter((f) => !f.secret && figs[f.id]).map((f) => figs[f.id].p);
+    seriesOut[k] = own.length > 2 ? { ...p, p: Math.round(median(own) * 100) / 100 } : p;
+  }
   await save({ updated: new Date().toISOString(), figs, series: seriesOut });
   console.log(`Priced ${Object.keys(figs).length} of ${jobs.length} figures and ${Object.keys(seriesOut).length} series. ${again} searched twice, ${failed} lookups failed.`);
 } catch (e) {

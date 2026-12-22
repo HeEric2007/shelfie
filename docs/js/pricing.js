@@ -64,14 +64,17 @@ export function matches(title, series, fig, nameIsUnique, rare) {
   return (nameIsUnique && fits === 0) || hits >= Math.min(2, texty.length) || !!rare && [...rare].some((w) => has.has(w));
 }
 
-const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// The value a given share of the way up a sorted list: 0.5 is the middle, 0.25 is a quarter of the way up.
+const at = (a, share) => { const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * share, l = Math.floor(i); return s[l] + ((s[l + 1] ?? s[l]) - s[l]) * (i - l); };
+export const median = (a) => at(a, 0.5);
 const cents = (n) => Math.round(n * 100) / 100;
+// Buyers take the cheaper listings first, so the estimate sits a quarter of the way up. The very lowest can be damaged or mislabelled.
 export function summarize(prices, min = 3) {
   const ok = prices.filter((p) => p > 0);
   if (ok.length < min) return null;
   const mid = median(ok), kept = ok.filter((p) => p >= mid * 0.4 && p <= mid * 2.5);
   if (kept.length < min) return null;
-  return { p: cents(median(kept)), n: kept.length, lo: cents(Math.min(...kept)), hi: cents(Math.max(...kept)) };
+  return { p: cents(at(kept, 0.25)), n: kept.length, lo: cents(Math.min(...kept)), hi: cents(Math.max(...kept)) };
 }
 
 // What one owned entry is worth, and where the number came from.
