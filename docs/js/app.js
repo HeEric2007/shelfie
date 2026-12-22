@@ -239,7 +239,7 @@ let pushTimer, syncError = '';
 const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(runSync, 1500); } };
 async function runSync() {
   if (!account.user()) return;
-  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; }
+  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; if (e.code === 'NEEDS_CODE' && $('#syncstate')) settings(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
@@ -324,28 +324,68 @@ function results(canvas, scores) {
 }
 
 /* ---------- Settings ---------- */
+let authMode = 'in', codeList = null;
+const showCode = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
+const codeField = '<label>Access code<input name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ABCD-2345"></label>';
 function accountCard() {
   if (!account.available) return '';
-  const u = account.user();
-  return `<div class="note"><h2 style="margin-top:0">Account</h2>${u ? `<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div>`
-    : `<p>Sign in to keep your collection safe online and see it on any device.</p><form id="auth" novalidate><label>Email<input name="email" type="email" autocomplete="username" autocapitalize="none" required></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="6" required></label><p id="autherr" role="alert" style="font-weight:650"></p><div class="row"><button class="btn" value="in">Sign in</button><button class="btn alt" value="up">Create account</button></div><p style="margin-top:12px"><button type="button" class="btn alt wide" id="forgot">Forgot password</button></p></form>`}</div>`;
+  const u = account.user(), box = (inner) => `<div class="note"><h2 style="margin-top:0">Account${u ? '' : ' (optional)'}</h2>${inner}</div>`;
+  if (u && !u.member && u.member !== undefined) return box(`<p><b>${esc(u.email)}</b></p><p>This account needs an access code before it can save online. Ask whoever runs this Shelfie for one. Your collection is still saved on this phone.</p><form id="auth" novalidate>${codeField}<p class="err" id="autherr" role="alert"></p><button class="btn wide">Use code</button></form><button class="btn alt wide" id="leave" style="margin-top:10px">Sign out</button>`);
+  if (u) return box(`<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div>`) + '<div id="codes"></div>';
+  const up = authMode === 'up';
+  return box(`<p>${up ? 'New accounts need an access code. Ask whoever runs this Shelfie for one.' : 'You don’t need one. Your collection saves on this phone by itself. With an account it’s also stored online, so you can open it on another device.'}</p>
+    <form id="auth" novalidate>${up ? codeField : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password${up ? ' (8 characters or more)' : ''}<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label><p class="err" id="autherr" role="alert"></p>
+    <button class="btn wide">${up ? 'Create account' : 'Sign in'}</button></form>
+    <button class="btn alt wide" id="mode" style="margin-top:10px">${up ? 'I already have an account' : 'Create an account with a code'}</button>${up ? '' : '<p style="margin:12px 0 0;text-align:center"><button class="link" id="forgot">Forgot password</button></p>'}`);
 }
 function wireAccount() {
-  const f = $('#auth'), say = (t) => { const e = $('#autherr'); if (e) e.textContent = t; };
+  const f = $('#auth'), say = (t) => { const e = $('#autherr'); if (!e) return; e.textContent = t; if (t) e.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); };
   if (f) {
     f.onsubmit = async (e) => {
-      e.preventDefault(); const up = e.submitter?.value === 'up', email = f.email.value.trim(), pw = f.password.value;
-      if (!email || !pw) return say('Fill in both boxes.');
-      const bs = f.querySelectorAll('button'); bs.forEach((b) => { b.disabled = true; }); say('');
-      try { await (up ? account.signUp : account.signIn)(email, pw); toast(up ? 'Account created' : 'Signed in'); document.activeElement?.blur(); settings(); await runSync(); settings(); } catch (err) { say(err.message); bs.forEach((b) => { b.disabled = false; }); }
+      e.preventDefault();
+      const u = account.user(), up = authMode === 'up', b = $('button', f), label = b.textContent, val = (n) => f.elements[n]?.value.trim() ?? '';
+      if (f.elements.code && !val('code')) return say('Type your access code first.');
+      if (!u && (!val('email') || !f.elements.password.value)) return say('Type your email and a password first.');
+      b.disabled = true; b.classList.add('busy'); b.textContent = u ? 'Checking code…' : up ? 'Creating account…' : 'Signing in…'; say('');
+      try {
+        await (u ? account.claim(val('code')) : up ? account.signUp(val('email'), f.elements.password.value, val('code')) : account.signIn(val('email'), f.elements.password.value));
+        toast(u ? 'You’re in' : up ? 'Account created' : 'Signed in'); authMode = 'in'; document.activeElement?.blur(); syncError = ''; settings(); await runSync(); if (location.hash === '#settings') settings();
+      } catch (err) { if (!f.isConnected) return; if (!u && account.user()) { settings(); return say(err.message); } say(err.message); b.disabled = false; b.classList.remove('busy'); b.textContent = label; }
     };
-    $('#forgot').onclick = async () => { const email = f.email.value.trim(); if (!email) return say('Type your email above first.'); try { await account.reset(email); say('If that email has an account, a reset link is on its way.'); } catch (err) { say(err.message); } };
+    $('#mode')?.addEventListener('click', () => { const email = f.elements.email.value; authMode = authMode === 'up' ? 'in' : 'up'; settings(); $('#auth').elements.email.value = email; });
+    $('#forgot')?.addEventListener('click', async () => { const email = f.elements.email.value.trim(); if (!email) return say('Type your email above first.'); say('Sending…'); try { await account.reset(email); say('If that email has an account, a reset link is on its way.'); } catch (err) { say(err.message); } });
   }
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
-    if (!confirm('Sign out? Your collection stays in your account and is removed from this device.')) return;
-    try { await account.signOut(); await loadMine(); toast('Signed out'); settings(); } catch (err) { $('#syncstate').textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    if (!confirm(account.user().member === false ? 'Sign out? Your collection stays on this phone.' : 'Sign out? Your collection stays in your account and is removed from this device.')) return;
+    try { await account.signOut(); codeList = null; await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
+  if (account.user()?.member) codesCard();
+}
+// Only shows for the owner's account: the database refuses the list to everyone else.
+async function codesCard() {
+  const draw = () => {
+    const el = $('#codes'); if (!el || !codeList) return;
+    el.innerHTML = `<div class="note"><h2 style="margin-top:0">Access codes</h2><p>Only people with a code can make an account. Each code works once.</p>
+      <form id="mkcode" class="inline"><label>Who is it for?<input name="name" maxlength="60" autocomplete="off" placeholder="Name"></label><button class="btn">Make code</button></form><p class="err" id="codeerr" role="alert"></p>
+      <ul class="codes">${codeList.filter((c) => !c.owner).map((c) => `<li><span><b>${esc(c.name || 'No name')}</b><small>${c.uid ? 'Using it' : showCode(c.code)}</small></span>${c.uid ? '' : `<button class="btn alt" data-share="${esc(c.code)}">Share</button>`}<button class="btn alt" data-revoke="${esc(c.code)}">${c.uid ? 'Remove' : 'Delete'}</button></li>`).join('')}</ul></div>`;
+    const oops = (e) => { $('#codeerr').textContent = e.message; };
+    $('#mkcode').onsubmit = async (e) => {
+      e.preventDefault(); const name = e.target.elements.name.value.trim(), b = $('button', e.target); if (!name) { $('#codeerr').textContent = 'Type a name so you know whose it is.'; return; }
+      b.disabled = true; try { await account.newCode(name); document.activeElement?.blur(); codeList = await account.codes(); draw(); toast('Code made'); } catch (err) { b.disabled = false; oops(err); }
+    };
+    el.querySelectorAll('[data-share]').forEach((b) => { b.onclick = async () => {
+      const text = `Your Shelfie access code is ${showCode(b.dataset.share)}. Open ${location.origin}${location.pathname}, then Settings > Create an account with a code.`;
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied'); } } catch (e) { if (e.name !== 'AbortError') oops(new Error('Could not share it. Copy the code by hand.')); }
+    }; });
+    el.querySelectorAll('[data-revoke]').forEach((b) => { b.onclick = async () => {
+      const c = codeList.find((x) => x.code === b.dataset.revoke);
+      if (!confirm(c.uid ? `Remove ${c.name}? They can’t save online any more. What’s on their phone stays there.` : `Delete the code for ${c.name}?`)) return;
+      b.disabled = true; try { await account.revoke(c); codeList = await account.codes(); draw(); toast(c.uid ? 'Removed' : 'Code deleted'); } catch (err) { b.disabled = false; oops(err); }
+    }; });
+  };
+  draw();
+  try { codeList = await account.codes(); if (!$('#codes')?.contains(document.activeElement)) draw(); } catch { /* offline: the card shows next time */ }
 }
 function settings() {
   view.innerHTML = `<h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Backup (optional)</h2><p>${account.user() ? 'You don’t need this. Your account already keeps a copy online, and this just makes a spare file.' : 'You don’t need this day to day. Everything saves on this phone by itself. A backup is a spare copy you can keep in Files or iCloud Drive, or use to move to a new phone.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>

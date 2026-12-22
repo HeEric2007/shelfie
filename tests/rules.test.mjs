@@ -9,7 +9,48 @@ const call = async (uid, method, path, fields) => (await fetch(`http://${host}/v
 const s = (stringValue) => ({ stringValue }), n = (v) => ({ integerValue: String(v) }), b = (booleanValue) => ({ booleanValue });
 const item = { data: s('{}'), hist: s('[]'), updated: n(1), deleted: b(false) }, pic = { data: s('data:image/jpeg;base64,AAAA') }, state = { wishlist: s('[]'), history: s('[]'), wishAt: n(0), rev: s('a') };
 
+// The emulator's admin login skips the rules, which is how the first owner code gets made.
+const admin = (path, fields) => fetch(`http://${host}/v1/projects/${P}/databases/(default)/documents/${path}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ fields }) });
+const code = (uid = '', owner = false) => ({ name: s('x'), uid: s(uid), owner: b(owner), made: n(1) });
+const root = `projects/${P}/databases/(default)/documents`;
+const commit = async (who, writes) => (await fetch(`http://${host}/v1/${root}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token(who)}` }, body: JSON.stringify({ writes }) })).status;
+const use = (c, uid) => ({ update: { name: `${root}/codes/${c}`, fields: { uid: s(uid) } }, updateMask: { fieldPaths: ['uid'] }, currentDocument: { exists: true } });
+const join = (c, uid) => ({ update: { name: `${root}/members/${uid}`, fields: { code: s(c) } }, currentDocument: { exists: false } });
+
 test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (t) => {
+  await admin('codes/WNERWNER', code('boss', true)); await admin('members/boss', { code: s('WNERWNER') });
+  for (const w of ['amy', 'bob']) { await admin(`codes/${w === 'amy' ? 'AMYAMY22' : 'BQBBQB22'}`, code(w)); await admin(`members/${w}`, { code: s(w === 'amy' ? 'AMYAMY22' : 'BQBBQB22') }); }
+  await t.test('no code, no storage', async () => {
+    for (const [p, f] of [['items/a-1', item], ['photos/a-1', pic], ['meta/state', state]]) { assert.equal(await call('eve', 'PATCH', `users/eve/${p}`, f), 403, p); assert.equal(await call('eve', 'GET', `users/eve/${p}`), 403, p); }
+  });
+  await t.test('a code works once, for one person', async () => {
+    assert.equal(await call('boss', 'PATCH', 'codes/GQQDCQDE', code()), 200);
+    assert.notEqual(await commit('eve', [use('GQQDCQDE', 'eve')]), 200, 'using a code without joining');
+    assert.notEqual(await commit('eve', [join('GQQDCQDE', 'eve')]), 200, 'joining without using the code up');
+    assert.notEqual(await commit('eve', [use('GQQDCQDE', 'dan'), join('GQQDCQDE', 'dan')]), 200, 'joining someone else');
+    assert.notEqual(await commit('eve', [use('WRQNGWRQ', 'eve'), join('WRQNGWRQ', 'eve')]), 200, 'made-up code');
+    assert.equal(await commit('dan', [use('GQQDCQDE', 'dan'), join('GQQDCQDE', 'dan')]), 200);
+    assert.equal(await call('dan', 'PATCH', 'users/dan/items/a-1', item), 200);
+    assert.notEqual(await commit('eve', [use('GQQDCQDE', 'eve'), join('GQQDCQDE', 'eve')]), 200, 'second use');
+    assert.notEqual(await commit('eve', [use('WNERWNER', 'eve'), join('WNERWNER', 'eve')]), 200, 'taking the owner code');
+    assert.equal(await call('eve', 'PATCH', 'users/eve/items/a-1', item), 403);
+  });
+  await t.test('only the owner can see, make or remove codes', async () => {
+    assert.equal(await call('boss', 'GET', 'codes'), 200);
+    for (const who of [null, 'eve', 'amy']) {
+      for (const p of ['codes', 'codes/AMYAMY22', 'members', 'members/boss']) assert.equal(await call(who, 'GET', p), 403, `${who} ${p}`);
+      assert.equal(await call(who, 'PATCH', 'codes/NEWNEW22', code()), 403, `${who} makes a code`);
+      for (const p of ['codes/AMYAMY22', 'codes/WNERWNER', 'members/bob', 'members/boss']) assert.equal(await call(who, 'DELETE', p), 403, `${who} deletes ${p}`);
+    }
+    assert.equal(await call('amy', 'PATCH', 'members/amy', { code: s('WNERWNER') }), 403, 'pointing at the owner code');
+    assert.equal(await call('amy', 'PATCH', 'codes/AMYAMY22', code('amy', true)), 403, 'turning into the owner');
+    for (const bad of [code('', true), code('eve'), { ...code(), extra: s('x') }, { ...code(), name: s('x'.repeat(61)) }]) assert.equal(await call('boss', 'PATCH', 'codes/BADBAD22', bad), 403);
+    assert.equal(await call('boss', 'DELETE', 'codes/WNERWNER'), 403, 'owner cannot lock themselves out');
+  });
+  await t.test('a removed person is cut off', async () => {
+    assert.equal(await call('boss', 'DELETE', 'members/dan'), 200); assert.equal(await call('boss', 'DELETE', 'codes/GQQDCQDE'), 200);
+    for (const m of ['GET', 'PATCH']) assert.equal(await call('dan', m, 'users/dan/items/a-1', m === 'PATCH' ? item : undefined), 403);
+  });
   await t.test('the owner can use their own shelf', async () => {
     for (const [p, f] of [['items/a-1', item], ['photos/a-1', pic], ['meta/state', state]]) { assert.equal(await call('amy', 'PATCH', `users/amy/${p}`, f), 200, p); assert.equal(await call('amy', 'GET', `users/amy/${p}`), 200, p); }
     assert.equal(await call('amy', 'GET', 'users/amy/items'), 200);

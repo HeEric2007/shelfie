@@ -60,6 +60,11 @@ dialog::backdrop{background:rgba(10,18,32,.55)}
 .stage canvas{width:100%;height:100%;display:block}
 .pics .fig{padding-top:10px}
 .back{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;margin:0 0 14px;border-radius:22px;background:var(--glass);font-weight:650;text-decoration:none}
+.link{border:0;background:none;min-height:44px;padding:0 12px;font-weight:650;text-decoration:underline;color:var(--soft);cursor:pointer}
+.err{font-weight:650;color:#a3123a;margin:0}.err:not(:empty){margin:2px 0 12px}
+.inline{display:flex;gap:10px;align-items:end}.inline label{flex:1;margin:0}.inline .btn{flex:none}
+.codes{list-style:none;margin:12px 0 0;padding:0}.codes li{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.codes span{flex:1;min-width:0;overflow-wrap:anywhere}.codes b,.codes small{display:block}.codes small{color:var(--soft);font-size:14px;letter-spacing:.03em}.codes .btn{padding:8px 14px;min-height:44px}
+.btn.busy{animation:busy 1s infinite alternate ease-in-out}@keyframes busy{to{opacity:.85}}
 .plot.first i{position:absolute;right:-1px;top:37px;width:14px;height:14px;border-radius:50%;background:var(--series);border:3px solid var(--card)}
 .best{background:var(--card);border-radius:24px;padding:6px 16px 16px}.best .fig{width:100%}.best .pic{height:190px;border:0;box-shadow:none}.best img{max-height:180px}.best .fig b{font-size:20px}.best .fig small{font-size:15px;margin-top:3px}
 #toast{position:fixed;inset:auto;margin:0;border:0;width:max-content;height:auto;overflow:visible;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:22px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .2s;z-index:21;max-width:90vw;text-align:center}

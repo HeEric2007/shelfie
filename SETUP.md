@@ -19,13 +19,17 @@ eBay's API license limits how its data may be used, including for pricing tools.
 
 Sign-in uses Firebase's free Spark plan, which needs no card. This site uses the project `shelfie-e14d4f`.
 
-**After making the accounts you need, close sign-ups** so strangers can't use up the free quota: in the [Firebase console](https://console.firebase.google.com/project/shelfie-e14d4f/authentication/settings), open **Authentication > Settings > User actions** and turn off **Enable create (sign-up)**. Existing accounts keep working.
+Only people with an access code can store anything, which keeps strangers from using up the free quota. [firestore.rules](firestore.rules) enforces it, not just the app.
+
+- **Make a code:** sign in with the owner's account and open **Settings > Access codes**. Type a name, tap **Make code**, then **Share**. Each code works once.
+- **Remove someone:** tap **Remove** next to their name. They can't save or read online after that. What they already stored stays in the database until you delete `users/<their id>` in the [Firebase console](https://console.firebase.google.com/project/shelfie-e14d4f/firestore).
 
 To use your own project instead:
 
 1. Create one at <https://console.firebase.google.com>, with a Firestore database and a web app.
 2. Put its id in `.firebaserc`, and its `apiKey` and `projectId` in [docs/js/account-config.js](docs/js/account-config.js). Both are public identifiers, not secrets. [firestore.rules](firestore.rules) is what protects the data.
 3. Run `npx firebase-tools login`, then `npx firebase-tools deploy --only firestore:rules,auth`.
+4. Make the owner's code: in the Firestore console, add a collection `codes` with a document whose ID is 8 characters from A-Z and 2-9. Give it the fields `name` (string), `uid` (empty string), `owner` (boolean, true) and `made` (number, 0). Create your account with that code. Keep it private until you do.
 
 Leave both values in `account-config.js` empty to hide accounts.
 

@@ -1,10 +1,39 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // Only people who used an access code can store anything.
+    function member() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    // The person who runs the site. Their own code is marked as the owner's.
+    function owner() {
+      return member() && get(/databases/$(database)/documents/codes/$(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.code)).data.owner == true;
+    }
+
+    // One code per person. Using it writes the code and the membership together, so it only works once.
+    match /codes/{code} {
+      allow read: if owner();
+      allow create: if owner() && code.matches('^[A-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['name', 'uid', 'owner', 'made']) && request.resource.data.keys().hasAll(['name', 'uid', 'owner', 'made'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.uid == '' && request.resource.data.owner == false && request.resource.data.made is int;
+      allow update: if signedIn() && resource.data.uid == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/members/$(request.auth.uid)).data.code == code;
+      allow delete: if owner() && resource.data.owner == false;
+    }
+    match /members/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string && request.resource.data.code.matches('^[A-Z2-9]{8}$')
+        && get(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.uid == ''
+        && getAfter(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.uid == uid;
+      allow delete: if owner() && uid != request.auth.uid;
+    }
+
     // Each person can only reach their own shelf, and only save the kinds of data the app uses.
     // Anything not listed here is refused.
     match /users/{uid} {
-      function mine() { return request.auth != null && request.auth.uid == uid; }
+      function mine() { return member() && request.auth.uid == uid; }
       function fields(names) { return request.resource.data.keys().hasOnly(names) && request.resource.data.keys().hasAll(names); }
       function text(name, max) { return request.resource.data[name] is string && request.resource.data[name].size() <= max; }
 

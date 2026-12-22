@@ -20,7 +20,7 @@ Do this **before** you add any figures. Safari and the Home Screen app save sepa
 
 You don't need an account. Without one, your collection saves on your phone by itself.
 
-An account is optional. Without one, everything stays on your phone.
+With one, it's also stored online, so you can open it on another phone or computer. Accounts need an access code, and each code works once. Ask whoever runs the site for yours, then open **Settings**, tap **Create an account with a code**, and fill in the code, your email and a password of at least 8 characters.
 
 ## Add your figures
 

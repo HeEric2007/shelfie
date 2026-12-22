@@ -8,15 +8,17 @@ const AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts', TOKEN = 'http
 const DOCS = `projects/${config.projectId}/databases/(default)/documents`, STORE = 'https://firestore.googleapis.com/v1';
 const WORDS = {
   EMAIL_EXISTS: 'That email already has an account. Tap Sign in instead.', INVALID_LOGIN_CREDENTIALS: 'That email and password don’t match.', INVALID_PASSWORD: 'That email and password don’t match.', EMAIL_NOT_FOUND: 'That email and password don’t match.',
-  INVALID_EMAIL: 'That doesn’t look like an email address.', WEAK_PASSWORD: 'Use a password with at least 8 characters.', MISSING_PASSWORD: 'Type a password.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes.', ADMIN_ONLY_OPERATION: 'New accounts are switched off for this app.', OPERATION_NOT_ALLOWED: 'Email sign-in isn’t switched on in Firebase yet.',
+  INVALID_EMAIL: 'That doesn’t look like an email address.', WEAK_PASSWORD: 'Use a password with at least 8 characters.', MISSING_PASSWORD: 'Type a password.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes.', ADMIN_ONLY_OPERATION: 'New accounts are switched off for this app.', OPERATION_NOT_ALLOWED: 'Email sign-in isn’t switched on in Firebase yet.', USER_DISABLED: 'This account was switched off.',
+  BAD_CODE: 'That access code didn’t work. Check it, or ask for a new one. Each code works once.', NEEDS_CODE: 'This account needs an access code before it can save online.',
 };
 let me = null, token = null, until = 0;
+const fail = (code) => Object.assign(new Error(WORDS[code]), { code });
 export const user = () => me;
 export const load = async () => { me = available ? await db.getKV('account', null) : null; return me; };
 
 async function call(url, body, form) {
   let r;
-  try { r = await fetch(`${url}?key=${config.apiKey}`, { method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? new URLSearchParams(body) : JSON.stringify(body) }); } catch { throw new Error('No connection. Try again when you’re online.'); }
+  try { r = await fetch(`${url}?key=${config.apiKey}`, { method: 'POST', headers: { 'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? new URLSearchParams(body) : JSON.stringify(body), signal: AbortSignal.timeout(15000) }); } catch { throw new Error('Could not connect. Check your internet and try again.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const code = String(j.error?.message || '').split(' ')[0]; const e = new Error(WORDS[code] || `Sign-in problem (${code || r.status})`); e.code = code; throw e; }
   return j;
@@ -27,7 +29,40 @@ async function enter(kind, email, password) {
   await db.setKV('account', me);
 }
 export const signIn = (e, p) => enter('signInWithPassword', e, p);
-export const signUp = async (e, p) => { if (p.length < 8) throw new Error(WORDS.WEAK_PASSWORD); return enter('signUp', e, p); };
+// Codes are typed by hand, so spaces, dashes and small letters don't matter.
+export const tidy = (code) => String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const signUp = async (e, p, code) => {
+  if (p.length < 8) throw fail('WEAK_PASSWORD');
+  if (tidy(code).length !== 8) throw fail('BAD_CODE');
+  await enter('signUp', e, p);
+  try { await claim(code); } catch (err) {
+    // No code, no account: free the email again so another try works.
+    if (err.code === 'BAD_CODE') { await call(`${AUTH}:delete`, { idToken: token }); await forget(); }
+    throw err;
+  }
+};
+const forget = async () => { me = null; token = null; until = 0; await db.setKV('account', null); };
+const doc = (path) => `${DOCS}/${path}`;
+// Marks the code as used and this person as a member in one step. The database rules check both.
+export async function claim(code) {
+  code = tidy(code); if (!/^[A-Z2-9]{8}$/.test(code)) throw fail('BAD_CODE');
+  const writes = [{ update: { name: doc(`codes/${code}`), fields: { uid: { stringValue: me.uid } } }, updateMask: { fieldPaths: ['uid'] }, currentDocument: { exists: true } }, { update: { name: doc(`members/${me.uid}`), fields: { code: { stringValue: code } } }, currentDocument: { exists: false } }];
+  try { await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes }) }); } catch (e) { throw [400, 403, 404, 409].includes(e.status) ? fail('BAD_CODE') : e; }
+  me = { ...me, member: true }; await db.setKV('account', me);
+}
+/* Only the owner's account can do these. For everyone else the database refuses, and the app shows nothing. */
+export async function codes() {
+  try {
+    const r = await store(`${DOCS}/codes?pageSize=300`);
+    return (r?.documents || []).map((d) => ({ code: d.name.split('/').pop(), ...read(d) })).sort((a, b) => b.made - a.made);
+  } catch (e) { if (e.status === 403) return null; throw e; }
+}
+export async function newCode(name) {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => letters[n % 32]).join('');
+  await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ update: { name: doc(`codes/${code}`), fields: { name: { stringValue: name.slice(0, 60) }, uid: { stringValue: '' }, owner: { booleanValue: false }, made: { integerValue: String(Date.now()) } } }, currentDocument: { exists: false } }] }) });
+  return code;
+}
+export const revoke = ({ code, uid }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }] : []), { delete: doc(`codes/${code}`) }] }) });
 export const reset = (email) => call(`${AUTH}:sendOobCode`, { requestType: 'PASSWORD_RESET', email }).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
 async function bearer() {
   if (Date.now() < until) return token;
@@ -40,9 +75,9 @@ async function bearer() {
 }
 async function store(path, init = {}) {
   const auth = await bearer(); let r;
-  try { r = await fetch(`${STORE}/${path}`, { ...init, headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json' } }); } catch { throw new Error('No connection. Your changes are saved here and will sync later.'); }
+  try { r = await fetch(`${STORE}/${path}`, { ...init, headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(60000) }); } catch { throw new Error('No connection. Your changes are saved here and will sync later.'); }
   if (r.status === 404 && !init.method) return null;
-  if (!r.ok) throw new Error(r.status === 403 ? 'The account storage refused access. Check the Firestore rules.' : r.status === 429 ? 'The free daily limit was reached. It will sync tomorrow.' : `Sync problem (HTTP ${r.status})`);
+  if (!r.ok) throw Object.assign(new Error(r.status === 403 ? 'This account can’t save online right now.' : r.status === 429 ? 'The free daily limit was reached. It will sync tomorrow.' : `Sync problem (HTTP ${r.status})`), { status: r.status });
   return r.json();
 }
 const home = () => `${DOCS}/users/${me.uid}`;
@@ -69,7 +104,15 @@ let running = null, again = false;
 export function sync() {
   if (!me) return Promise.resolve(false);
   if (running) { again = true; return running; }
-  running = (async () => { try { let c = false; do { again = false; c = (await once()) || c; } while (again); return c; } finally { running = null; } })();
+  running = (async () => {
+    try {
+      if (!me.member) { const member = !!(await store(doc(`members/${me.uid}`))); me = { ...me, member }; await db.setKV('account', me); if (!member) throw fail('NEEDS_CODE'); }
+      let c = false; do { again = false; c = (await once()) || c; } while (again); return c;
+    } catch (e) {
+      if (e.status === 403 && me) { me = { ...me, member: false }; await db.setKV('account', me); throw fail('NEEDS_CODE'); } // access was taken away
+      throw e;
+    } finally { running = null; }
+  })();
   return running;
 }
 async function once() {
@@ -123,6 +166,7 @@ async function once() {
   return changed;
 }
 export async function signOut() {
+  if (!me.member) return forget(); // nothing was stored online, so everything stays on this device
   await sync(); // throws if it cannot upload, so nothing unsaved is cleared
   me = null; token = null; until = 0; await db.wipe();
 }
