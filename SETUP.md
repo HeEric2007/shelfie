@@ -39,5 +39,5 @@ Leave both values in `account-config.js` empty to hide accounts.
 npm start            # http://localhost:8080
 npm test
 npm run test:rules   # attacks the database rules in an emulator (needs Java 25+)
-npm install && npm run catalog   # pull new sets from the official sites
+npm install && npm run catalog   # pull new sets, cut out white backgrounds, make set pictures
 ```

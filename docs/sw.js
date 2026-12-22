@@ -6,7 +6,7 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => P
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const big = /\/vendor\/(ort|figures-)/.test(u.pathname);
+  const big = /\/vendor\/(ort|figures-)|\/img\//.test(u.pathname);
   e.respondWith((async () => {
     const c = await caches.open(big ? BIG : PAGES);
     if (big) { const hit = await c.match(e.request); if (hit) return hit; }

@@ -2,3 +2,6 @@ node_modules/
 .DS_Store
 .env
 docs/data/prices.json
+
+# copies iCloud makes when a folder syncs
+* [0-9].*

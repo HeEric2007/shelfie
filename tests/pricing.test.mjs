@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { storePrices, knownSets } from '../tools/store-prices.mjs';
 import { matches, summarize, valueOf, totalOf, costOf, searchText } from '../docs/js/pricing.js';
 const { series } = JSON.parse(readFileSync('docs/data/catalog.json'));
@@ -65,4 +65,9 @@ test('store price is the last resort, never for secrets', () => {
 test('store prices map to real sets, and a box of 12 becomes one figure', () => {
   for (const id of knownSets) assert.ok(S(id), id);
   assert.deepEqual(storePrices([{ handle: 'minifigure-flower-series-2019', variants: [{ price: '147.00' }] }, { handle: 'smiski_bed', variants: [{ price: '12.25' }, { price: '147.00' }] }, { handle: 'other', variants: [{ price: '5' }] }]), { 'sa-flower-series': 12.25, 'sm-bed-series': 12.25 });
+});
+test('every cut-out and set picture the app asks for is there', () => {
+  for (const s of series) {
+    for (const f of s.figs) if (f.cut) assert.ok(existsSync(`docs/img/figs/${f.id}.webp`), f.id);
+  }
 });

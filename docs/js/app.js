@@ -453,7 +453,7 @@ async function boot() {
   if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
   try {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
-    for (const s of catalog) for (const f of s.figs) { seriesOf.set(f.id, s); figOf.set(f.id, f); }
+    for (const s of catalog) for (const f of s.figs) { if (f.cut) f.img = `img/figs/${f.id}.webp`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
     await account.load(); await loadMine();
     if (items.length) await track();
     render(); runSync();
