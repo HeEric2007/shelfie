@@ -839,12 +839,18 @@ if (matchMedia('(pointer:coarse)').matches) {
   document.addEventListener('focusin', (e) => { if (types(e)) document.body.classList.add('typing'); });
   document.addEventListener('focusout', (e) => { if (types(e)) document.body.classList.remove('typing'); });
 }
-// Offers the tutorial once to someone who has just arrived, and each new version once to everyone else.
-async function greet() {
-  const quietHome = () => catalog.length && !sheet.open && ['', '#home'].includes(location.hash), fresh = () => !items.length && !account.user(); if (!quietHome()) return;
-  const first = fresh() && !await db.getKV('metHowTo', false); if (!first && await db.getKV('metNews', 0) >= howto.NEWS) return;
-  await new Promise((ok) => setTimeout(ok, 900)); if (!quietHome() || (first && !fresh())) return;
-  await db.setKV('metNews', howto.NEWS); if (first) await db.setKV('metHowTo', true); howto[first ? 'welcome' : 'news'](panel, sheet);
+// Offers the tutorial once to someone who has just arrived, and each new version once to everyone else. If something else is
+// going on, it waits for the next tab or the next time Shelfie is opened. It counts as seen when it's closed, not before.
+let greeting = 0, greeted = false;
+function greet() {
+  clearTimeout(greeting); if (greeted) return;
+  greeting = setTimeout(async () => {
+    const calmNow = () => !greeted && catalog.length && !document.hidden && quiet() && !$('#splash') && PULLS.includes((location.hash.slice(1) || 'home').split('/')[0]); if (!calmNow()) return;
+    const first = !items.length && !account.user() && !await db.getKV('metHowTo', false); if (!first && await db.getKV('metNews', 0) >= howto.NEWS) { greeted = true; return; }
+    if (!calmNow() || (first && !['', '#home'].includes(location.hash))) return;
+    greeted = true; howto[first ? 'welcome' : 'news'](panel, sheet);
+    sheet.addEventListener('close', () => { db.setKV('metNews', howto.NEWS); if (first) db.setKV('metHowTo', true); }, { once: true });
+  }, 900);
 }
 async function boot() {
   // Another site showing Shelfie inside its own page could trick someone into tapping things.
@@ -857,10 +863,10 @@ async function boot() {
     if (items.length) await track();
     render(); runSync();
     // Leaving the app right after a change sends it straight away, instead of the next time it's opened.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { runSync(); if (Date.now() - pricedAt > 36e5) freshPrices().then((is) => { if (is && quiet()) redraw(); }).catch(() => {}); } else if (pushTimer) sendNow(); }); addEventListener('online', runSync);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { runSync(); greet(); if (Date.now() - pricedAt > 36e5) freshPrices().then((is) => { if (is && quiet()) redraw(); }).catch(() => {}); } else if (pushTimer) sendNow(); }); addEventListener('online', runSync);
     setInterval(watchFriends, 20e3); pull({ allowed: (e) => quiet() && PULLS.includes((location.hash.slice(1) || 'home').split('/')[0]) && !e.closest?.('#tabs'), refresh });
     at = Math.max(0, ORDER.indexOf((location.hash.slice(1) || 'home').split('/')[0]));
-    addEventListener('hashchange', () => { close(); go(); });
+    addEventListener('hashchange', () => { close(); go(); greet(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
   curtain().then(greet);
   const sw = navigator.serviceWorker; if (!sw) return;
