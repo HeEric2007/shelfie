@@ -9,7 +9,10 @@ const PARTS = [
 ];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const FILE = 'video/how-to.mp4?v=2';
-const video = `<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"><track kind="captions" srclang="en" label="English" src="video/how-to.vtt"></video><div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#help" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
+// No <track> in here: with one, iPhones on iOS 27 refuse to play the video at all. The words are shown under it instead.
+const video = `<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"></video><p class="words" data-words hidden></p><div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#help" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
+const secs = (t) => t.split(':').reduce((a, n) => a * 60 + +n, 0);
+export const cues = (vtt) => [...vtt.replace(/\r/g, '').matchAll(/([\d:.]+) --> ([\d:.]+).*\n([^]*?)(?=\n\n|\s*$)/g)].map((m) => [secs(m[1]), secs(m[2]), m[3].trim().replace(/\n/g, ' ')]);
 let saved = ''; // the whole video, once it had to be downloaded
 function wire(root, from) {
   const v = root.querySelector('video'), sorry = root.querySelector('[data-novideo]'), wait = root.querySelector('[data-getting]');
@@ -18,10 +21,10 @@ function wire(root, from) {
   const why = [], note = (s) => { if (why.length < 6) why.push(s); }, said = () => (v.error ? `${v.error.code} ${v.error.message}`.trim() : `none, network ${v.networkState}`);
   const blocked = (e) => note(`blocked by ${e.effectiveDirective} (${e.blockedURI})`); document.addEventListener('securitypolicyviolation', blocked);
   const fail = () => {
-    sorry.hidden = false; v.hidden = true; root.querySelector('[data-safari]').hidden = !navigator.standalone;
+    sorry.hidden = false; v.hidden = words.hidden = true; root.querySelector('[data-safari]').hidden = !navigator.standalone;
     root.querySelector('[data-why]').textContent = `Details: ${why.join('; ')}; mp4 ${v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') || 'no'}; ${navigator.standalone ? 'app' : 'browser'}; ${(navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || []).join(' ')}`;
   };
-  // Some iPhones refuse to stream a video inside a Home Screen app. Then the whole file is downloaded and played from memory.
+  // If the phone can't stream the video, the whole file is downloaded and played from memory.
   const rescue = async () => {
     if (busy) return;
     if (v.src) { note(`copy: ${said()}`); fail(); return; }
@@ -34,6 +37,11 @@ function wire(root, from) {
   };
   const go = (at) => { if (at) { if (v.readyState) v.currentTime = at; else v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true }); } v.play().catch(() => {}); };
   v.querySelector('source').onerror = rescue; v.onerror = () => { at0 = v.currentTime || at0; rescue(); }; v.onplaying = () => { sorry.hidden = true; };
+  // What the voice is saying.
+  const words = root.querySelector('[data-words]'); let lines = null;
+  const say = () => { words.textContent = lines?.find(([a, b]) => v.currentTime >= a && v.currentTime < b)?.[2] || ''; };
+  v.addEventListener('play', () => { words.hidden = false; if (!lines) { lines = []; fetch('video/how-to.vtt').then((r) => (r.ok ? r.text() : '')).then((t) => { lines = cues(t); say(); }).catch(() => { lines = null; }); } });
+  v.addEventListener('timeupdate', say); v.addEventListener('seeked', say);
   // Starting has to happen right inside the tap, or iPhones refuse to play sound.
   const play = (at) => { if (at != null) at0 = at; if (busy) return; v.hidden = false; if (v.networkState === 3 || v.error) { why.length = 0; v.removeAttribute('src'); v.load(); } go(at); };
   root.querySelectorAll('[data-at]').forEach((b) => { b.onclick = () => { play(+b.dataset.at); v.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }; });
