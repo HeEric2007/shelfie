@@ -576,7 +576,7 @@ function framePhoto(box, img, w, h, max) {
   cv.onpointermove = (e) => { if (!last) return; const z = w / cv.getBoundingClientRect().width; x += (e.clientX - last[0]) * z; y += (e.clientY - last[1]) * z; last = [e.clientX, e.clientY]; draw(); };
   return () => { let q = 0.84, out; do { out = cv.toDataURL('image/jpeg', q); q -= 0.12; } while (out.length > max && q > 0.1); return out; };
 }
-const AVATARS = ['Peekaboo', 'Sleepyhead', 'Bunny', 'Strawberry', 'Frog', 'Bear', 'Kitty', 'Ghost', 'Mushroom', 'Moon', 'Cloud', 'Star']; // img/avatars/a1 to a12
+const AVATARS = ['Peekaboo', 'Sleepyhead', 'Bunny', 'Strawberry', 'Frog', 'Bear', 'Kitty', 'Ghost', 'Mushroom', 'Moon', 'Cloud', 'Star', 'Lion', 'Elephant', 'Chick', 'Apple', 'Grapes', 'Flower', 'Witch', 'Winter hat', 'Bookworm', 'Puppy', 'Panda', 'Ice cream']; // img/avatars/a1 to a24
 let nudged = false; // asked for a username this visit
 function editProfile(note = '') {
   const member = !!account.user()?.member, all = mineToPick().filter((id) => figOf.get(id).img); let avatar = prof.avatar, banner = prof.banner || 'b1', theme = prof.theme; const fresh = {}, gone = {}; // pictures chosen or removed but not saved yet

@@ -29,7 +29,7 @@ test('profiles are cleaned, empty or tampered', () => {
   for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, showFeed: true, bday: '', theme: '', updated: 0, bio: '', banner: '', pics: 0, extras: false });
   const p = cleanProfile({ name: 'x'.repeat(99), handle: '<b>', avatar: 'javascript:1', favs: ['__proto__', 'sm-a--b', 'sm-a--b', ...Array.from({ length: 9 }, (_, i) => `sa-a--${i}`)], showShelf: false });
   assert.equal(p.name.length, 30); assert.equal(p.handle, ''); assert.equal(p.avatar, ''); assert.equal(p.favs.length, 6); assert.equal(p.showShelf, false);
-  for (const [a, b] of [['a1', 'a1'], ['a12', 'a12'], ['a0', ''], ['a13', ''], ['a1/../x', '']]) assert.equal(cleanProfile({ avatar: a }).avatar, b);
+  for (const [a, b] of [['a1', 'a1'], ['a12', 'a12'], ['a0', ''], ['a25', ''], ['a1/../x', '']]) assert.equal(cleanProfile({ avatar: a }).avatar, b);
   const q = cleanProfile({ avatar: 'photo', bio: 'a\n'.repeat(200), banner: 'url(https://x)', pics: 'x' });
   for (const bad of ['02-30', '13-01', '1999-04-27', '4-27', 5, '__proto__']) assert.equal(cleanProfile({ bday: bad, theme: bad }).bday + cleanProfile({ bday: bad, theme: bad }).theme, '', String(bad));
   assert.equal(cleanProfile({ bday: '02-29' }).bday, '02-29'); assert.equal(cleanProfile({ theme: 'neon' }).theme, 'neon'); assert.equal(cleanProfile({ theme: 'constructor' }).theme, '');

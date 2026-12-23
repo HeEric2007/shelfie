@@ -1,14 +1,14 @@
 // Profiles and friends. Friends see a name, favorites and (if allowed) which figures someone has or wants.
 // Prices, notes and photos are never part of a profile. The database rules decide who can read what.
 import { store, doc, DOCS, read, user } from './sync.js';
-import { cleanPics, isBday, isAvatar, isTheme } from './db.js';
+import { cleanPics, isBday, isAvatar, isBanner, isTheme } from './db.js';
 
 export const FAVS = 6;
 export const handleOf = (s) => String(s).trim().toLowerCase().replace(/^@/, '');
 export const okHandle = (h) => typeof h === 'string' && /^[a-z0-9_]{3,20}$/.test(h);
 const list = (s) => { try { const l = JSON.parse(s); return Array.isArray(l) ? l.filter((x) => typeof x === 'string' && /^s[am]-[a-z0-9-]{1,120}$/.test(x)) : []; } catch { return []; } };
 // Everything that arrives from another person goes through here.
-const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: d.avatar === 'photo' || isAvatar(d.avatar) ? d.avatar : list(JSON.stringify([d.avatar]))[0] || '', bio: String(d.bio || '').slice(0, 160), banner: /^(b([1-9]|1[0-6])|photo)$/.test(d.banner) ? d.banner : '', pics: Number(d.pics) || 0, favs: [...new Set(list(d.favs))].filter((id, _, l, on = d.shelf ? list(d.shelf) : null) => !on || on.includes(id)).slice(0, FAVS), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, wish: d.wish ? [...new Set(list(d.wish))] : null, count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, feed: d.feed !== false, bday: isBday(d.bday) ? d.bday : '', theme: isTheme(d.theme) ? d.theme : '', raw: [d.shelf || '', d.wish || '', d.count] });
+const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: d.avatar === 'photo' || isAvatar(d.avatar) ? d.avatar : list(JSON.stringify([d.avatar]))[0] || '', bio: String(d.bio || '').slice(0, 160), banner: isBanner(d.banner) || d.banner === 'photo' ? d.banner : '', pics: Number(d.pics) || 0, favs: [...new Set(list(d.favs))].filter((id, _, l, on = d.shelf ? list(d.shelf) : null) => !on || on.includes(id)).slice(0, FAVS), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, wish: d.wish ? [...new Set(list(d.wish))] : null, count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, feed: d.feed !== false, bday: isBday(d.bday) ? d.bday : '', theme: isTheme(d.theme) ? d.theme : '', raw: [d.shelf || '', d.wish || '', d.count] });
 export const commit = (writes) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
 export const put = (path, f, more) => ({ update: { name: doc(path), fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Array.isArray(v) ? { arrayValue: { values: v.map((x) => ({ stringValue: x })) } } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v }])) }, ...more });
 

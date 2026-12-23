@@ -99,7 +99,7 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     // Bio, profile picture and banner
     const now2 = (await (await fetch(`http://${host}/v1/${root}/profiles/amy`, { headers: { Authorization: 'Bearer owner' } })).json()).fields, stay = { handleAt: now2.handleAt };
     assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, bio: s('hi'), banner: s('photo'), pics: n(3), feed: b(false), bday: s('04-27'), theme: s('neon') })), 200, 'a bio and banner');
-    for (const bad of [{ bio: s('x'.repeat(161)) }, { bio: n(1) }, { banner: s('https://example.com/a.jpg') }, { banner: s('b17') }, { banner: s('b0') }, { pics: s('3') }, { feed: s('yes') }, { bday: s('13-01') }, { bday: s('1999-04-27') }, { bday: s('04-32') }, { theme: s('<b>') }, { theme: n(1) }]) assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, ...bad })), 403, JSON.stringify(bad).slice(0, 60));
+    for (const bad of [{ bio: s('x'.repeat(161)) }, { bio: n(1) }, { banner: s('https://example.com/a.jpg') }, { banner: s('b33') }, { banner: s('b0') }, { pics: s('3') }, { feed: s('yes') }, { bday: s('13-01') }, { bday: s('1999-04-27') }, { bday: s('04-32') }, { theme: s('<b>') }, { theme: n(1) }]) assert.equal(await call('amy', 'PATCH', 'profiles/amy', prof(now2.handle.stringValue, { ...stay, ...bad })), 403, JSON.stringify(bad).slice(0, 60));
     const jpg = (len) => s(`data:image/jpeg;base64,${'A'.repeat(len)}`), pics = (photo, banner = s('')) => ({ photo, banner, v: n(3) });
     assert.equal(await call('amy', 'PATCH', 'pics/amy', pics(jpg(59000), jpg(149000))), 200, 'the largest pictures the app makes');
     for (const bad of [pics(jpg(60000)), pics(s(''), jpg(150000)), pics(s('https://example.com/a.jpg')), pics(s('data:image/svg+xml;base64,AAAA')), pics(s('data:image/jpeg;base64,AA"onerror=')), { photo: s(''), banner: s('') }, { ...pics(s('')), extra: s('') }]) assert.equal(await call('amy', 'PATCH', 'pics/amy', bad), 403);
@@ -137,7 +137,7 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
   });
   await t.test('someone can delete everything of theirs, but only for good', async () => {
     await admin('codes/LEAVELVE', code('liz')); await admin('members/liz', { code: s('LEAVELVE') });
-    assert.equal(await commit('liz', [keep('liz', 'liz_1', true, { banner: s('b16') }), set('handles/liz_1', { uid: s('liz') }, false)]), 200, 'the newest banner'); assert.equal(await call('liz', 'PATCH', 'users/liz/items/a-1', item), 200);
+    assert.equal(await commit('liz', [keep('liz', 'liz_1', true, { banner: s('b32') }), set('handles/liz_1', { uid: s('liz') }, false)]), 200, 'the newest banner'); assert.equal(await call('liz', 'PATCH', 'users/liz/items/a-1', item), 200);
     assert.notEqual(await commit('liz', [del('profiles/liz'), del('handles/liz_1')]), 200, 'only the profile');
     for (const w of ['amy', 'eve']) assert.notEqual(await commit(w, [del('members/liz')]), 200, `${w} throwing liz out`);
     assert.notEqual(await commit('boss', [del('members/boss')]), 200, 'the owner cannot lock everyone out');
