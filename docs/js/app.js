@@ -760,7 +760,7 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');

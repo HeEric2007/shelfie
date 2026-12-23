@@ -75,6 +75,7 @@ To add a friend, you both need an account. In **Profile**, tap the **Friends** b
 - **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
 - **Taste match:** a friend's profile shows how alike your collections are.
 - **Shared shelves:** start a shelf with up to eight people, and each of you puts up figures from your own collection. Add notes, stickers made from your photos, and **Wanted** spots for figures you hope someone finds. Tap **Arrange** to move, resize or tilt things. Everyone has to accept the invite, and only the people in it can see it.
+- **Finish a set together:** on a shared shelf, tap **Pick a set**. Everyone who joins in shares which figures they have from that set, so you can see who has which one and what's still missing. It updates as you find more, and you can stop any time.
 - **Group shelf:** see what you and your friends have together, who has what, and which figures nobody has found yet.
 - **Birthdays:** add yours in **Edit profile** and friends get a reminder two weeks before. It's only a month and day, never a year.
 - **Badges:** earn them as your shelf grows. These work without an account.

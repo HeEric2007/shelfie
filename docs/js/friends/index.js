@@ -22,7 +22,8 @@ export const news = () => all.reduce((n, f) => n + (f.news?.() || 0), 0);
 export const groupPage = group.full;
 // A shared shelf, or a gift swap when the address says so.
 const swapOf = (id) => id.startsWith('swap-') && id.slice(5);
-export const roomPage = (el, id) => (swapOf(id) ? swap.full(el, swapOf(id)) : room.full(el, id));
+// Opening one again shows what is already here, then looks for anything new right away.
+export const roomPage = (el, id, stay) => { const again = !swapOf(id) && stay !== true && room.known(id); if (swapOf(id)) swap.full(el, swapOf(id)); else room.full(el, id); if (again) room.watch(id).catch(() => {}); };
 export const watchRoom = (id) => (swapOf(id) ? swap.watch(swapOf(id)) : room.watch(id));
 export const leaveRooms = async () => { await room.leaveAll(); await swap.leaveAll(); };
 export const reset = () => { for (const f of [room, feed, talk, swap]) f.reset(); };

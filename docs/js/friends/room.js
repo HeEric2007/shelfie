@@ -8,6 +8,7 @@ import { commit, put, find } from '../social.js';
 import { ask } from '../pop.js';
 import { app, first, friendList, list, meFirst, on, uid } from './core.js';
 import { makeSticker, PACK } from './sticker.js';
+import * as goal from './goal.js';
 
 const MAX = 8, EACH = 40, ROW = 400, LEAST = 3, MOST = 20;
 const R = { groups: null, things: new Map(), at: 0 };
@@ -15,7 +16,7 @@ const isGroup = (id) => typeof id === 'string' && /^[a-z0-9]{12,24}$/.test(id), 
 const whole = (n, lo, hi, d) => (Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : d);
 // Everything that arrives from another person goes through these.
 const cleanGroup = (d) => { const f = read(d); return { id: d.name.split('/').pop(), name: String(f.name || 'Our shelf').slice(0, 40), look: db.isTheme(f.look) ? f.look : '', banner: db.isBanner(f.banner) ? f.banner : 'b1', by: String(f.by || ''), people: people(d, 'people'), invited: people(d, 'invited') }; };
-const okThing = { who: (v) => v.length <= 30, fig: (v) => app.figOf.has(v), want: (v) => app.figOf.has(v), note: (v) => !!v.trim() && v.length <= 90, pack: (v) => Object.hasOwn(PACK, v), pic: (v) => v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) };
+const okThing = { who: (v) => v.length <= 30, part: (v) => goal.okPart(v), fig: (v) => app.figOf.has(v), want: (v) => app.figOf.has(v), note: (v) => !!v.trim() && v.length <= 90, pack: (v) => Object.hasOwn(PACK, v), pic: (v) => v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) };
 const cleanThing = (d) => { const f = read(d); return { id: d.name.split('/').pop(), by: String(f.by || ''), k: f.k, v: String(f.v || ''), x: whole(f.x, 0, 1000, 500), y: whole(f.y, 0, 9000, ROW), turn: whole(f.turn, -180, 180, 0), size: whole(f.size, 40, 250, 100), t: Number(f.t) || 0 }; };
 const good = (x) => Object.hasOwn(okThing, x.k) && okThing[x.k](x.v);
 const rows = async (field) => (await find.raw('groups', field, 'ARRAY_CONTAINS', uid())).map(cleanGroup).filter((g) => isGroup(g.id));
@@ -37,7 +38,8 @@ const gone = (l) => l.filter((x) => x.k === 'fig' && x.by === uid() && !app.owne
 let had = null;
 async function tidy() {
   const now = JSON.stringify([...new Set(app.items.map((i) => i.figId))].sort()); if (had === now) return; had = now;
-  for (const g of mineIn()) { const l = gone(await load(g.id)); if (l.length) await drop(g.id, l); }
+  for (const g of mineIn()) { const l = await load(g.id), out = gone(l), old = goal.stale(l); if (out.length) await drop(g.id, out);
+    if (old.length) { edits++; await commit(old.map(({ x, v }) => put(`groups/${g.id}/things/${x.id}`, { v }, { updateMask: { fieldPaths: ['v'] }, currentDocument: { exists: true } }))); R.things.set(g.id, R.things.get(g.id).map((x) => { const n = old.find((o) => o.x.id === x.id); return n ? { ...x, v: n.v } : x; })); edits++; } }
 }
 async function drop(id, l) { edits++; for (let i = 0; i < l.length; i += 9) await commit(l.slice(i, i + 9).map((x) => ({ delete: doc(`groups/${id}/things/${x.id}`) }))); R.things.set(id, (R.things.get(id) || []).filter((x) => !l.some((y) => y.id === x.id))); edits++; }
 export const news = () => asked().length;
@@ -114,15 +116,16 @@ export function full(el, id) {
   if (!g) { el.innerHTML = `<a class="back" href="#friends">‹ Friends</a><p>${R.groups ? 'This shelf isn’t available. You may need to accept the invite first.' : 'Loading…'}</p>`; if (!R.groups) sync().then(() => { R.groups ??= []; if (location.hash === `#friends/${id}`) app.render(true); }).catch((e) => { const p = $('p', el); if (p) p.textContent = e.message; }); return; }
   const l = R.things.get(id); if (!l) load(id).then(() => { if (location.hash === `#friends/${id}`) app.render(true); }).catch((e) => app.toast(e.message));
   else if (l && !l.some((x) => x.k === 'who' && x.by === uid())) signIn(g).catch(() => {});
-  const all = (l || []).filter((x) => x.k !== 'who'), n = all.filter((x) => x.k === 'fig').length;
+  const all = (l || []).filter((x) => x.k !== 'who' && x.k !== 'part'), n = all.filter((x) => x.k === 'fig').length;
   el.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top"><div class="cover ${g.banner}"></div></div><div class="roomhead"><div><h1>${app.esc(g.name)}</h1><p class="soft small">${list(meFirst(g.people).map(byName))}${g.invited.length ? `, ${g.invited.length} invited` : ''}</p></div>${faces(g.people)}</div>
     <div class="row roomacts">${view.edit ? '<button type="button" class="btn" data-done>Done</button>' : '<button type="button" class="btn" data-addto>Add to it</button><button type="button" class="btn alt" data-arrange>Arrange</button>'}<button type="button" class="btn alt" data-rset>Settings</button></div>
     ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it to resize, tilt or remove it.</p>' : ''}
-    <div class="room look ${g.look ? `look-${g.look}` : ''} ${view.edit ? 'editing' : ''}">${Array.from({ length: height(all) }, () => '<div class="board"></div>').join('')}${[...all].sort((a, b) => stands(b) - stands(a) || a.t - b.t).map((x) => `<button type="button" class="thing is-${x.k}" data-thing="${app.esc(x.id)}" aria-label="${label(x)}">${inner(x)}</button>`).join('')}${l && !all.length ? '<p class="empty">Nothing here yet.<br>Tap <b>Add to it</b> to put up the first figure.</p>' : ''}</div>
-    <div id="tools"></div><p class="soft small" style="margin-top:14px">${l ? `${n} figure${n === 1 ? '' : 's'} on this shelf. ` : ''}Only the people in it can see it.</p>`;
+    <div class="room look ${g.look ? `look-${g.look}` : ''} ${view.edit ? 'editing' : ''}">${Array.from({ length: height(all) }, () => '<div class="board"></div>').join('')}${[...all].sort((a, b) => stands(b) - stands(a) || a.t - b.t).map((x) => `<button type="button" class="thing is-${x.k}" data-thing="${app.esc(x.id)}" aria-label="${label(x)}">${inner(x)}</button>`).join('')}${l && !all.length ? '<p class="empty"><span>Nothing here yet.<br>Tap <b>Add to it</b> to put up the first figure.</span></p>' : ''}</div>
+    <div id="tools"></div><p class="soft small" style="margin-top:14px">${l ? `${n} figure${n === 1 ? '' : 's'} on this shelf. ` : ''}Only the people in it can see it.</p>${l && !view.edit ? goal.section(g, l, { name: byName, faces }) : ''}`;
   const room = $('.room', el), els = new Map([...el.querySelectorAll('[data-thing]')].map((b) => [b, all.find((x) => x.id === b.dataset.thing)])); for (const [b, x] of els) put2(b, x);
   on(el, '[data-arrange]', () => { view.edit = true; app.render(true); }); on(el, '[data-done]', () => { view.edit = false; view.pick = ''; app.render(true); });
   on(el, '[data-rset]', () => settings(g)); on(el, '[data-addto]', () => adding(g));
+  if (l && !view.edit) goal.wire(el, g, l, { name: byName, place, drop, again: () => app.render(true) });
   if (view.edit) { moving(g, room, els); tools(g, els); } else for (const [b, x] of els) b.onclick = () => about(g, x);
 }
 const keep = (g, x) => { const f = { x: x.x, y: x.y, turn: x.turn, size: x.size }; busy++; saving = saving.then(() => commit([put(`groups/${g.id}/things/${x.id}`, f, { updateMask: { fieldPaths: Object.keys(f) }, currentDocument: { exists: true } })])).catch((e) => app.toast(e.message)).finally(() => { busy--; }); return saving; };
@@ -167,7 +170,7 @@ async function place(g, k, v, at) {
   edits++;
   const l = await load(g.id), used = new Set(l.filter((x) => x.by === uid()).map((x) => Number(x.id.split('_')[1]))), n = Array.from({ length: EACH }, (_, i) => i).find((i) => !used.has(i));
   if (n === undefined) throw new Error(`You can put up ${EACH} things on one shelf. Take something off first.`);
-  const x = { id: `${uid()}_${n}`, by: uid(), k, v, turn: k === 'fig' || k === 'want' || k === 'who' ? 0 : Math.floor(Math.random() * 17) - 8, size: 100, ...(at ? { x: at.x, y: at.y, size: at.size } : spot(l, k)), t: Date.now() }, { id, ...f } = x;
+  const x = { id: `${uid()}_${n}`, by: uid(), k, v, turn: k === 'fig' || k === 'want' || k === 'who' || k === 'part' ? 0 : Math.floor(Math.random() * 17) - 8, size: 100, ...(at ? { x: at.x, y: at.y, size: at.size } : spot(l, k)), t: Date.now() }, { id, ...f } = x;
   await commit([put(`groups/${g.id}/things/${id}`, f, { currentDocument: { exists: false } })]); R.things.set(g.id, [...(R.things.get(g.id) || []), x]); edits++;
 }
 function adding(g) {
@@ -185,6 +188,7 @@ function adding(g) {
   app.panel('Add to the shelf', `<div class="seg four" role="group" aria-label="What to add">${tabs.map(([k, n]) => `<button type="button" data-atab="${k}" aria-pressed="false">${n}</button>`).join('')}</div><div id="addbox"></div>`);
   sheet().querySelectorAll('[data-atab]').forEach((b) => { b.onclick = () => { tab = b.dataset.atab; draw(); }; }); draw();
 }
+export const known = (id) => R.things.has(id);
 // While the shelf is open it follows what the others do, but never while something is being moved.
 export async function watch(id) {
   if (!isGroup(id) || busy || document.hidden) return; const now = () => JSON.stringify([R.groups, R.things.get(id)]), before = now(), at = edits, still = () => !busy && at === edits; await again();

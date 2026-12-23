@@ -154,16 +154,20 @@ service cloud.firestore {
         function inside() { return member() && me() in group().people; }
         function spot() { return request.resource.data.x is int && request.resource.data.x >= 0 && request.resource.data.x <= 1000 && request.resource.data.y is int && request.resource.data.y >= 0 && request.resource.data.y <= 9000
           && request.resource.data.turn is int && request.resource.data.turn >= -180 && request.resource.data.turn <= 180 && request.resource.data.size is int && request.resource.data.size >= 40 && request.resource.data.size <= 250; }
+        function part() { return short('v', 3000) && request.resource.data.v.matches('^s[am]-[a-z0-9-]{1,120}:[a-z0-9,-]*$'); }
         allow read: if inside();
         allow create: if inside() && id.matches('^[A-Za-z0-9]{1,128}_([0-9]|[1-3][0-9])$') && id.split('_')[0] == me() && exactly(['by', 'k', 'v', 'x', 'y', 'turn', 'size', 't']) && spot()
           && request.resource.data.by == me() && request.resource.data.t is int
           && (request.resource.data.k in ['fig', 'want'] && short('v', 130) && request.resource.data.v.matches('^s[am]-[a-z0-9-]{1,120}$')
             || request.resource.data.k == 'who' && short('v', 30) // the name the others see
+            || request.resource.data.k == 'part' && part() // which figures of one set I have, for finishing it together
             || request.resource.data.k == 'note' && short('v', 90)
             || request.resource.data.k == 'pack' && request.resource.data.v.matches('^s[1-9][0-9]?$')
             || request.resource.data.k == 'pic' && short('v', 60000) && request.resource.data.v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
         // Anyone in the group can move things around. What a thing is, and whose, never changes.
-        allow update: if inside() && spot() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'turn', 'size']);
+        allow update: if inside() && spot() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'turn', 'size'])
+          // Which figures I have from a shared set changes as I find more. Only I can say so, and it stays the same set.
+          || inside() && resource.data.k == 'part' && resource.data.by == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v']) && part() && request.resource.data.v.split(':')[0] == resource.data.v.split(':')[0];
         // Your own things, or anything if you started the group. A wanted spot can be cleared by whoever fills it.
         allow delete: if inside() && (resource.data.by == me() || group().by == me() || resource.data.k == 'want') || owner();
       }
