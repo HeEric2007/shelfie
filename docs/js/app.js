@@ -92,17 +92,19 @@ function setCat(c) { ui.cat = c; db.setKV('home', c).catch(() => {}); setTheme()
 // Keeps the 3D canvas in place so the figure can animate through the switch.
 function flipHome() { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); entrance(); }
 // Letters carry built-in space on their left that grows with size, so big and small lines look
-// misaligned. This shifts each line by its own first letter so the ink starts on one edge.
+// misaligned. This shifts each line by its own first letter, so they all look like they start on one edge.
+// A thin tip, like the top of a Y, may stick out a little: the edge is where a letter has some body.
 function inkAlign() {
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), k = 4, pad = 20;
   c.width = 400; c.height = 480;
   for (const e of document.querySelectorAll('.logo, #view > h1, .say .line, .say p')) {
     if (innerWidth < 860 && e.matches('.word')) { e.style.marginLeft = ''; continue; } // same line as the first word
-    // Draws the first letter and finds its first dark column. Browsers disagree on the built-in measurements.
-    const f = getComputedStyle(e); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 400, 480); g.setTransform(k, 0, 0, k, pad, 0);
+    // Draws the first letter and finds the first dark column. In big text, a thin tip is let out by up to 4% of the size. Browsers disagree on the built-in measurements.
+    const f = getComputedStyle(e), size = parseFloat(f.fontSize); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 400, 480); g.setTransform(k, 0, 0, k, pad, 0);
     g.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`; g.fillText(e.textContent[0], 0, 90);
-    const d = g.getImageData(0, 0, 400, 480).data; let x = 0;
-    scan: for (; x < 400; x++) for (let y = 0; y < 480; y++) if (d[(y * 400 + x) * 4 + 3] > 127) break scan;
+    const d = g.getImageData(0, 0, 400, 480).data, on = (x, y) => d[(y * 400 + x) * 4 + 3] > 127; let tall = 0, tip = -1, x = 0;
+    for (let y = 0; y < 480; y++) for (let i = 0; i < 400; i++) if (on(i, y)) { tall++; break; }
+    for (; x < 400; x++) { let n = 0; for (let y = 0; y < 480; y++) if (on(x, y)) n++; if (n && tip < 0) tip = x; if (n && (size < 25 || n >= tall / 5 || x - tip >= size * k * 0.04)) break; }
     e.style.marginLeft = x < 400 ? `${((pad - x) / k).toFixed(2)}px` : '';
   }
 }
