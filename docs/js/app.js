@@ -6,6 +6,7 @@ import { reorder } from './reorder.js';
 import { match, warm } from './scan.js';
 import * as howto from './howto.js';
 import { picks } from './pick.js';
+import { ask } from './pop.js';
 import * as fr from './friends/core.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -262,7 +263,7 @@ async function openSheet({ item, figId, photo, custom }) {
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
-  $('#del')?.addEventListener('click', async () => { if (!confirm(`Remove ${nameOf(i)} from your collection? Its photo and notes will be deleted too.`)) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
+  $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
 }
 // Adds one without opening its form. Returns whether that finished the set.
 async function quickAdd(id) {
@@ -485,7 +486,7 @@ function friendPage(uid) {
     ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A check mark means you have it too.', themed(p)) : ''}
     <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;
   features.wire(view, p);
-  $('#bye').onclick = async () => { if (!confirm(`Remove ${p.name}? You won’t see each other’s profiles any more.`)) return; try { await social.unlink(l, await fr.traces(uid)); people.delete(uid); await loadFriends(); await fr.load(friends); dot(); toast('Friend removed'); location.hash = '#friends'; } catch (e) { toast(e.message); } };
+  $('#bye').onclick = async () => { if (!await ask(`Remove ${p.name}?`, 'You won’t see each other’s profiles anymore.', 'Remove friend')) return; try { await social.unlink(l, await fr.traces(uid)); people.delete(uid); await loadFriends(); await fr.load(friends); dot(); toast('Friend removed'); location.hash = '#friends'; } catch (e) { toast(e.message); } };
 }
 // Opens anything in the pull-down sheet.
 function panel(title, html) {
@@ -612,7 +613,7 @@ function wireAccount() {
   }
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
-    if (!confirm(account.user().member === false ? 'Sign out? Your collection stays on this phone.' : 'Sign out? Your collection stays in your account and is removed from this device.')) return;
+    if (!await ask('Sign out?', account.user().member === false ? 'Your collection stays on this phone.' : 'Your collection stays in your account and is removed from this device.', 'Sign out')) return;
     try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
@@ -651,7 +652,7 @@ async function codesCard() {
     }; });
     el.querySelectorAll('[data-revoke]').forEach((b) => { b.onclick = async () => {
       const c = codeList.find((x) => x.code === b.dataset.revoke);
-      if (!confirm(c.uid ? `Remove ${c.name}? They can’t save online any more. What’s on their phone stays there.` : `Delete the code for ${c.name}?`)) return;
+      if (!await ask(c.uid ? `Remove ${c.name}?` : `Delete the code for ${c.name}?`, c.uid ? 'They can’t save online anymore. What’s on their phone stays there.' : 'Nobody can make an account with it after this.', c.uid ? 'Remove' : 'Delete code')) return;
       b.disabled = true; try { await account.revoke(c); codeList = await listCodes(); draw(); toast(c.uid ? 'Removed' : 'Code deleted'); } catch (err) { b.disabled = false; oops(err); }
     }; });
   };
