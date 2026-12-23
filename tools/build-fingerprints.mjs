@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import * as ort from 'onnxruntime-node';
 
-const MODELS = [['figures-v1.onnx', 'fingerprints.bin', 168], ['figures-v2.onnx', 'fingerprints-2.bin', 224]];
+const MODELS = [['figures-v3.onnx', 'fingerprints.bin', 168], ['figures-v2.onnx', 'fingerprints-2.bin', 224]];
 const DIM = 256, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 const catalog = JSON.parse(await readFile('docs/data/catalog.json', 'utf8'));
 const old = JSON.parse(await readFile('docs/data/fingerprints.json', 'utf8'));

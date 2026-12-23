@@ -22,7 +22,7 @@ async function install() {
 }
 self.addEventListener('install', (e) => e.waitUntil(install().then(() => self.skipWaiting())));
 // Other sites on the same github.io address share this storage, so only Shelfie's own old copies are cleared.
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => /^(pages|scanner)-(v\d+|local|[0-9a-f]{12})$/.test(x) && x !== PAGES && x !== BIG).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => /^(pages|scanner)-(v\d+|local|[0-9a-f]{12})$/.test(x) && x !== PAGES && x !== BIG).map((x) => caches.delete(x)))).then(() => caches.open(BIG)).then((c) => c.delete(here('vendor/figures-v1.onnx'))).then(() => self.clients.claim()))); // that one was replaced by v3
 
 // A redone picture has a new ?number, and takes the place of the old one.
 const keep = async (e, name, opts) => {

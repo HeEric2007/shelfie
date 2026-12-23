@@ -3,7 +3,7 @@ import * as account from './sync.js';
 import * as social from './social.js';
 import { burst } from './confetti.js';
 import { reorder } from './reorder.js';
-import { match, warm } from './scan.js';
+import { find, match, warm } from './scan.js';
 import * as howto from './howto.js';
 import { picks } from './pick.js';
 import { ask } from './pop.js';
@@ -354,7 +354,7 @@ function shrink(src) {
 function scan() {
   view.innerHTML = `<h1>Scan a figure</h1>
     <div class="finderview" aria-hidden="true"><i></i><i></i><i></i><i></i>${pic(catalog.find((s) => s.id === (ui.cat === 'sonny' ? 'sa-animal-series-1' : 'sm-yoga-series'))?.figs[0].img)}<b></b></div>
-    <p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p>
+    <p>Smiski or Sonny Angel, it works out which. Get it facing you, in good light. The frame finds it for you.</p>
     <div class="row"><label class="btn">Take a photo<input class="sr" type="file" accept="image/*" capture="environment" data-shot></label><label class="btn alt" style="background:var(--card)">Choose a photo<input class="sr" type="file" accept="image/*" data-shot></label></div>
     <p class="small soft tip">Matching happens on your phone. The first scan downloads about 60 MB, so use Wi-Fi.</p>
     ${finder('No photo? Search by name', 'Type what it is, like “rabbit” or “apple”, or the name of its set.')}<p class="small"><a href="#sets">Or browse all the sets</a></p>`;
@@ -366,12 +366,12 @@ function crop(img) {
   view.innerHTML = `<h1>Fit the figure in the frame</h1><div class="stage" id="stage"><canvas></canvas></div>
     <label style="margin-top:12px">Zoom<input type="range" id="zoom" min="0" max="100" value="0"></label>
     <div class="row"><button class="btn alt" style="background:var(--card)" id="back">Different photo</button><button class="btn" id="go">Find it</button></div><p id="stat" class="soft" role="status" style="margin-top:12px"></p>`;
-  inkAlign(); warm();
+  inkAlign();
   const stage = $('#stage'), cv = $('canvas', stage), g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
   const W = stage.clientWidth, H = stage.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
   const fh = Math.min(H - 36, (W - 36) / ratio), fw = fh * ratio, fx = (W - fw) / 2, fy = (H - fh) / 2;
   const iw = img.naturalWidth, ih = img.naturalHeight, min = Math.min(fw / iw, fh / ih), max = min * 12;
-  let k = Math.max(fw / iw, fh / ih), x = W / 2 - (iw * k) / 2, y = H / 2 - (ih * k) / 2;
+  let touched = false, moving = 0, k = Math.max(fw / iw, fh / ih), x = W / 2 - (iw * k) / 2, y = H / 2 - (ih * k) / 2;
   const zoomTo = (n, cx = W / 2, cy = H / 2) => { n = Math.min(max, Math.max(min, n)); x = cx - ((cx - x) / k) * n; y = cy - ((cy - y) / k) * n; k = n; draw(); };
   function draw() {
     x = Math.min(fx + fw - 30, Math.max(fx + 30 - iw * k, x)); y = Math.min(fy + fh - 30, Math.max(fy + 30 - ih * k, y));
@@ -381,10 +381,24 @@ function crop(img) {
     $('#zoom').value = (Math.log(k / min) / Math.log(max / min)) * 100;
   }
   draw();
-  $('#zoom').oninput = (e) => zoomTo(min * (max / min) ** (e.target.value / 100));
-  const pts = new Map(); let gap = 0;
-  stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
-  stage.onpointerup = stage.onpointercancel = (e) => { pts.delete(e.pointerId); gap = 0; };
+  // Puts a piece of the photo in the frame, in one smooth move.
+  const show = ([bx, by, bw, bh]) => {
+    const to = Math.min(max, Math.max(min, fh / bh)), from = k, sx = (W / 2 - x) / k, sy = (H / 2 - y) / k, tx = bx + bw / 2, ty = by + bh / 2, t0 = performance.now(), run = ++moving;
+    (function step() { if (run !== moving || !stage.isConnected) return; const t = calm.matches ? 1 : Math.min(1, (performance.now() - t0) / 420), e = 1 - (1 - t) ** 3; k = from * (to / from) ** e; x = W / 2 - (sx + (tx - sx) * e) * k; y = H / 2 - (sy + (ty - sy) * e) * k; draw(); if (t < 1) requestAnimationFrame(step); })();
+  };
+  // The scanner frames the figure by itself, unless a hand got there first. It is a help, so nothing happens if it can't.
+  const say = (t) => { const s = $('#stat'); if (s && !$('#go').disabled) s.textContent = t; }, HINT = 'Not this one? Tap the right figure, or move the photo yourself.';
+  let framed = false; say('Finding the figure…'); warm((p) => { if (!framed && stage.isConnected) $('#stat').textContent = (p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Finding the figure…'); });
+  const framing = find(img, [0, 0, iw, ih]).then((b) => { framed = true; if (!stage.isConnected) return; if (b && !touched) { show(b); say(HINT); } else say(''); }).catch(() => { framed = true; say(''); });
+  const tapped = async (cx, cy) => {
+    const r = stage.getBoundingClientRect(), x0 = Math.max(0, -x / k), y0 = Math.max(0, -y / k), x1 = Math.min(iw, (W - x) / k), y1 = Math.min(ih, (H - y) / k), px = (cx - r.left - x) / k, py = (cy - r.top - y) / k, run = moving;
+    if (px < x0 || px > x1 || py < y0 || py > y1) return;
+    try { const b = await find(img, [x0, y0, x1 - x0, y1 - y0], [px, py], 0.07); if (stage.isConnected && run === moving && b && px > b[0] && px < b[0] + b[2] && py > b[1] && py < b[1] + b[3]) { show(b); say(HINT); } } catch { /* the photo stays where it is */ }
+  };
+  $('#zoom').oninput = (e) => (touched = true, moving++, zoomTo(min * (max / min) ** (e.target.value / 100)));
+  const pts = new Map(); let gap = 0, tap = null;
+  stage.onpointerdown = (e) => { touched = true; moving++; tap = pts.size ? null : [e.clientX, e.clientY, performance.now()]; stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; };
+  stage.onpointerup = stage.onpointercancel = (e) => { pts.delete(e.pointerId); gap = 0; if (tap && e.type === 'pointerup' && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 8 && performance.now() - tap[2] < 500) tapped(e.clientX, e.clientY); tap = null; };
   stage.onpointermove = (e) => {
     const o = pts.get(e.pointerId); if (!o) return;
     if (pts.size === 1) { x += e.clientX - o[0]; y += e.clientY - o[1]; }
@@ -392,12 +406,13 @@ function crop(img) {
     if (pts.size === 2) { const [a, b] = [...pts.values()], r = stage.getBoundingClientRect(), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoomTo(k * (d / gap), (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); gap = d; }
     draw();
   };
-  stage.onwheel = (e) => { e.preventDefault(); const r = stage.getBoundingClientRect(); zoomTo(k * Math.exp(-e.deltaY / 400), e.clientX - r.left, e.clientY - r.top); };
+  stage.onwheel = (e) => { e.preventDefault(); touched = true; moving++; const r = stage.getBoundingClientRect(); zoomTo(k * Math.exp(-e.deltaY / 400), e.clientX - r.left, e.clientY - r.top); };
   $('#back').onclick = scan;
   $('#go').onclick = async () => {
+    $('#go').disabled = true; stage.classList.add('looking'); if (!touched && !framed) { await framing; await new Promise((ok) => setTimeout(ok, 440)); if (!stage.isConnected) return; }
     const c = document.createElement('canvas'), out = Math.min(1100, fh / k), q = out / fh; c.width = Math.round(fw * q); c.height = Math.round(out);
     const cg = c.getContext('2d'); cg.fillStyle = '#fff'; cg.fillRect(0, 0, c.width, c.height); cg.drawImage(img, (x - fx) * q, (y - fy) * q, iw * k * q, ih * k * q);
-    $('#go').disabled = true; stage.classList.add('looking'); const stat = $('#stat'); stat.textContent = 'Looking for a match…';
+    moving++; const stat = $('#stat'); stat.textContent = 'Looking for a match…';
     try {
       const scores = await match(c, (p) => { if (stat.isConnected) stat.textContent = p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Looking for a match…'; });
       if (stat.isConnected) results(c, scores);
