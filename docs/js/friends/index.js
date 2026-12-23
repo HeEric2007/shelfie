@@ -13,11 +13,14 @@ import * as trade from './trade.js';
 import * as gift from './gift.js';
 import * as unbox from './unbox.js';
 import * as feed from './feed.js';
+import * as myroom from '../room/room.js';
 import * as talk from './talk.js';
 import * as swap from './swap.js';
 import { S, telling } from './core.js';
 
-const all = [birthday, taste, wall, room, swap, group, compare, note, trade, badge, gift, unbox, feed];
+// A friend's room is one button on their profile. My own has a page of its own.
+const visits = { act: myroom.act, wire: myroom.wire, sync: () => myroom.sync() };
+const all = [birthday, taste, wall, room, swap, group, compare, visits, note, trade, badge, gift, unbox, feed];
 export const draw = (place, ...a) => all.map((f) => f[place]?.(...a) ?? '').join('');
 export const news = () => all.reduce((n, f) => n + (f.news?.() || 0), 0);
 export const groupPage = group.full;
@@ -27,7 +30,7 @@ const swapOf = (id) => id.startsWith('swap-') && id.slice(5);
 export const roomPage = (el, id, stay) => { const again = !swapOf(id) && stay !== true && room.known(id); if (swapOf(id)) swap.full(el, swapOf(id)); else room.full(el, id); if (again) room.watch(id).catch(() => {}); };
 export const watchRoom = (id) => (swapOf(id) ? swap.watch(swapOf(id)) : room.watch(id));
 export const leaveRooms = async () => { await room.leaveAll(); await swap.leaveAll(); };
-export const reset = () => { for (const f of [room, feed, talk, swap, wall]) f.reset(); };
+export const reset = () => { for (const f of [room, feed, talk, swap, wall, myroom]) f.reset(); };
 export const feedPage = feed.full;
 export const feedNew = feed.unread;
 export const feedRead = feed.read;

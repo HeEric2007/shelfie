@@ -143,6 +143,13 @@ service cloud.firestore {
       }
     }
 
+    // Someone's own room. Friends can look inside only while it is open for visits.
+    match /rooms/{uid} {
+      allow get: if member() && (me() == uid || resource != null && resource.data.shown == true && friends(uid));
+      allow create, update: if member() && me() == uid && exactly(['data', 'shown', 'updated']) && short('data', 700000) && request.resource.data.shown is bool && request.resource.data.updated is int;
+      allow delete: if member() && me() == uid || owner();
+    }
+
     // Shelves that a few friends fill together. Someone who was invited sees the name and who is in it, and nothing else until they join.
     match /groups/{gid} {
       function was() { return resource.data; }

@@ -53,6 +53,16 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Prices update about every six hours.** From the Home Screen app, pull down from the top of a page to refresh it.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
+## Decorate your room
+
+Open **Profile**, then **My room**. Pick a look to start from, then make it yours:
+
+- **Add** puts up figures from your collection, plants, lamps, windows, neon signs with your own words, and stickers. You can make stickers from your own photos.
+- **Style** changes the wallpaper, floor, shelves, string lights and time of day. At night, the lamps light up.
+- Drag anything to move it. Tap it to resize, tilt, flip, copy or remove it. **Undo** takes back your last changes.
+
+It works without an account. With one, your room follows you to your other devices, and you can let friends visit.
+
 ## Your profile and friends
 
 **Profile** shows your picture, banner, bio, how many figures you have, and up to six favorites. All of it works without an account, but then it's saved on your phone and only you can see it. Friends need an account, and creating one takes an [access code](#make-an-account).
@@ -74,6 +84,7 @@ To add a friend, you both need an account. In **Profile**, tap the **Friends** b
 - **Compare shelves:** open a friend's profile to see what you both have, what only one of you has, and who's closer to finishing each set.
 - **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
 - **Taste match:** a friend's profile shows how alike your collections are.
+- **Visit a friend's room:** if they let friends in, there's a **Visit room** button on their profile.
 - **Guestbook:** open a friend's profile and tap **Sign** to leave a note or a sticker. Their friends can see it too. On your own profile you can take anything down, or turn your guestbook off.
 - **Shared shelves:** start a shelf with up to eight people, and each of you puts up figures from your own collection. Add notes, stickers made from your photos, and **Wanted** spots for figures you hope someone finds. Tap **Arrange** to move, resize or tilt things. Everyone has to accept the invite, and only the people in it can see it.
 - **Finish a set together:** on a shared shelf, tap **Pick a set**. Everyone who joins in shares which figures they have from that set, so you can see who has which one and what's still missing. It updates as you find more, and you can stop any time.

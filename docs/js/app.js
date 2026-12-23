@@ -9,6 +9,7 @@ import { picks } from './pick.js';
 import { ask } from './pop.js';
 import { pull } from './pull.js';
 import * as fr from './friends/core.js';
+import * as myroom from './room/room.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
 
@@ -499,6 +500,7 @@ function profilePage() {
   view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Saved on this phone only'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><${account.available ? 'a href="#friends"' : 'div'}><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}${account.available ? ' <i aria-hidden="true">›</i>' : ''}</span></${account.available ? 'a' : 'div'}></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
+    <a class="note group roomlink" href="#room"><img src="img/room/d9.svg" alt=""><span><b>My room</b><small>${myroom.about()}</small></span><i aria-hidden="true">›</i></a>
     <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
   wireFriends(); features.wire(view);
@@ -692,7 +694,7 @@ function eraseAccount() {
     try {
       const l = prof.handle ? await social.links() : [], more = l.map((x) => `links/${x.id}`);
       if (prof.handle) { await fr.load(l.filter((x) => x.ok)); for (const x of l) more.push(...(await fr.traces(x.who)), ...(await features.talkTraces(x.who))); more.push(...await features.talkTraces(account.user().uid)); }
-      more.push(`feeds/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
+      more.push(`feeds/${account.user().uid}`, `rooms/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
       if (prof.handle) await features.leaveRooms();
       await account.remove(f.elements.password.value, prof.handle, [...new Set(more)]);
       prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); nudged = false; syncError = ''; showSync(); dot(); close(); toast('Account deleted'); settings();
@@ -738,7 +740,7 @@ function settings() {
       ui.backup = Date.now(); await db.setKV('backup', ui.backup); toast('Backup made'); settings();
     } catch (e) { if (e.name !== 'AbortError') toast(`Backup failed: ${e.message}`); }
   };
-  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await db.restore(JSON.parse(await f.text())); await loadMine(); await track(); push(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
+  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await db.restore(JSON.parse(await f.text())); await loadMine(); await track(); push(); myroom.reset(); await myroom.load(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
 }
 
 /* ---------- Start ---------- */
@@ -760,12 +762,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); } }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed', 'room'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'settings', 'help']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'settings', 'help']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
@@ -803,7 +805,7 @@ async function boot() {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
     for (const s of catalog) setOf.set(s.id, s);
     for (const s of catalog) for (const f of s.figs) { if (f.img) f.img = `img/figs/${f.id}.webp${f.v ? `?${f.v}` : ''}`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
-    await account.load(); await loadMine(); await fr.start(); await features.start();
+    await account.load(); await loadMine(); await fr.start(); await features.start(); await myroom.load();
     if (items.length) await track();
     render(); runSync();
     // Leaving the app right after a change sends it straight away, instead of the next time it's opened.

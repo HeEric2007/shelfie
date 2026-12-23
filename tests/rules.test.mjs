@@ -207,6 +207,15 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     assert.equal(await call('hal', 'DELETE', `${N}/hal_0`), 200, 'my own, even then'); assert.equal(await call('hal', 'DELETE', `${N}/hal_5`), 200, 'nothing there'); assert.equal(await call('gia', 'PATCH', W, { on: b(true) }), 200); assert.equal(await call('hal', 'GET', N), 200);
     for (const l of ['gia_hal', 'gia_jon', 'gia_ivy']) await admin(`links/${l}`, null).catch(() => {});
   });
+  await t.test('rooms', async () => {
+    const room = (more) => ({ data: s('{}'), shown: b(false), updated: n(1), ...more });
+    await admin('links/gia_hal', link('gia', 'hal', 'gia', 'hal_1', true)); await admin('links/gia_ivy', link('gia', 'ivy', 'gia', 'ivy_1', false));
+    assert.equal(await call('gia', 'PATCH', 'rooms/gia', room()), 200); assert.equal(await call('gia', 'GET', 'rooms/gia'), 200); assert.equal(await call('hal', 'GET', 'rooms/gia'), 403, 'not open'); assert.equal(await call('hal', 'GET', 'rooms/jon'), 403, 'none there');
+    assert.equal(await call('gia', 'PATCH', 'rooms/gia', room({ shown: b(true) })), 200); assert.equal(await call('hal', 'GET', 'rooms/gia'), 200, 'open'); for (const who of [null, 'eve', 'ivy']) assert.equal(await call(who, 'GET', 'rooms/gia'), 403, `${who} visits`);
+    assert.equal(await call('hal', 'PATCH', 'rooms/gia', room()), 403, 'redecorating someone else’s'); assert.equal(await call('hal', 'DELETE', 'rooms/gia'), 403); assert.equal(await call('eve', 'PATCH', 'rooms/eve', room()), 403, 'no code');
+    for (const bad of [{ extra: s('x') }, { data: s('x'.repeat(700001)) }, { shown: s('yes') }, { updated: s('1') }]) assert.equal(await call('gia', 'PATCH', 'rooms/gia', room(bad)), 403); assert.notEqual(await call('hal', 'GET', 'rooms'), 200, 'listing every room');
+    assert.equal(await call('gia', 'DELETE', 'rooms/gia'), 200);
+  });
   await t.test('gift swaps', async () => {
     const G = 'swapswap1234', P = `swaps/${G}`, name = (p) => `${root}/${p}`, arr = (l) => ({ arrayValue: { values: l.map(s) } }), mask = (f) => Object.keys(f).map((k) => `updateMask.fieldPaths=${k}`).join('&'), soon = Date.now() + 864e5;
     const swap = (more) => ({ name: s('Gifts'), budget: n(12), when: n(soon), by: s('gia'), people: arr(['gia']), invited: arr([]), made: n(1), drawn: b(false), ready: n(0), round: n(0), ...more }), edit = (who, f) => call(who, 'PATCH', `${P}?${mask(f)}`, f);

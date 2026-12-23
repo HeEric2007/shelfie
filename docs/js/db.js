@@ -1,4 +1,5 @@
 // Everything she saves lives in this browser's IndexedDB.
+import { cleanRoom } from './room/look.js';
 let db;
 const open = () => (db ??= new Promise((ok, no) => {
   const r = indexedDB.open('shelfie', 1);
@@ -22,7 +23,7 @@ export const setKV = (k, v) => tx('kv', 'readwrite', (t) => { t.objectStore('kv'
 export async function dump() {
   const items = await all(), photos = {};
   for (const i of items) { const p = await photo(i.id); if (p) photos[i.id] = p; }
-  return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}), profile: { ...cleanProfile(await getKV('profile', null)), handle: '' }, pics: cleanPics(await getKV('pics', null)) };
+  return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}), profile: { ...cleanProfile(await getKV('profile', null)), handle: '' }, pics: cleanPics(await getKV('pics', null)), room: cleanRoom(await getKV('room', null)) };
 }
 export const wipe = () => tx(['items', 'photos', 'kv'], 'readwrite', (t) => { for (const n of ['items', 'photos', 'kv']) t.objectStore(n).clear(); });
 export const wishes = (l) => (Array.isArray(l) ? l : []).filter(isFig);
@@ -70,6 +71,7 @@ export async function restore(b) {
   const pics = cleanPics(await getKV('pics', null)), old = cleanPics(b.pics), v = Date.now(), use = !pics.v && old.v;
   if (use) await setKV('pics', { ...old, v });
   await setKV('profile', { ...p, name: p.name || was.name, bio: p.bio || was.bio, avatar: p.avatar || was.avatar, banner: p.banner || was.banner, bday: p.bday || was.bday, theme: p.theme || was.theme, ...(p.favs.length ? {} : { favs: was.favs, slots: was.slots }), ...(use && { pics: v }), updated: v });
+  const room = cleanRoom(b.room), now = cleanRoom(await getKV('room', null)); if (room.updated && !now.updated) await setKV('room', { ...room, shown: false, updated: v });
   await setKV('history', joinHistory(b.history, await getKV('history', [])));
   const fh = await getKV('figHist', {}); for (const i of items) fh[i.id] = joinHistory(b.figHist?.[i.id], fh[i.id]);
   await setKV('figHist', fh);
