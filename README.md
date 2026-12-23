@@ -8,7 +8,9 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 
 ![Shelfie on a phone with an example collection: the home page, collection value, sets with their boxes, and scan results](.github/images/phone.jpg)
 
-**New here?** A 90-second video shows you around the first time you open Shelfie. To watch it again, open **Profile**, tap the settings button and choose **How to**.
+![More of Shelfie on a phone: a decorated room, the same room with the lights off and Smiski glowing, a photo booth picture, and a pet on the home page](.github/images/play.jpg)
+
+**Two short videos show you around.** One is a tutorial for new people, and the other shows what's new. Shelfie offers each of them once. To watch them again, open **Profile**, tap the settings button and choose **How to**.
 
 ## Put it on your iPhone
 
@@ -67,8 +69,12 @@ Tap **Pick a pet** on the home page, or open a figure you own and tap **Make it 
 Open **Profile**, then **My room**. Pick a look to start from, then make it yours:
 
 - **Add** puts up figures from your collection, plants, lamps, windows, neon signs with your own words, and stickers. You can make stickers from your own photos.
-- **Style** changes the wallpaper, floor, shelves, string lights and time of day. At night, the lamps light up.
-- Drag anything to move it. Tap it to resize, tilt, flip, copy or remove it. **Undo** takes back your last changes.
+- **Style** changes the wallpaper, floor, shelf color, string lights and time of day. At night, the lamps light up.
+- **Drag** anything to move it.
+- **Tap** it to change it. Pull the round handle at its corner to resize and turn it with one finger, pinch with two, or use the **Size** and **Tilt** sliders. The buttons under them flip, copy or remove it, or move it in front of or behind other things.
+- **Undo** takes back your last changes.
+
+If you remove a figure from your collection, it leaves your room too.
 
 Tap **Lights off** at the top of your room and your Smiski glow in the dark, like the real ones. Tap one to make it flare up. Lamps, neon and string lights stay on, and the Sonny Angels fall asleep. A room with only Sonny Angels gets a little night light. Friends who visit see your room the way you left it, and so does your share card.
 
@@ -76,16 +82,18 @@ It works without an account. With one, your room follows you to your other devic
 
 ## Share a picture
 
-Open **Profile**, then **Share card**, or tap **Share this set as a picture** on a set you've started. Show your room, favorites, a set, your newest finds or any figures you pick. Then choose the size (story, post or square), background, layout, lettering and stickers, and tap **Share**.
+Open **Profile**, then **Share card**, or tap **Share this set as a picture** on a set you've started. Show your room, favorites, a set, your newest finds or any figures you pick. Then choose the size (story, post or square), background, layout, lettering and stickers, and tap **Share**, or save it to your phone.
+
+On an iPhone, **Save to Photos** opens a menu. Tap **Save Image** there and the picture goes to your camera roll. Photo booth pictures save the same way.
 
 The picture is made on your phone. It never shows prices or notes, and your username is only on it if you turn that on.
 
 ## Take a photo with your figures
 
-Open **Profile**, then **Photo booth**, or open a figure you own and tap **Take a photo with it**.
+Open **Profile**, then **Photo booth**, or open a figure you own and tap **Take a photo**.
 
 - **Photo:** use the camera or choose a photo from your phone. If you add figures first, you'll see them in the camera while you line it up. **Strip of 3** and **Strip of 4** count down and take the photos one after another.
-- **Figures, Stickers, Words:** tap to add, then drag to place. Use two fingers to resize and tilt, or tap it for more buttons.
+- **Figures, Stickers, Words:** tap to add, then drag to place. Resize and tilt them the same way as in [your room](#decorate-your-room).
 - **Frame and Filter:** try a polaroid, a film strip, patterned paper, black and white and more.
 
 When it's ready, share or save it. With an account, you can also post it to your Feed. The photos stay on your phone unless you do one of those.
@@ -95,7 +103,7 @@ When it's ready, share or save it. With an account, you can also post it to your
 **Profile** shows your picture, banner, bio, how many figures you have, and up to six favorites. All of it works without an account, but then it's saved on your phone and only you can see it. Friends need an account, and creating one takes an [access code](#make-an-account).
 
 - **Edit profile** is where you change your name and bio, and pick a ready-made picture, one of your figures or your own photo. Banners work the same way: choose a design or use a photo. Drag a photo to move it, and slide to zoom. To remove a photo you added, tap the × on it and save.
-- **Shelf style:** also in **Edit profile**. Pick wood, clouds, neon and more. Friends see it when they visit.
+- **Shelf style:** also in **Edit profile**. There are 28 to pick from, like wood, clouds, a rainbow, the ocean, a library and moonlight. Friends see it when they visit.
 - **Favorites:** tap **Pick one**, or open a figure and add it from there. Hold a favorite and drag it to any spot, even an empty **+** one. Friends see them where you put them.
 
 To add a friend, you both need an account. In **Profile**, tap the **Friends** box, type their username and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
@@ -114,7 +122,7 @@ New accounts start with one friend: **@er1che**, who made Shelfie, shown in gold
 - **Taste match:** a friend's profile shows how alike your collections are.
 - **Visit a friend's room:** if they let friends in, there's a **Visit room** button on their profile.
 - **Guestbook:** open a friend's profile and tap **Sign** to leave a note or a sticker. Their friends can see it too. On your own profile you can take anything down, or turn your guestbook off.
-- **Shared shelves:** start a shelf with up to eight people, and each of you puts up figures from your own collection. Add notes, stickers made from your photos, and **Wanted** spots for figures you hope someone finds. Tap **Arrange** to move, resize or tilt things. Everyone has to accept the invite, and only the people in it can see it.
+- **Shared shelves:** start a shelf with up to eight people, and each of you puts up figures from your own collection. Add notes, stickers made from your photos, and **Wanted** spots for figures you hope someone finds. Tap **Arrange** to move, resize or tilt things, the same way as in your room. Everyone has to accept the invite, and only the people in it can see it.
 - **Finish a set together:** on a shared shelf, tap **Pick a set**. Everyone who joins in shares which figures they have from that set, so you can see who has which one and what's still missing. It updates as you find more, and you can stop any time.
 - **Group shelf:** see what you and your friends have together, who has what, and which figures nobody has found yet.
 - **Birthdays:** add yours in **Edit profile** and friends get a reminder two weeks before. It's only a month and day, never a year.
