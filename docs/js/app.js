@@ -353,8 +353,10 @@ function shrink(src) {
 }
 function scan() {
   view.innerHTML = `<h1>Scan a figure</h1>
-    <div class="note"><p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 60 MB, so use Wi-Fi.</p></div>
+    <div class="finderview" aria-hidden="true"><i></i><i></i><i></i><i></i>${pic(catalog.find((s) => s.id === (ui.cat === 'sonny' ? 'sa-animal-series-1' : 'sm-yoga-series'))?.figs[0].img)}<b></b></div>
+    <p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p>
     <div class="row"><label class="btn">Take a photo<input class="sr" type="file" accept="image/*" capture="environment" data-shot></label><label class="btn alt" style="background:var(--card)">Choose a photo<input class="sr" type="file" accept="image/*" data-shot></label></div>
+    <p class="small soft tip">Matching happens on your phone. The first scan downloads about 60 MB, so use Wi-Fi.</p>
     ${finder('No photo? Search by name', 'Type what it is, like “rabbit” or “apple”, or the name of its set.')}<p class="small"><a href="#sets">Or browse all the sets</a></p>`;
   wireFinder();
   view.querySelectorAll('[data-shot]').forEach((el) => { el.onchange = async () => { const f = el.files[0]; if (!f) return; try { crop(await loadImage(f)); } catch { toast('That photo could not be opened'); } }; });
