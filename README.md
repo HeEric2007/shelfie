@@ -8,6 +8,8 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 
 ![Shelfie on a phone with an example collection: the home page, collection value, sets with their boxes, and scan results](.github/images/phone.jpg)
 
+**New here?** A 90-second video shows you around the first time you open Shelfie. To watch it again, open **Profile**, tap the settings button and choose **How to**.
+
 ## Put it on your iPhone
 
 1. Open the link above in **Safari**.

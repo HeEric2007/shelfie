@@ -1,6 +1,6 @@
 // The app itself opens from the saved copy, so a weak signal never holds it up. Prices: network first, saved copy if that is slow.
 // Pictures and big scanner files: saved copy first.
-const LIST = ['', 'app.css', 'js/look.js', 'js/app.js', 'js/db.js', 'js/sync.js', 'js/social.js', 'js/account-config.js', 'js/pricing.js', 'js/scan.js', 'js/scan-worker.js', 'js/mascot.js', 'js/confetti.js', 'js/reorder.js', ...['index', 'core', 'feed', 'trade', 'gift', 'compare', 'unbox', 'badge', 'note', 'birthday', 'taste', 'group'].map((f) => `js/friends/${f}.js`), 'manifest.webmanifest', 'privacy.html', 'icons/icon-180.png', 'data/catalog.json', 'vendor/three-lite.js'];
+const LIST = ['', 'app.css', 'js/look.js', 'js/app.js', 'js/db.js', 'js/sync.js', 'js/social.js', 'js/account-config.js', 'js/pricing.js', 'js/scan.js', 'js/scan-worker.js', 'js/mascot.js', 'js/confetti.js', 'js/reorder.js', 'js/howto.js', ...['index', 'core', 'feed', 'trade', 'gift', 'compare', 'unbox', 'badge', 'note', 'birthday', 'taste', 'group'].map((f) => `js/friends/${f}.js`), 'manifest.webmanifest', 'privacy.html', 'icons/icon-180.png', 'data/catalog.json', 'vendor/three-lite.js'];
 // tools/stamp.mjs fills this in when the site is published: a fingerprint of every file above, so any change makes a new version.
 const STAMP = null;
 const PAGES = `pages-${STAMP ? STAMP.id : 'local'}`, LIVE = 'pages-live', BIG = 'scanner-v4', SLOW = 2500;
@@ -42,5 +42,6 @@ async function answer(e, u) {
 }
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method === 'GET' && u.origin === location.origin && u.href.startsWith(self.registration.scope)) e.respondWith(answer(e, u));
+  // The tutorial video streams straight from the site: it is big, and players ask for it in pieces.
+  if (e.request.method === 'GET' && u.origin === location.origin && !/\/video\//.test(u.pathname) && u.href.startsWith(self.registration.scope)) e.respondWith(answer(e, u));
 });

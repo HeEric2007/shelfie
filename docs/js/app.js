@@ -4,6 +4,7 @@ import * as social from './social.js';
 import { burst } from './confetti.js';
 import { reorder } from './reorder.js';
 import { match, warm } from './scan.js';
+import * as howto from './howto.js';
 import * as fr from './friends/core.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -656,7 +657,7 @@ async function codesCard() {
   try { codeList = await listCodes(); if (!$('#codes')?.contains(document.activeElement)) draw(); } catch { /* offline: the card shows next time */ }
 }
 function settings() {
-  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1>${accountCard()}<div class="note"><h2 style="margin-top:0">Look</h2><button class="btn alt wide" data-lights>${lightsOut() ? 'Turn the lights on' : 'Turn the lights off'}</button></div><div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user()?.member ? 'Your collection is saved to your account automatically. A backup file is optional.' : 'You’re not signed in, so your collection is stored only on this device. If you don’t have an account, back up regularly. It’s the only way to recover your collection if this phone is lost or replaced, or the app is removed.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
+  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1><a class="note group how-card" href="#help"><span class="play" aria-hidden="true"></span><span><b>How to</b><small>Watch the tutorial or jump to a step</small></span><i aria-hidden="true">›</i></a>${accountCard()}<div class="note"><h2 style="margin-top:0">Look</h2><button class="btn alt wide" data-lights>${lightsOut() ? 'Turn the lights on' : 'Turn the lights off'}</button></div><div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user()?.member ? 'Your collection is saved to your account automatically. A backup file is optional.' : 'You’re not signed in, so your collection is stored only on this device. If you don’t have an account, back up regularly. It’s the only way to recover your collection if this phone is lost or replaced, or the app is removed.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
   <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official stores use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are estimates from the lower end of current eBay asking prices, because cheaper listings tend to sell first. They are not sold prices, exclude shipping, and are not advice on what to buy or sell for. Shelfie is not affiliated with or endorsed by eBay.</p></div>
   <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. ${account.available ? 'Scans never leave your device. Your collection only leaves it if you sign in.' : 'Nothing you save or scan leaves your device.'} <a href="privacy.html">Privacy notice</a></p><p><b>Made for Amanda He</b></p></div>`;
   wireAccount();
@@ -690,12 +691,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id === 'group' && canSocial() && friends) features.groupPage(view); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 45e3) runSync(); }, friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id === 'group' && canSocial() && friends) features.groupPage(view); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 45e3) runSync(); }, friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friends', 'friend', 'settings']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friends', 'friend', 'settings', 'help']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
@@ -719,6 +720,13 @@ if (matchMedia('(pointer:coarse)').matches) {
   document.addEventListener('focusin', (e) => { if (types(e)) document.body.classList.add('typing'); });
   document.addEventListener('focusout', (e) => { if (types(e)) document.body.classList.remove('typing'); });
 }
+// Offers the tutorial once, to someone who has just arrived.
+async function greet() {
+  const fresh = () => catalog.length && !items.length && !account.user() && !sheet.open && ['', '#home'].includes(location.hash);
+  if (!fresh() || await db.getKV('metHowTo', false)) return;
+  await new Promise((ok) => setTimeout(ok, 900)); if (!fresh()) return;
+  await db.setKV('metHowTo', true); howto.welcome(panel, sheet);
+}
 async function boot() {
   // Another site showing Shelfie inside its own page could trick someone into tapping things.
   if (window.top !== window.self) { document.body.innerHTML = '<main><h1>Open Shelfie on its own page</h1></main>'; return; }
@@ -733,7 +741,7 @@ async function boot() {
     at = Math.max(0, ORDER.indexOf((location.hash.slice(1) || 'home').split('/')[0]));
     addEventListener('hashchange', () => { close(); go(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
-  curtain();
+  curtain().then(greet);
   const sw = navigator.serviceWorker; if (!sw) return;
   // When a new version takes over, reload once, but never in the middle of a scan or an edit.
   if (sw.controller) sw.addEventListener('controllerchange', () => { const t = setInterval(() => { if (sheet.open || $('#stage') || $('#hits') || view.contains(document.activeElement)) return; clearInterval(t); try { sessionStorage.setItem('updated', '1'); } catch { /* fine */ } location.reload(); }, 400); }, { once: true });
