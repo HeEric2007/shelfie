@@ -432,8 +432,9 @@ function results(canvas, scores) {
   const card = ([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`;
   // Some figures came out twice and look almost the same. No photo can tell those apart, so both are shown.
   const plainId = (id) => id.replace(/-until-\d+(?=--)/, '');
-  const fill = (only) => { const [best, ...more] = scores.filter(([id]) => !only || id.startsWith(only + '--')), twin = more.find(([id]) => plainId(id) === plainId(best[0])), rest = more.filter((x) => x !== twin).slice(0, 9);
-    $('#hits').innerHTML = `${twin ? `<div class="best two"><p>This one was released twice and looks almost the same. Which do you have?</p>${card(best)}${card(twin)}</div>` : `<div class="best">${card(best)}</div>`}`; $('#more').innerHTML = `${rest.length ? `<h2>It could also be one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
+  const CLOSE = 0.04; // two matches this near each other are shown side by side
+  const fill = (only) => { const [best, ...more] = scores.filter(([id]) => !only || id.startsWith(only + '--')), again = more.find(([id]) => plainId(id) === plainId(best[0])), twin = again || (sure && more[0] && best[1] - more[0][1] < CLOSE ? more[0] : null), rest = more.filter((x) => x !== twin).slice(0, 9);
+    $('#hits').innerHTML = `${twin ? `<div class="best two"><p>${again ? 'This one was released twice and looks almost the same. Which do you have?' : 'These two are a very close match. Which is yours?'}</p>${card(best)}${card(twin)}</div>` : `<div class="best">${card(best)}</div>`}`; $('#more').innerHTML = `${rest.length ? `<h2>It could also be one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
   fill(''); entrance(); $('#only').onchange = (e) => { fill(e.target.value); entrance(); }; $('#again').onclick = scan;
   $('#hits').onclick = $('#more').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
   scrollTo(0, 0);
