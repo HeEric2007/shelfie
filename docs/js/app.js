@@ -501,13 +501,17 @@ function feedPage(stay) {
 }
 const meter = (label, n, of) => `<div class="meter"><span>${label}</span><span class="bar"><i style="width:${of ? (n / of) * 100 : 0}%"></i></span><span>${n} of ${of}</span></div>`;
 const signUpButtons = () => (account.user() ? '<a class="btn wide" href="#settings">Enter access code</a>' : '<div class="row"><button type="button" class="btn" data-auth="up">Create account</button><button type="button" class="btn alt" data-auth="in">Sign in</button></div>');
+// Three of their own figures on little cards, or three from the catalog while the shelf is empty.
+function shareArt() {
+  const mine = [...favs(), ...items.map((i) => i.figId)].filter((id, i, l) => figOf.get(id)?.img && l.indexOf(id) === i).slice(0, 3), l = mine.length === 3 ? mine : catalog.filter((s) => s.brand === ui.cat).slice(0, 3).map((s) => s.figs[0].id);
+  return l.map((id) => `<i>${pic(figOf.get(id).img)}</i>`).join('');
+}
 function profilePage() {
   const mine = favs(), got = have(), done = catalog.filter((s) => isDone(s, owned)).length, on = canSocial();
   view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Saved on this phone only'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><${account.available ? 'a href="#friends"' : 'div'}><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}${account.available ? ' <i aria-hidden="true">›</i>' : ''}</span></${account.available ? 'a' : 'div'}></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
-    <a class="note group roomlink" href="#room"><img src="img/room/d9.svg" alt=""><span><b>My room</b><small>${myroom.about()}</small></span><i aria-hidden="true">›</i></a>
-    <a class="note group roomlink" href="#share"><img src="img/room/d24.svg" alt=""><span><b>Share card</b><small>Make a picture to post or send</small></span><i aria-hidden="true">›</i></a>
+    <div class="doors"><a class="roomlink" href="#room"><span class="view" aria-hidden="true">${myroom.look()}</span><b>My room</b><small>${myroom.about()}</small></a><a href="#share"><span class="view cards" aria-hidden="true">${shareArt()}</span><b>Share card</b><small>Make a picture to post or send</small></a></div>
     <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
   wireFriends(); features.wire(view);

@@ -47,6 +47,9 @@ export function scene(r, tag = 'span') {
 const count = (r) => { const n = known(r).filter((t) => t.k === 'fig').length; return `${n} figure${n === 1 ? '' : 's'}`; };
 const peek = (key) => { const r = { ...start(key, cleanRoom({ rows: 1 })), rows: 1 }; r.things = r.things.map((t) => ({ ...t, y: settle(t, 1, false) })); return scene(r); };
 
+// A small view of the top shelves for the profile.
+export const look = () => (M.r?.updated ? scene(M.r) : peek('cozy'));
+
 /* ---- the page ---- */
 export function page(el, who) {
   if (who) return visit(el, who);
