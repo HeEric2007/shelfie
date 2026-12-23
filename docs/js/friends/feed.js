@@ -13,10 +13,11 @@ function poll(p, who, mine) {
   const v = votes(who, p.id), my = v.find((x) => x.by === uid())?.v, show = mine || my, most = Math.max(1, ...p.f.map((f) => v.filter((x) => x.v === f).length));
   return `<div class="poll">${p.f.map((f) => { const l = v.filter((x) => x.v === f); return `<button type="button" ${mine || T.on !== true ? 'disabled' : ''} data-vote="${f}" data-of="${app.esc(who)}" data-post="${p.id}" aria-pressed="${my === f}">${app.pic(app.figOf.get(f).img)}<b>${figName(f)}</b>${show ? `<small>${l.length} vote${l.length === 1 ? '' : 's'}</small><i style="width:${(l.length / most) * 100}%"></i>` : '<small>Vote</small>'}</button>`; }).join('')}</div>`;
 }
-// How each kind of post reads. Unboxing adds its own.
+// How each kind of post reads. Nothing posts a `box` anymore, but older ones stay readable.
 export const kinds = {
   add: (p) => ({ text: p.n > 1 ? `added ${p.n} figures` : `added ${figName(p.f[0])}`, body: figs(p) }),
   set: (p) => ({ text: `finished the ${setName(p.s)} set`, body: setPic(p.s) }),
+  box: (p) => ({ text: `unboxed ${figName(p.f[0])} from ${setName(p.s)}`, body: figs(p) }),
   wish: (p, who, mine) => ({ text: `finally got ${p.n > 1 ? `${p.n} wishlist figures` : figName(p.f[0])}`, body: `<p class="soft small">Off ${mine ? 'your' : 'their'} wishlist and onto the shelf!</p>${figs(p)}` }),
   fav: (p) => ({ text: 'picked new favorites', body: figs(p) }),
   look: (p, who, mine) => ({ text: `changed ${mine ? 'your' : 'their'} shelf style to ${app.esc(db.THEMES[p.x] || 'Classic')}`, body: '' }),
@@ -49,15 +50,15 @@ function talk(who, p) {
     <form class="inline" data-talk="${p.id}" data-of="${app.esc(who)}"><button type="button" class="btn alt" data-sticks aria-label="Send a sticker"><img src="img/stickers/s1.svg" alt=""></button><label><span class="sr">Comment</span><input name="t" maxlength="200" placeholder="Say something" autocomplete="off" enterkeyhint="send" value="${app.esc(drafts.get(key) || '')}"></label><button class="btn">Send</button></form></div>`;
 }
 function card({ who, p }) {
-  const mine = who === uid(), person = mine ? app.me() : app.people.get(who), { text, body = '', pin } = kinds[p.k](p, who, mine), sent = S.sent.get(who)?.react[p.id];
+  const mine = who === uid(), person = mine ? app.me() : app.people.get(who), { text, body = '' } = kinds[p.k](p, who, mine), sent = S.sent.get(who)?.react[p.id];
   const quiet = T.on === true && !said(who, p.id).length && openTalk !== `${who}/${p.id}` && !['photo', 'poll'].includes(p.k), add = quiet ? `<button type="button" class="addsay" data-more="${app.esc(who)}/${p.id}" aria-label="Comment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></button>` : '';
   const got = mine ? Object.entries(REACT).map(([k, [icon]]) => [icon, [...S.inbox].filter(([, m]) => m.react[p.id] === k).map(([u]) => app.esc(first(u)))]).filter(([, l]) => l.length) : [];
-  return `<article class="note post${pin ? ' pin' : ''}"><div class="by">${app.face(person)}<p>${mine ? '<b>You</b>' : `<a href="#friend/${app.esc(who)}"><b>${app.esc(first(who))}</b></a>`} ${text}<small>${ago(p.t)}</small></p>${mine && !pin ? `<button type="button" class="rid2" data-unpost="${p.id}" aria-label="Delete this post">×</button>` : ''}</div>${body}${mine ? (got.length ? `<p class="got">${got.map(([icon, l]) => `<span>${icon} ${list(l)}</span>`).join('')}</p>` : '') + (add && `<div class="react">${add}</div>`)
+  return `<article class="note post"><div class="by">${app.face(person)}<p>${mine ? '<b>You</b>' : `<a href="#friend/${app.esc(who)}"><b>${app.esc(first(who))}</b></a>`} ${text}<small>${ago(p.t)}</small></p>${mine ? `<button type="button" class="rid2" data-unpost="${p.id}" aria-label="Delete this post">×</button>` : ''}</div>${body}${mine ? (got.length ? `<p class="got">${got.map(([icon, l]) => `<span>${icon} ${list(l)}</span>`).join('')}</p>` : '') + (add && `<div class="react">${add}</div>`)
     : `<div class="react">${Object.entries(REACT).map(([k, [icon, label]]) => `<button type="button" data-react="${k}" data-to="${app.esc(who)}" data-post="${p.id}" aria-pressed="${sent === k}" aria-label="${label}">${icon}</button>`).join('')}${add}</div>`}${talk(who, p)}</article>`;
 }
 export function full() {
   const people = friendList(); if (from && from !== uid() && !people.some((l) => l.who === from)) from = '';
-  const all = everyone().filter((x) => !from || x.who === from), open = (x) => x.p.k === 'box' && !x.p.f.length; all.sort((a, b) => open(b) - open(a) || b.p.t - a.p.t);
+  const all = everyone().filter((x) => !from || x.who === from); all.sort((a, b) => b.p.t - a.p.t);
   return `<div class="row feedacts">${T.on ? '<button type="button" class="btn" data-newphoto>Share a photo</button><button type="button" class="btn alt" data-newpoll>Ask friends</button>' : ''}<button type="button" class="btn alt" data-shares>What I share</button></div>
     ${from ? '' : day.draw()}
     ${people.length ? `<div class="chips from" role="group" aria-label="Whose posts">${[['', 'Everyone'], ...people.map((l) => [l.who, app.esc(first(l.who))]), [uid(), 'You']].map(([u, n]) => `<button type="button" data-from="${app.esc(u)}" aria-pressed="${from === u}">${n}</button>`).join('')}</div>` : ''}

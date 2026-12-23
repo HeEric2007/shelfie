@@ -81,14 +81,13 @@ To add a friend, you both need an account. In **Profile**, tap the **Friends** b
 
 ### Things to do with friends
 
-- **Feed:** its own page in **Profile**. See what friends add, finish and unbox, then react, comment or send a sticker. **Share a photo** of a new find, or tap **Ask friends** to let them vote on which figure to get. You can delete your own posts and any comment under them, and **What I share** sets what gets posted by itself.
+- **Feed:** its own page in **Profile**. See what friends add and finish, then react, comment or send a sticker. **Share a photo** of a new find, or tap **Ask friends** to let them vote on which figure to get. You can delete your own posts and any comment under them, and **What I share** sets what gets posted by itself.
 - **Gift swaps:** in **Friends**, tap **Start a gift swap** and pick friends, a budget and a date. Nobody is in until they tap **Join**. Once everyone has answered, names are drawn: each person gets one name, and only they can see it. You see that person's wishlist, which sets they're close to finishing and what they already have. On the swap date, everyone can see who had who. Two people can swap too, it just isn't a secret. Shelfie doesn't handle money or addresses, and the reminders are only inside the app.
 - **Figure of the day:** at the top of the Feed. Everyone gets the same figure and says **Want it**, **Have it** or **Pass**. You see your friends' answers after you pick yours.
 - **Trades:** open a figure you own and tap **Offer for trade**. Shelfie tells you when a friend has a spare you want, or wants one of yours. Your own offers are listed on your profile and marked ⇄ in your collection.
   If you add a second one of something, Shelfie asks whether to offer the extra.
 - **Gifts:** on a friend's wishlist, tap **I'm getting this**, so nobody else buys the same one. They can't see it.
 - **Compare shelves:** open a friend's profile to see what you both have, what only one of you has, and who's closer to finishing each set.
-- **Unbox with friends:** before you open a blind box, open its set and tap **Unbox one with friends**. They guess, then you reveal who was inside.
 - **Taste match:** a friend's profile shows how alike your collections are.
 - **Visit a friend's room:** if they let friends in, there's a **Visit room** button on their profile.
 - **Guestbook:** open a friend's profile and tap **Sign** to leave a note or a sticker. Their friends can see it too. On your own profile you can take anything down, or turn your guestbook off.

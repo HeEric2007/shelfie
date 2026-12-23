@@ -201,7 +201,7 @@ function setsPage() {
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
   view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><span class="along setbar" aria-hidden="true"><i style="width:${(s.figs.filter((f) => owned(f.id)).length / s.figs.length) * 100}%"></i></span><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
-  $('.shelf', view).insertAdjacentHTML('afterend', `${s.figs.some((f) => owned(f.id)) ? `<a class="btn alt wide" href="#share/set-${s.id}" style="margin-top:22px">Share this set as a picture</a>` : ''}${features.draw('set', s)}`); features.wire(view);
+  $('.shelf', view).insertAdjacentHTML('afterend', `${s.figs.some((f) => owned(f.id)) ? `<a class="btn alt wide" href="#share/set-${s.id}" style="margin-top:22px">Share this set as a picture</a>` : ''}`); features.wire(view);
 }
 function wishlist() {
   const l = [...wish].filter((id) => figOf.has(id));
@@ -289,11 +289,6 @@ async function openSheet({ item, figId, photo, custom }) {
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
-}
-// Adds one without opening its form. Returns whether that finished the set.
-async function quickAdd(id) {
-  const i = owned(id), s = seriesOf.get(id), was = isDone(s, owned), next = i ? { ...i, qty: Math.min(99, i.qty + 1), updated: Date.now() } : { id: crypto.randomUUID(), figId: id, name: '', brand: s.brand, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), updated: Date.now(), thumb: null, stock: false };
-  await db.put(next); items = [...items.filter((x) => x.id !== next.id), next]; if (wish.delete(id)) await saveWish(); await track(); push(); features.double(next, i ? i.qty : 0); return !was && isDone(s, owned);
 }
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
@@ -546,7 +541,7 @@ function friendsPage() {
       ${out.length ? `<ul class="codes ppl">${out.map((x) => row(x, `<button class="btn alt" data-no="${esc(x.id)}">Cancel</button>`)).join('')}</ul>` : ''}
       <button class="btn alt wide" id="tell" style="margin-top:12px">Share my username</button></div>${friends ? features.draw('page') : ''}`
     : account.user()?.member ? '<div class="note"><h2 style="margin-top:0">Friends</h2><p>Pick a username and your friends can find you.</p><button class="btn wide" data-edit>Set up my profile</button></div>'
-      : '<div class="note"><h2 style="margin-top:0">Friends need an account</h2><p>Once you have one, you can see what friends find, trade spares, guess what’s in each other’s boxes and plan gifts without spoiling them.</p><p>' + (account.user() ? 'You’re signed in, but your account still needs an access code.' : 'To create an account, you need an access code.') + ' Ask whoever runs this Shelfie for one.</p>' + signUpButtons() + '<p class="soft small" style="margin-top:14px">Everything else works without an account. Your collection and profile stay on this phone.</p></div>');
+      : '<div class="note"><h2 style="margin-top:0">Friends need an account</h2><p>Once you have one, you can see what friends find, trade spares and plan gifts without spoiling them.</p><p>' + (account.user() ? 'You’re signed in, but your account still needs an access code.' : 'To create an account, you need an access code.') + ' Ask whoever runs this Shelfie for one.</p>' + signUpButtons() + '<p class="soft small" style="margin-top:14px">Everything else works without an account. Your collection and profile stay on this phone.</p></div>');
   wireFriends(); features.wire(view);
   if (on && friends) fr.look().then(dot).catch(() => {});
 }
@@ -665,7 +660,7 @@ function editProfile(note = '') {
 
 // What the friend features may use from here.
 const setOf = new Map();
-Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, quickAdd, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
