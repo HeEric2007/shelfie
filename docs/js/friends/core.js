@@ -58,6 +58,7 @@ export async function load(friends) {
   if (mine !== turn) return;
   Object.assign(S, { feeds, inbox: side(inbox, false), sent: side(sent, true), loadedAt: Date.now() });
 }
+export async function one(u) { const at = turn, d = await store(doc(`feeds/${u}`)); if (d && at === turn) S.feeds.set(u, cleanFeed(read(d))); }
 // Changes my note to one friend. Reactions and guesses on posts that are gone go with them.
 export async function send(to, change) {
   // Starts from what is online, so something sent from another device isn't lost.

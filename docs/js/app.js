@@ -423,7 +423,7 @@ async function runSocial() {
     const p = db.cleanProfile(await social.syncProfile(prof, have()));
     if (p.updated >= prof.updated || !prof.handle) { prof = p; await db.setKV('profile', prof); }
     await sharePics();
-    if (prof.handle) { await loadFriends(); await fr.syncMine(); if (Date.now() - fr.S.loadedAt > 45e3) await fr.load(friends); await features.sync(); }
+    if (prof.handle) { await loadFriends(); await fr.syncMine(); if (Date.now() - fr.S.loadedAt > 15e3) await fr.load(friends); await features.sync(); }
     else if (!nudged && !sheet.open && !$('#stage') && !$('#hits') && !view.contains(document.activeElement)) { nudged = true; editProfile('Accounts now have a username, so friends can find you.'); }
     socialError = '';
   } catch (e) { socialError = e.message; }
@@ -436,9 +436,26 @@ async function sharePics() {
   if (myPics.v < prof.pics) { const p = await social.pictures(account.user().uid); if (p.v >= prof.pics) { myPics = p; await db.setKV('pics', p); await db.setKV('picsSent', p.v); } }
   else if (await db.getKV('picsSent', 0) !== myPics.v) { await social.savePictures(myPics); await db.setKV('picsSent', myPics.v); }
 }
+async function person(uid) {
+  const p = await social.profile(uid), was = people.get(uid);
+  if (p?.pics) { const q = was?.seen >= p.pics ? { v: was.seen, photo: was.photo, banner: was.cover } : await social.pictures(uid).catch(() => null); p.photo = q?.photo; p.cover = q?.banner; p.seen = q?.v || 0; }
+  return p;
+}
+// While a friend's page is open, it follows what they add and remove.
+async function checkFriend(uid) {
+  if (document.hidden || !canSocial() || !friends?.some((x) => x.who === uid)) return;
+  const now = () => JSON.stringify([people.get(uid), fr.S.feeds.get(uid)]), before = now(), [p] = await Promise.all([person(uid), fr.one(uid)]);
+  if (!p || !friends?.some((x) => x.who === uid)) return;
+  people.set(uid, p); if (before !== now() && location.hash === `#friend/${uid}` && quiet()) render(true);
+}
+let ticks = 0;
+function watchFriends() {
+  const [tab, id] = location.hash.slice(1).split('/'); ticks++; if (document.hidden) return;
+  if (tab === 'friend') checkFriend(id).catch(() => {}); else if (tab === 'friends' && canSocial() && ticks % 3 === 0) runSocial();
+}
 async function loadFriends() {
   const l = await social.links();
-  await Promise.all(l.filter((x) => x.ok || !x.mine).map(async (x) => { const p = await social.profile(x.who).catch(() => null), was = people.get(x.who); if (p?.pics) { const q = was?.seen >= p.pics ? { v: was.seen, photo: was.photo, banner: was.cover } : await social.pictures(x.who).catch(() => null); p.photo = q?.photo; p.cover = q?.banner; p.seen = q?.v || 0; } if (p) people.set(x.who, p); else people.delete(x.who); }));
+  await Promise.all(l.filter((x) => x.ok || !x.mine).map(async (x) => { const p = await person(x.who).catch(() => null); if (p) people.set(x.who, p); else people.delete(x.who); }));
   const name = (x) => people.get(x.who)?.name || '';
   asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
 }
@@ -712,7 +729,7 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id === 'group' && canSocial() && friends) features.groupPage(view); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 45e3) runSync(); }, friend: () => friendPage(id), sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id === 'group' && canSocial() && friends) features.groupPage(view); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
