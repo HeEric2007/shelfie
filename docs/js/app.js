@@ -38,7 +38,7 @@ function roll(el, key, to) {
 // Marks a freshly opened view so its pieces animate in once, not on every small refresh.
 function entrance(root = view) { root.classList.remove('enter'); if (calm.matches) return; void root.offsetWidth; root.classList.add('enter'); root.querySelectorAll('.shelf .fig').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 14))); root.querySelectorAll('.series').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 10))); }
 let toastTimer;
-function toast(t) { const e = $('#toast'); e.textContent = t; if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); void e.offsetWidth; } e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 2800); } // a popover, so it is not hidden behind an open figure
+function toast(t, top) { const e = $('#toast'); e.textContent = t; e.classList.toggle('top', !!top); if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); void e.offsetWidth; } e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), top ? 6000 : 2800); } // a popover, so it is not hidden behind an open figure
 const pic = (src, own) => (src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="sync"${own ? ' class="own"' : ''}>` : GHOST);
 // Her own photo or the official picture, whichever she picked for that figure.
 const usesOwn = (i) => !!i?.thumb && !(i.stock && figOf.get(i.figId)?.img);

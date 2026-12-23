@@ -9,4 +9,14 @@ export async function ready(get, name) {
   return new File([get()], `${(name || 'shelfie').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shelfie'}.jpg`, { type: 'image/jpeg' });
 }
 export async function send(get, name) { try { await navigator.share({ files: [await ready(get, name)] }); } catch (e) { if (e.name === 'NotAllowedError') app.toast('Tap Share once more'); else if (e.name !== 'AbortError') app.toast(e.message); } }
-export async function keep(get, name) { try { const f = await ready(get, name), u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 3e4); app.toast('Picture saved'); } catch (e) { app.toast(e.message); } }
+// An iPhone doesn't let a website put pictures in Photos by itself. Its own menu can, under Save Image, so that is what opens there.
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+const toPhotos = () => apple && canShare();
+export const saveWord = () => (toPhotos() ? 'Save to Photos' : 'Save picture');
+export async function keep(get, name) {
+  try {
+    const f = await ready(get, name);
+    if (toPhotos()) { app.toast('Tap Save Image to add it to Photos', true); await navigator.share({ files: [f] }); return; }
+    const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 3e4); app.toast('Picture saved');
+  } catch (e) { if (e.name === 'NotAllowedError') app.toast('Tap Save once more'); else if (e.name !== 'AbortError') app.toast(e.message); }
+}

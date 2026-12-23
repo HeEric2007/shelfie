@@ -8,7 +8,7 @@ import { SHELVES, WALLS, img } from './look.js';
 import { mine, load as loadRoom } from './room.js';
 import { controls, grip, ungrip } from './handle.js';
 import { COLORS, FONTS, SIZES, card, room, stick } from './paint.js';
-import { canShare, keep, send } from './send.js';
+import { canShare, keep, saveWord, send } from './send.js';
 
 const LAYOUTS = { shelf: 'Shelf', cards: 'Cards', cut: 'Stickers' }, FRAMES = { '': 'None', white: 'Border', polaroid: 'Polaroid' }, INKS = { '': 'Auto', '#ffffff': 'White', '#3a2430': 'Dark', '#c4284f': 'Cherry', '#e8638c': 'Pink', '#2f7d4a': 'Green', '#2f6fb8': 'Blue', '#8a5bd1': 'Purple', '#e0912f': 'Amber' };
 const PLAIN = { size: 'story', back: 'c1', layout: 'shelf', shelf: 'white', frame: '', font: 'round', ink: '', names: false, mark: true, who: false, count: true, gone: true, many: 9 }, MOST = 24, STUCK = 12;
@@ -34,7 +34,7 @@ export async function page(el, id = '') {
   if (!app.items.length) { el.innerHTML = '<a class="back" href="#profile">‹ Profile</a><h1>Share card</h1><p class="soft">Add a figure to your collection first, then you can turn it into a picture to share.</p><a class="btn wide" href="#sets">Browse sets</a>'; return; }
   const w = real(id) || (app.favs().length ? 'favs' : 'new'); if (w !== C.what) { Object.assign(C, { what: w, title: null, sub: null, on: -1 }); if (w === 'pick' && !C.picks.length) C.picks = newest().slice(0, 6); }
   el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Share card</h1><div class="proof"><div class="paper"><canvas role="img" aria-label="Preview of your picture"></canvas><div class="over"></div></div></div><div id="stools" class="holds"></div>
-    <div class="row sharego"><button type="button" class="btn" data-send>Share</button><button type="button" class="btn alt" data-keep>Save picture</button></div>
+    <div class="row sharego"><button type="button" class="btn" data-send>Share</button><button type="button" class="btn alt" data-keep>${saveWord()}</button></div>
     <div class="chips tabs2" role="group" aria-label="Change">${[['what', 'Show'], ['size', 'Size'], ['back', 'Background'], ['look', 'Style'], ['text', 'Words'], ['stick', 'Stickers']].map(([k, n]) => `<button type="button" data-stab="${k}">${n}</button>`).join('')}</div><div id="sopts"></div>`;
   const can = canShare(), blob = () => C.blob; $('[data-send]', el).hidden = !can; $('[data-keep]', el).classList.toggle('alt', can);
   on(el, '[data-stab]', (b, d) => { C.tab = d.stab; options(); }); $('[data-send]', el).onclick = () => send(blob, C.name); $('[data-keep]', el).onclick = () => keep(blob, C.name); options(); draw();

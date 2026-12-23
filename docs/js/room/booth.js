@@ -8,7 +8,7 @@ import { PACK, makeSticker } from '../friends/sticker.js';
 import { UNDER, WALLS, img } from './look.js';
 import { FONTS } from './paint.js';
 import { controls, grip, turned, ungrip } from './handle.js';
-import { canShare, keep, ready, send } from './send.js';
+import { canShare, keep, ready, saveWord, send } from './send.js';
 import { camera, hasCamera } from './camera.js';
 import { FILTERS, FRAMES, INKS, SHAPES, STYLES, compose, dims, plan, prepare } from './shots.js';
 
@@ -100,7 +100,7 @@ function tools() {
 }
 function main() {
   const box = $('#bmain'); if (!box) return; const got = taken(), cam = hasCamera(), can = canShare();
-  box.innerHTML = got ? `${can ? '<button type="button" class="btn" data-bsend>Share</button>' : ''}<button type="button" class="btn ${can ? 'alt' : ''}" data-bkeep>Save</button>${member() ? '<button type="button" class="btn alt" data-bpost>Post</button>' : ''}` : `${cam ? '<button type="button" class="btn" data-bcam>Open camera</button>' : ''}<button type="button" class="btn ${cam ? 'alt' : ''}" data-bpick>Choose a photo</button>`;
+  box.innerHTML = got ? `${can ? '<button type="button" class="btn" data-bsend>Share</button>' : ''}<button type="button" class="btn ${can ? 'alt' : ''}" data-bkeep>${saveWord()}</button>${member() ? '<button type="button" class="btn alt" data-bpost>Post</button>' : ''}` : `${cam ? '<button type="button" class="btn" data-bcam>Open camera</button>' : ''}<button type="button" class="btn ${cam ? 'alt' : ''}" data-bpick>Choose a photo</button>`;
   const get = () => B.blob; on(box, '[data-bsend]', () => whole() && send(get, 'photo booth')); on(box, '[data-bkeep]', () => whole() && keep(get, 'photo booth')); on(box, '[data-bcam]', () => shoot()); on(box, '[data-bpick]', () => $('#bfile').click());
   on(box, '[data-bpost]', async () => { if (!whole()) return; if (!sharing()) { app.toast('Turn on “My activity” in Edit profile first.'); return; } try { await newPhoto('', await ready(get, 'photo booth')); } catch (e) { app.toast(e.message); } });
 }
