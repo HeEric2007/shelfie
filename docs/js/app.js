@@ -7,6 +7,7 @@ import { match, warm } from './scan.js';
 import * as howto from './howto.js';
 import { picks } from './pick.js';
 import { ask } from './pop.js';
+import { pull } from './pull.js';
 import * as fr from './friends/core.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -272,7 +273,8 @@ async function quickAdd(id) {
 }
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
-const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(runSync, 1500); } };
+const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(sendNow, 1500); } };
+const sendNow = () => { clearTimeout(pushTimer); pushTimer = null; return runSync(); };
 // The small note at the top. It waits a moment, so a quick sync shows nothing. Once up, it stays long enough to read,
 // and a problem stays until it is solved.
 let syncs = 0, slow = 0, since = 0, needsCode = false;
@@ -293,6 +295,22 @@ async function runSync() {
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
+// Pages that can be pulled down to refresh. The others have a form, the camera or a video on them.
+const PULLS = ['home', 'collection', 'sets', 'profile', 'friends', 'friend'];
+const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('#stage') && !$('#hits') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
+// Draws the page again where it is. The 3D figure stays, so it doesn't blink.
+function redraw() { const keep = $('.home') && $('#mascot'); render(true); if (keep && !no3d) $('#mascot')?.replaceWith(keep); }
+let pricedAt = Date.now();
+async function freshPrices() {
+  const r = await fetch('data/prices.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('No prices');
+  const p = await r.json(), is = p.updated !== prices?.updated; pricedAt = Date.now(); if (is) { prices = p; if (items.length) await track(); } return is;
+}
+async function refresh() {
+  fr.S.loadedAt = 0; navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+  const [, got] = await Promise.allSettled([sendNow(), freshPrices()]);
+  if (!navigator.onLine || got.status === 'rejected' || (syncError && !needsCode)) return toast('Could not refresh. Check your connection, then try again.');
+  if (quiet()) redraw(); toast('Up to date');
+}
 async function track() {
   const d = today(), v = totalOf(items, prices).total;
   history = [...history.filter((h) => h.d !== d), { d, v }];
@@ -740,7 +758,9 @@ async function boot() {
     await account.load(); await loadMine(); await fr.start();
     if (items.length) await track();
     render(); runSync();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) runSync(); }); addEventListener('online', runSync);
+    // Leaving the app right after a change sends it straight away, instead of the next time it's opened.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { runSync(); if (Date.now() - pricedAt > 36e5) freshPrices().then((is) => { if (is && quiet()) redraw(); }).catch(() => {}); } else if (pushTimer) sendNow(); }); addEventListener('online', runSync);
+    setInterval(watchFriends, 20e3); pull({ allowed: (e) => quiet() && PULLS.includes((location.hash.slice(1) || 'home').split('/')[0]) && !e.closest?.('#tabs'), refresh });
     at = Math.max(0, ORDER.indexOf((location.hash.slice(1) || 'home').split('/')[0]));
     addEventListener('hashchange', () => { close(); go(); });
   } catch (e) { console.error(e); view.innerHTML = `<h1>Shelfie could not open</h1><p>${esc(e.message)}. Check your connection, then reopen the app. If you are in a private tab, use a normal one.</p>`; }
