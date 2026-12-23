@@ -49,6 +49,7 @@ const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 // The database only answers when the question is limited to things that involve me.
 const query = async (collectionId, fieldPath, op, stringValue) => (await store(`${DOCS}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId }], where: { fieldFilter: { field: { fieldPath }, op, value: { stringValue } } }, limit: 200 } }) })).filter((r) => r.document).map((r) => r.document);
 export const find = async (...q) => (await query(...q)).map((d) => ({ ...read(d), id: d.name.split('/').pop(), at: Date.parse(d.updateTime) }));
+find.raw = query;
 export async function links() {
   const me = user().uid;
   return (await query('links', 'people', 'ARRAY_CONTAINS', me)).map((d) => { const f = d.fields, who = f.people.arrayValue.values.map((v) => v.stringValue).find((u) => u !== me); return { id: d.name.split('/').pop(), who, ok: f.ok.booleanValue, mine: f.by.stringValue === me, to: okHandle(f.to.stringValue) ? f.to.stringValue : '' }; });

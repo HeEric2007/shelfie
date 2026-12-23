@@ -472,7 +472,7 @@ async function checkFriend(uid) {
 let ticks = 0;
 function watchFriends() {
   const [tab, id] = location.hash.slice(1).split('/'); ticks++; if (document.hidden) return;
-  if (tab === 'friend') checkFriend(id).catch(() => {}); else if (tab === 'friends' && canSocial() && ticks % 3 === 0) runSocial();
+  if (tab === 'friend') checkFriend(id).catch(() => {}); else if (tab === 'friends' && id && id !== 'group' && canSocial()) features.watchRoom(id).catch(() => {}); else if (tab === 'friends' && canSocial() && ticks % 3 === 0) runSocial();
 }
 async function loadFriends() {
   const l = await social.links();
@@ -582,7 +582,7 @@ function editProfile(note = '') {
     ${member ? `${handleField(prof.handle)}<p class="soft small" style="margin-top:-6px">${prof.handle ? 'You can change it once a week.' : 'Friends use it to find you. Each one belongs to one person.'}</p>` : ''}
     <label>Bio<textarea name="bio" rows="2" maxlength="160" placeholder="A line or two about you">${esc(prof.bio)}</textarea></label>
     <div class="field"><span>Profile picture</span><div class="strip"><label class="add" aria-label="Use your own photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="photo"></label>${own('photo', 'data-av', 'photo')}${AVATARS.map((n, i) => `<button type="button" data-av="a${i + 1}" aria-label="${n}">${face({ avatar: `a${i + 1}` })}</button>`).join('')}</div><div data-crop="photo"></div>${all.length ? `<span class="sub">Your figures</span><div class="strip">` : '<div hidden>'}${all.slice(0, 60).map((id) => `<button type="button" data-av="${id}" aria-label="${esc(figOf.get(id).name)}">${face({ avatar: id })}</button>`).join('')}</div></div>
-    <div class="field"><span>Banner</span><div class="strip wide"><label class="add" aria-label="Use your own banner photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="banner"></label>${own('banner', 'data-ban', 'banner')}${['Blush', 'Meadow', 'Night sky', 'Sunset', 'Clouds', 'Candy', 'Dusk', 'Ocean', 'Polka dots', 'Wildflowers', 'Fireflies', 'Gingham', 'Northern lights', 'Lavender', 'Rainbow', 'Retro waves'].map((n, i) => `<button type="button" data-ban="b${i + 1}" aria-label="${n}">${cover({ banner: `b${i + 1}` })}</button>`).join('')}</div><div data-crop="banner"></div></div>
+    <div class="field"><span>Banner</span><div class="strip wide"><label class="add" aria-label="Use your own banner photo">${PLUS}<input class="sr" type="file" accept="image/*" data-own="banner"></label>${own('banner', 'data-ban', 'banner')}${Object.entries(db.BANNERS).map(([k, n]) => `<button type="button" data-ban="${k}" aria-label="${n}">${cover({ banner: k })}</button>`).join('')}</div><div data-crop="banner"></div></div>
     <div class="field"><span>Shelf style</span><div class="strip wide">${Object.entries(db.THEMES).map(([k, n]) => `<button type="button" data-theme-pick="${k}" aria-label="${n}"><span class="sample shelf ${themed({ theme: k })}"><span class="fig"><span class="pic">${pic(figOf.get(all[0] || 'sm-bed-series--reading')?.img)}</span></span></span><small>${n}</small></button>`).join('')}</div></div>
     <div class="field"><span>Birthday (optional)</span><div class="row" style="margin-top:4px"><select name="bmonth" aria-label="Birthday month"><option value="">Month</option>${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${new Date(2024, i, 1).toLocaleDateString('en-US', { month: 'long' })}</option>`).join('')}</select><select name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${i + 1}</option>`).join('')}</select></div><p class="soft small" style="font-weight:400;margin:6px 0 0">${member ? 'Friends get a reminder.' : 'Friends get a reminder once you have an account.'} There’s no year, so nobody sees your age.</p></div>
     ${member ? `<div class="field"><span>Friends can see</span><p class="soft small" style="font-weight:400;margin:4px 0">Your name, bio, picture, banner, shelf style, birthday (no year), favorites and how many figures you have. Never prices, notes or photos of your figures.</p>
@@ -670,7 +670,7 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!await ask('Sign out?', account.user().member === false ? 'Your collection stays on this phone.' : 'Your collection stays in your account and is removed from this device.', 'Sign out')) return;
-    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
@@ -684,8 +684,9 @@ function eraseAccount() {
       const l = prof.handle ? await social.links() : [], more = l.map((x) => `links/${x.id}`);
       if (prof.handle) { await fr.load(l.filter((x) => x.ok)); for (const x of l) more.push(...(await fr.traces(x.who))); }
       more.push(`feeds/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
+      if (prof.handle) await features.leaveRooms();
       await account.remove(f.elements.password.value, prof.handle, [...new Set(more)]);
-      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); nudged = false; syncError = ''; showSync(); dot(); close(); toast('Account deleted'); settings();
+      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); nudged = false; syncError = ''; showSync(); dot(); close(); toast('Account deleted'); settings();
     } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Permanently delete account'; say(err.message); }
   };
 }
@@ -750,7 +751,7 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id === 'group' && canSocial() && friends) features.groupPage(view); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');

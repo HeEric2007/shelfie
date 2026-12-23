@@ -43,6 +43,8 @@ export function joinHistory(...lists) {
 }
 export const isAvatar = (s) => typeof s === 'string' && /^a([1-9]|1[0-2])$/.test(s); // the ready-made profile pictures
 export const THEMES = { '': 'Classic', wood: 'Wood', cloud: 'Clouds', candy: 'Candy shop', marble: 'Marble', garden: 'Garden', neon: 'Neon', space: 'Space' };
+export const BANNERS = { b1: 'Blush', b2: 'Meadow', b3: 'Night sky', b4: 'Sunset', b5: 'Clouds', b6: 'Candy', b7: 'Dusk', b8: 'Ocean', b9: 'Polka dots', b10: 'Wildflowers', b11: 'Fireflies', b12: 'Gingham', b13: 'Northern lights', b14: 'Lavender', b15: 'Rainbow', b16: 'Retro waves' };
+export const isBanner = (b) => typeof b === 'string' && Object.hasOwn(BANNERS, b);
 export const isTheme = (t) => typeof t === 'string' && Object.hasOwn(THEMES, t);
 // A month and day, like 04-27, that really exists.
 export const isBday = (s) => { if (typeof s !== 'string' || !/^\d\d-\d\d$/.test(s)) return false; const d = new Date(`2024-${s}T00:00Z`); return !Number.isNaN(+d) && d.toISOString().slice(5, 10) === s; };

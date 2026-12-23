@@ -110,6 +110,51 @@ service cloud.firestore {
       allow delete: if member() && (me() == uid || resource == null || resource.data.by == me());
     }
 
+    // Shelves that a few friends fill together. Someone who was invited sees the name and who is in it, and nothing else until they join.
+    match /groups/{gid} {
+      function was() { return resource.data; }
+      function will() { return request.resource.data; }
+      function changes(names) { return will().diff(was()).affectedKeys().hasOnly(names); }
+      function named() { return short('name', 40) && will().name.size() > 0 && short('look', 12) && will().look.matches('^[a-z]{0,12}$') && short('banner', 3) && will().banner.matches('^(b[1-9][0-9]?)?$'); }
+      // One friend at a time, so each one can be checked. Eight people at most.
+      function invites() { return me() in was().people && changes(['invited']) && will().invited.size() == was().invited.size() + 1 && will().invited.hasAll(was().invited)
+        && was().people.size() + will().invited.size() <= 8 && will().invited[will().invited.size() - 1] is string
+        && !(will().invited[will().invited.size() - 1] in was().people) && !(will().invited[will().invited.size() - 1] in was().invited) && friends(will().invited[will().invited.size() - 1]); }
+      // Only the invited person can say yes. Nobody can be put in a group by someone else.
+      function joins() { return me() in was().invited && changes(['people', 'invited']) && will().people == was().people.concat([me()]) && will().invited == was().invited.removeAll([me()]); }
+      function declines() { return me() in was().invited && changes(['invited']) && will().invited == was().invited.removeAll([me()]); }
+      // Whoever started it can pass it on when they leave.
+      function leaves() { return me() in was().people && changes(['people', 'by']) && will().people == was().people.removeAll([me()]) && will().people.size() > 0
+        && (was().by == me() ? will().by in will().people : will().by == was().by); }
+      function removes() { return was().by == me() && changes(['people', 'invited']) && me() in will().people && was().people.hasAll(will().people) && was().invited.hasAll(will().invited)
+        && will().people.size() + will().invited.size() == was().people.size() + was().invited.size() - 1; }
+      allow read: if member() && (me() in resource.data.people || me() in resource.data.invited);
+      allow create: if member() && gid.matches('^[a-z0-9]{12,24}$') && exactly(['name', 'look', 'banner', 'by', 'people', 'invited', 'made']) && named()
+        && will().by == me() && will().people == [me()] && will().invited == [] && will().made is int;
+      allow update: if member() && (me() in was().people && changes(['name', 'look', 'banner']) && named() || invites() || joins() || declines() || leaves() || removes());
+      allow delete: if member() && (was().by == me() || was().people == [me()]) || owner();
+
+      // What is on it: figures, wanted spots, notes and stickers. The number in the id keeps each person to 40.
+      match /things/{id} {
+        function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
+        function inside() { return member() && me() in group().people; }
+        function spot() { return request.resource.data.x is int && request.resource.data.x >= 0 && request.resource.data.x <= 1000 && request.resource.data.y is int && request.resource.data.y >= 0 && request.resource.data.y <= 9000
+          && request.resource.data.turn is int && request.resource.data.turn >= -180 && request.resource.data.turn <= 180 && request.resource.data.size is int && request.resource.data.size >= 40 && request.resource.data.size <= 250; }
+        allow read: if inside();
+        allow create: if inside() && id.matches('^[A-Za-z0-9]{1,128}_([0-9]|[1-3][0-9])$') && id.split('_')[0] == me() && exactly(['by', 'k', 'v', 'x', 'y', 'turn', 'size', 't']) && spot()
+          && request.resource.data.by == me() && request.resource.data.t is int
+          && (request.resource.data.k in ['fig', 'want'] && short('v', 130) && request.resource.data.v.matches('^s[am]-[a-z0-9-]{1,120}$')
+            || request.resource.data.k == 'who' && short('v', 30) // the name the others see
+            || request.resource.data.k == 'note' && short('v', 90)
+            || request.resource.data.k == 'pack' && request.resource.data.v.matches('^s[1-9][0-9]?$')
+            || request.resource.data.k == 'pic' && short('v', 60000) && request.resource.data.v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+        // Anyone in the group can move things around. What a thing is, and whose, never changes.
+        allow update: if inside() && spot() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x', 'y', 'turn', 'size']);
+        // Your own things, or anything if you started the group. A wanted spot can be cleared by whoever fills it.
+        allow delete: if inside() && (resource.data.by == me() || group().by == me() || resource.data.k == 'want') || owner();
+      }
+    }
+
     // Each person can only reach their own shelf, and only save the kinds of data the app uses.
     // Anything not listed here is refused.
     match /users/{uid} {

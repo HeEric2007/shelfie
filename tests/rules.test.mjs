@@ -163,4 +163,31 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     for (const [p, f] of bad) assert.equal(await call('amy', 'PATCH', `users/amy/${p}`, f), 403, `${p} ${JSON.stringify(f).slice(0, 80)}`);
     for (const p of ['users/amy', 'public/x']) assert.equal(await call('amy', 'PATCH', p, item), 403, p);
   });
+  await t.test('group shelves', async () => {
+    const G = 'groupgroup12', arr = (l) => ({ arrayValue: { values: l.map(s) } }), mask = (f) => Object.keys(f).map((k) => `updateMask.fieldPaths=${k}`).join('&');
+    const group = (more) => ({ name: s('Us'), look: s(''), banner: s(''), by: s('gia'), people: arr(['gia']), invited: arr([]), made: n(1), ...more });
+    const edit = (who, f, id = G) => call(who, 'PATCH', `groups/${id}?${mask(f)}`, f), thing = (by, k, v, more) => ({ by: s(by), k: s(k), v: s(v), x: n(10), y: n(20), turn: n(0), size: n(100), t: n(1), ...more });
+    for (const w of ['gia', 'hal', 'ivy', 'jon']) { const c = `${w.toUpperCase().replace(/[IO]/g, 'Q')}${w.toUpperCase().replace(/[IO]/g, 'Q')}22`; await admin(`codes/${c}`, code(w)); await admin(`members/${w}`, { code: s(c) }); }
+    await admin('links/gia_hal', link('gia', 'hal', 'gia', 'hal_1', true)); await admin('links/gia_ivy', link('gia', 'ivy', 'gia', 'ivy_1', false)); await admin('links/gia_jon', link('gia', 'jon', 'gia', 'jon_1', true));
+    assert.equal(await call('eve', 'PATCH', `groups/${G}`, group({ by: s('eve'), people: arr(['eve']) })), 403, 'no code');
+    for (const [why, bad] of [['putting others in', { people: arr(['gia', 'hal']) }], ['invited at once', { invited: arr(['hal']) }], ['for someone else', { by: s('hal') }], ['no name', { name: s('') }], ['long name', { name: s('x'.repeat(41)) }], ['extra', { extra: s('x') }], ['odd look', { look: s('A"') }]]) assert.equal(await call('gia', 'PATCH', `groups/${G}`, group(bad)), 403, why);
+    assert.equal(await call('gia', 'PATCH', `groups/${G}`, group()), 200);
+    assert.equal(await edit('gia', { invited: arr(['ivy']) }), 403, 'not a friend yet'); assert.equal(await edit('gia', { invited: arr(['hal', 'jon']) }), 403, 'two at once'); assert.equal(await edit('gia', { people: arr(['gia', 'hal']) }), 403, 'adding without asking');
+    assert.equal(await edit('gia', { invited: arr(['hal']) }), 200);
+    assert.equal(await call('hal', 'GET', `groups/${G}`), 200); assert.equal(await call('jon', 'GET', `groups/${G}`), 403); assert.equal(await call('hal', 'GET', `groups/${G}/things`), 403, 'invited only');
+    assert.equal(await edit('hal', { name: s('Mine') }), 403); assert.equal(await edit('jon', { people: arr(['gia', 'jon']) }), 403, 'joining uninvited'); assert.equal(await edit('hal', { people: arr(['hal']), invited: arr([]) }), 403, 'pushing others out');
+    assert.equal(await edit('hal', { people: arr(['gia', 'hal']), invited: arr([]) }), 200, 'joins');
+    assert.equal(await edit('hal', { name: s('Ours'), look: s('wood') }), 200); assert.equal(await edit('hal', { by: s('hal') }), 403, 'taking over'); assert.equal(await edit('hal', { people: arr(['hal']) }), 403, 'removing the starter'); assert.equal(await call('hal', 'DELETE', `groups/${G}`), 403);
+    const P2 = `groups/${G}/things`, fig = 'sm-bed-series--reading';
+    assert.equal(await call('hal', 'PATCH', `${P2}/hal_0`, thing('hal', 'fig', fig)), 200); assert.equal(await call('gia', 'PATCH', `${P2}/gia_0`, thing('gia', 'want', fig)), 200); assert.equal(await call('gia', 'PATCH', `${P2}/gia_1`, thing('gia', 'pic', 'data:image/webp;base64,AAAA')), 200);
+    for (const [why, id, f] of [['as someone else', 'gia_5', thing('gia', 'fig', fig)], ['wrong name on it', 'hal_5', thing('gia', 'fig', fig)], ['more than 40', 'hal_40', thing('hal', 'fig', fig)], ['script', 'hal_6', thing('hal', 'pic', 'data:text/html;base64,AAAA')], ['link', 'hal_6', thing('hal', 'pic', 'https://x.y/z.png')], ['huge', 'hal_6', thing('hal', 'pic', `data:image/png;base64,${'A'.repeat(60001)}`)], ['long note', 'hal_6', thing('hal', 'note', 'x'.repeat(91))], ['unknown kind', 'hal_6', thing('hal', 'run', 'x')], ['off the shelf', 'hal_6', thing('hal', 'note', 'x', { x: n(5000) })], ['giant', 'hal_6', thing('hal', 'note', 'x', { size: n(9000) })]]) assert.equal(await call('hal', 'PATCH', `${P2}/${id}`, f), 403, why);
+    for (const who of [null, 'eve', 'jon', 'ivy']) { assert.equal(await call(who, 'GET', P2), 403, `${who} reads`); assert.equal(await call(who, 'PATCH', `${P2}/${who}_0`, thing(String(who), 'fig', fig)), 403, `${who} writes`); }
+    const move = (who, id, f) => call(who, 'PATCH', `${P2}/${id}?${mask(f)}`, f);
+    assert.equal(await move('gia', 'hal_0', { x: n(500), y: n(300) }), 200, 'anyone moves'); assert.equal(await move('gia', 'hal_0', { v: s('sm-bed-series--sleepy') }), 403, 'but not changes'); assert.equal(await move('gia', 'hal_0', { by: s('gia') }), 403);
+    assert.equal(await call('hal', 'DELETE', `${P2}/gia_1`), 403, 'someone else’s sticker'); assert.equal(await call('hal', 'DELETE', `${P2}/gia_0`), 200, 'filling a wanted spot'); assert.equal(await call('gia', 'DELETE', `${P2}/hal_0`), 200, 'the starter tidies');
+    const find = async (who, field) => (await fetch(`http://${host}/v1/${root}:runQuery`, { method: 'POST', headers: { Authorization: `Bearer ${token(who)}` }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'groups' }], ...(field && { where: { fieldFilter: { field: { fieldPath: field }, op: 'ARRAY_CONTAINS', value: s(who) } } }), limit: 20 } }) })).status;
+    assert.equal(await find('hal', 'people'), 200); assert.equal(await find('hal', 'invited'), 200); assert.notEqual(await find('hal'), 200, 'listing every group');
+    assert.equal(await edit('gia', { invited: arr(['jon']) }), 200); assert.equal(await edit('jon', { invited: arr([]) }), 200, 'says no');
+    assert.equal(await edit('gia', { people: arr(['hal']) }), 403, 'leaving without passing it on'); assert.equal(await edit('gia', { people: arr(['hal']), by: s('hal') }), 200); assert.equal(await call('gia', 'GET', P2), 403, 'gone means gone'); assert.equal(await call('hal', 'DELETE', `groups/${G}`), 200);
+  });
 });
