@@ -58,7 +58,7 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Shelf style:** also in **Edit profile**. Pick wood, clouds, neon and more. Friends see it when they visit.
 - **Favorites:** tap **Pick one**, or open a figure and add it from there. Hold a favorite and drag it to move it.
 
-To add a friend, you both need an account. In **Profile**, tap **Friends**, type their username and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
+To add a friend, you both need an account. In **Profile**, tap the **Friends** box, type their username and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
 
 ### Things to do with friends
 
