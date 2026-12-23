@@ -10,7 +10,7 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 
 ![More of Shelfie on a phone: a decorated room, the same room with the lights off and Smiski glowing, a photo booth picture, and a pet on the home page](.github/images/play.jpg)
 
-**Two short videos show you around.** One is a tutorial for new people, and the other shows what's new. Shelfie offers each of them once. To watch them again, open **Profile**, tap the settings button and choose **How to**.
+**Two short videos show you around.** One is a tutorial for new people, and the other shows what's new in version 1.0. Shelfie offers each of them once. To watch them again, open **Profile**, tap the settings button and choose **How to** for the tutorial or **Version history** for what's new. Version history also lists past updates.
 
 ## Put it on your iPhone
 

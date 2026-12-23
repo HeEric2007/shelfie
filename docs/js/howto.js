@@ -1,4 +1,4 @@
-// Two videos: how to use Shelfie, and what's new in it. Each is offered once, and both stay on the How to page in Settings.
+// Two videos: how to use Shelfie, and what's new in it. Each is offered once, and both stay in Settings: one under How to, the other in the version history.
 import { clock, control, tv } from './player.js';
 
 const SHOWS = {
@@ -27,7 +27,12 @@ const SHOWS = {
     ],
   },
 };
-// Raise this with each new "What's new" video, and everyone is offered it once.
+// Every version, newest first. For a new one, add it at the top, update the video above and raise NEWS: everyone is then told about it once.
+export const VERSIONS = [
+  { name: '1.0', date: 'December 23, 2026', text: 'Rooms, a photo booth, pets and more.', also: ['A guestbook on every profile', 'Gift swaps, where friends draw names', 'A figure of the day to vote on', 'Sets you can finish together with a friend', 'Favorites you can drag to any spot', 'Save to Photos for your pictures', 'An updated tutorial, under How to'] },
+  { name: '0.9', date: 'December 22, 2026', text: 'Accounts, friends and a better scanner.', also: ['Profiles with a picture, banner and favorites', 'Friends, trades and gift plans', 'A Feed with photos, polls and comments', 'Shared shelves', 'Badges, birthday reminders and taste match', 'More accurate scans, and sharper figure pictures', 'Automatic price estimates from eBay', 'Dark mode, and pull down to refresh'] },
+  { name: '0.5', date: 'December 21, 2026', text: 'The very first Shelfie.', also: ['Your collection, with every Smiski and Sonny Angel set', 'Scanning a figure with a photo', 'What your shelf is worth, with a graph'] },
+];
 export const NEWS = 1;
 // No <track> in here: with one, iPhones on iOS 27 refuse to play the video at all. The words are shown under it instead.
 const video = ({ file, poster, secs: n, said }, hash) => `${tv(`<video class="how" playsinline preload="none" poster="${poster}" aria-label="${said}"><source src="${file}" type="video/mp4"></video>`, n)}<div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#${hash}" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
@@ -68,12 +73,17 @@ function wire(root, show, from) {
   root.querySelectorAll('[data-at]').forEach((b) => { b.onclick = () => { play(+b.dataset.at); v.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }; });
   const start = root.querySelector('[data-watch]'); if (start) { start.onclick = () => play(from); v.addEventListener('play', () => { start.hidden = true; }); }
 }
-export function page(view, id) {
-  const now = id === 'new' ? 'new' : 'how', show = SHOWS[now];
-  view.innerHTML = `<a class="back" href="#settings">‹ Settings</a><h1>How to</h1><div class="seg" role="group" aria-label="Video">${Object.entries(SHOWS).map(([k, v]) => `<button type="button" data-show="${k}" aria-pressed="${k === now}">${v.name}</button>`).join('')}</div>${video(show, now === 'new' ? 'help/new' : 'help')}<p class="soft">Watch it all, or tap a part to jump to it.</p><div class="steps">${show.parts.map(([at, t, text]) => `<button type="button" data-at="${at}"><b>${t}</b><i>${clock(at)}</i><small>${text}</small></button>`).join('')}</div>`;
-  wire(view, show);
-  view.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => { if (b.dataset.show === now) return; history.replaceState(null, '', b.dataset.show === 'new' ? '#help/new' : '#help'); page(view, b.dataset.show); view.querySelector(`[data-show=${b.dataset.show}]`).focus({ preventScroll: true }); }; });
+const steps = (show) => `<p class="soft">Watch it all, or tap a part to jump to it.</p><div class="steps">${show.parts.map(([at, t, text]) => `<button type="button" data-at="${at}"><b>${t}</b><i>${clock(at)}</i><small>${text}</small></button>`).join('')}</div>`;
+export function page(view) {
+  view.innerHTML = `<a class="back" href="#settings">‹ Settings</a><h1>How to</h1>${video(SHOWS.how, 'help')}${steps(SHOWS.how)}<a class="note group how-card" href="#versions" style="margin-top:20px"><span class="play" aria-hidden="true"></span><span><b>What’s new</b><small>See what’s in version ${VERSIONS[0].name}</small></span><i aria-hidden="true">›</i></a>`;
+  wire(view, SHOWS.how);
 }
-const offer = (panel, sheet, show, title, text, hash, yes, no) => { panel(title, `<p>${text}</p>${video(show, hash)}<div class="save"><button type="button" class="btn wide" data-watch>${yes}</button><button type="button" class="btn alt wide" data-close style="margin-top:8px">${no}</button></div><p class="soft small" style="text-align:center;margin:4px 0 0">It’s always in Settings, under How to.</p>`); wire(sheet, show); };
-export const welcome = (panel, sheet) => offer(panel, sheet, SHOWS.how, 'New to Shelfie?', 'Watch this quick tutorial. It’s a minute and a half.', 'help', 'Watch the tutorial', 'Skip');
-export const news = (panel, sheet) => offer(panel, sheet, SHOWS.new, 'What’s new', 'Rooms, a photo booth, pets and more, in a minute and a half.', 'help/new', 'See what’s new', 'Not now');
+// The version history: the newest version with its video, then the ones before it.
+export function versions(view) {
+  const [now, ...before] = VERSIONS, list = (v) => `<ul>${v.also.map((s) => `<li>${s}</li>`).join('')}</ul>`;
+  view.innerHTML = `<a class="back" href="#settings">‹ Settings</a><h1>Version history</h1><div class="ver"><h2>Version ${now.name}</h2><small>${now.date}</small></div>${video(SHOWS.new, 'versions')}${steps(SHOWS.new)}<div class="note log"><h2>Also in ${now.name}</h2>${list(now)}</div>${before.map((v) => `<div class="note log"><div class="ver"><h2>Version ${v.name}</h2><small>${v.date}</small></div><p>${v.text}</p>${list(v)}</div>`).join('')}`;
+  wire(view, SHOWS.new);
+}
+const offer = (panel, sheet, show, title, text, hash, yes, no, where) => { panel(title, `<p>${text}</p>${video(show, hash)}<div class="save"><button type="button" class="btn wide" data-watch>${yes}</button><button type="button" class="btn alt wide" data-close style="margin-top:8px">${no}</button></div><p class="soft small" style="text-align:center;margin:4px 0 0">It’s always in Settings, under ${where}.</p>`); wire(sheet, show); };
+export const welcome = (panel, sheet) => offer(panel, sheet, SHOWS.how, 'New to Shelfie?', 'Watch this quick tutorial. It’s a minute and a half.', 'help', 'Watch the tutorial', 'Skip', 'How to');
+export const news = (panel, sheet) => offer(panel, sheet, SHOWS.new, `Shelfie ${VERSIONS[0].name} is here`, `${VERSIONS[0].text} Watch this video to see what’s new.`, 'versions', 'Watch what’s new', 'Not now', 'Version history');
