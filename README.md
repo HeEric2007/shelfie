@@ -33,9 +33,11 @@ No two people can have the same username. You can change yours once a week.
 **Scan one.** Tap the round button and take a photo. Fit the figure in the frame and tap **Find it**. Shelfie works out whether it's a Smiski or a Sonny Angel and shows its best guess first. Tap it to add it.
 
 - Scan one figure at a time, from the front, in good light.
-- If the first guess is wrong, look through the ones below it, or pick the set from the menu.
+- If the guess is wrong, or the scanner can't tell, type the name in the **Search by name** box right there. Your photo stays with the figure you pick.
 - Some Sonny Angels were released twice and look almost the same. Shelfie shows both, so you can pick the one you have. The year or set name on the box tells you which.
 - The first scan downloads about 60 MB, so use Wi-Fi.
+
+**Or search by name.** The same box is on the scan page, so you don't need a photo. Try one word, like "rabbit".
 
 **Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Sets are in release order; tap **Oldest first** to switch to newest. Faded figures are the ones you're missing. In your **Collection**, tap the set name under a figure to jump to its set.
 

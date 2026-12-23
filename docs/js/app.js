@@ -154,6 +154,23 @@ function collection() {
 /* ---------- Series and wishlist ---------- */
 const setPic = (s) => `img/sets/${s.id}.webp${s.pic > 1 ? `?${s.pic}` : ''}`;
 const figCard = (f, extra = '') => `<button class="fig ${owned(f.id) ? '' : extra}" data-fig="${f.id}"><span class="pic">${cardPic(owned(f.id), f)}</span>${owned(f.id) ? '<span class="tag">✓<span class="sr"> owned</span></span>' : ''}<b>${esc(f.name)}</b>`;
+// Every word must be in the figure's or the set's name. The brand on screen comes first.
+function lookup(text) {
+  const q = plain(text).split(' '), whole = ([f]) => q.some((w) => plain(f.name).split(' ').includes(w)); // Apple before Pineapple
+  return (ui.newest ? [...catalog].reverse() : [...catalog]).sort((a, b) => (b.brand === ui.cat) - (a.brand === ui.cat)).flatMap((s) => s.figs.filter((f) => { const name = plain(`${f.name} ${s.name} ${BRAND[s.brand]}`); return q.every((w) => name.includes(w)); }).map((f) => [f, s])).sort((a, b) => whole(b) - whole(a)).slice(0, 60);
+}
+const foundCard = ([f, s]) => figCard(f) + `<small>${esc(s.name)}</small></button>`;
+// A search box for the scan pages. What was photographed stays with the figure they pick.
+const finder = (title, text) => `<section class="finder"><h2>${title}</h2><p class="small soft">${text}</p><label class="byname"><span class="sr">Search by name</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" placeholder="Search by name" autocomplete="off" enterkeyhint="search"></label><div class="found" aria-live="polite"></div></section>`;
+function wireFinder(photo, typed = () => {}) {
+  const box = $('.finder', view), input = $('input', box), out = $('.found', box);
+  input.oninput = () => {
+    const q = plain(input.value), hits = q ? lookup(q) : []; typed(!!q); if (q && !out.innerHTML) box.scrollIntoView({ block: 'start' });
+    out.innerHTML = !q ? '' : hits.length ? `<div class="shelf pics">${hits.map(foundCard).join('')}</div>` : `<p class="soft">Nothing matches “${esc(input.value.trim())}”. Try one word, like the animal or fruit, or <button type="button" class="link" data-custom>add it by hand</button>.</p>`;
+  };
+  input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+  out.onclick = (e) => { const b = e.target.closest('[data-fig],[data-custom]'); if (!b) return; e.stopPropagation(); openSheet(b.dataset.fig ? { figId: b.dataset.fig, photo } : { custom: true, photo }); };
+}
 function setsPage() {
   view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
   $('#q').oninput = (e) => { ui.q = e.target.value; fill(); };
@@ -163,8 +180,8 @@ function setsPage() {
     $('#order').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg>${ui.newest ? 'Newest' : 'Oldest'} first`;
     const q = plain(ui.q), mine = catalog.filter((s) => s.brand === ui.cat); if (ui.newest) mine.reverse();
     if (q) {
-      const hits = mine.flatMap((s) => s.figs.filter((f) => q.split(' ').every((w) => plain(`${f.name} ${s.name}`).includes(w))).map((f) => [f, s]));
-      $('#list').innerHTML = hits.length ? `<div class="shelf">${hits.slice(0, 60).map(([f, s]) => figCard(f) + `<small>${esc(s.name)}</small></button>`).join('')}</div>` : `<p class="soft">Nothing matches. <button class="btn alt" data-custom>Add it by hand</button></p>`;
+      const hits = lookup(q);
+      $('#list').innerHTML = hits.length ? `<div class="shelf">${hits.map(foundCard).join('')}</div>` : `<p class="soft">Nothing matches. <button class="btn alt" data-custom>Add it by hand</button></p>`;
       return;
     }
     $('#list').innerHTML = `<div class="setgrid">${mine.map((s) => {
@@ -331,7 +348,8 @@ function scan() {
   view.innerHTML = `<h1>Scan a figure</h1>
     <div class="note"><p>Smiski or Sonny Angel, it works out which. One figure at a time, facing you, in good light.</p><p class="small soft">Matching happens on your phone. The first scan downloads about 60 MB, so use Wi-Fi.</p></div>
     <div class="row"><label class="btn">Take a photo<input class="sr" type="file" accept="image/*" capture="environment" data-shot></label><label class="btn alt" style="background:var(--card)">Choose a photo<input class="sr" type="file" accept="image/*" data-shot></label></div>
-    <p style="margin-top:20px"><a href="#sets">Pick from the list instead</a></p>`;
+    ${finder('No photo? Search by name', 'Type what it is, like “rabbit” or “apple”, or the name of its set.')}<p class="small"><a href="#sets">Or browse all the sets</a></p>`;
+  wireFinder();
   view.querySelectorAll('[data-shot]').forEach((el) => { el.onchange = async () => { const f = el.files[0]; if (!f) return; try { crop(await loadImage(f)); } catch { toast('That photo could not be opened'); } }; });
 }
 function crop(img) {
@@ -374,23 +392,26 @@ function crop(img) {
     try {
       const scores = await match(c, (p) => { if (stat.isConnected) stat.textContent = p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : 'Looking for a match…'; });
       if (stat.isConnected) results(c, scores);
-    } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = 'The scanner could not load. Check your connection and try again, or pick from the Sets list.'; $('#go').disabled = false; stage.classList.remove('looking'); } }
+    } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = ''; $('#go').disabled = false; stage.classList.remove('looking'); $('.finder', view)?.remove(); stat.insertAdjacentHTML('afterend', finder('The scanner could not load', 'Check your connection and tap Find it again, or search by name here. Your photo stays with it.')); wireFinder(shrink(c)); $('.finder', view).scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } }
   };
 }
+// Photos of a real figure score 0.74 or more, photos without one stay under 0.52.
+const SURE = 0.58;
 function results(canvas, scores) {
   scores = scores.filter(([id]) => figOf.has(id));
-  const shot = shrink(canvas), here = [...new Set(scores.map(([id]) => seriesOf.get(id)))].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const sure = scores[0][1] >= SURE, shot = shrink(canvas), here = [...new Set(scores.map(([id]) => seriesOf.get(id)))].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
   setCat(seriesOf.get(scores[0][0]).brand);
   const group = (b) => `<optgroup label="${BRAND[b]}">${here.filter((s) => s.brand === b).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`;
-  view.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="${shot.thumb}" alt="Your photo" style="height:104px;border-radius:16px"><h1 style="margin:0">Is this it?</h1></div>
-    <div id="hits"></div><label style="margin-top:26px">Not here? Pick the set<select id="only"><option value="">Any set</option>${group('smiski')}${group('sonny')}</select></label><p style="margin-top:26px" class="row"><button class="btn alt" style="background:var(--card)" id="again">Scan again</button><a class="btn alt" style="background:var(--card)" href="#sets">Search by name</a></p>`;
+  view.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="${shot.thumb}" alt="Your photo" style="height:104px;border-radius:16px"><h1 style="margin:0">${sure ? 'Is this it?' : 'No clear match'}</h1></div>
+    ${sure ? `<div id="hits"></div>${finder('Not the right one?', 'Search for it by name. Your photo stays with it.')}` : `${finder('Search for it by name', 'The scanner could not tell from this photo. Your photo stays with the one you pick.')}<h2 id="guess">Closest guess</h2><div id="hits"></div>`}<div id="more"></div><label id="bySet" style="margin-top:26px">Or pick the set<select id="only"><option value="">Any set</option>${group('smiski')}${group('sonny')}</select></label><p style="margin-top:26px"><button class="btn alt wide" style="background:var(--card)" id="again">Scan again</button></p>`;
+  wireFinder(shot, (on) => { for (const el of view.querySelectorAll('#more,#bySet,#guess')) el.hidden = on; if (!sure) $('#hits').hidden = on; });
   const card = ([id]) => figCard(figOf.get(id)) + `<small>${esc(seriesOf.get(id).name)}</small></button>`;
   // Some figures came out twice and look almost the same. No photo can tell those apart, so both are shown.
   const plainId = (id) => id.replace(/-until-\d+(?=--)/, '');
   const fill = (only) => { const [best, ...more] = scores.filter(([id]) => !only || id.startsWith(only + '--')), twin = more.find(([id]) => plainId(id) === plainId(best[0])), rest = more.filter((x) => x !== twin).slice(0, 9);
-    $('#hits').innerHTML = `${twin ? `<div class="best two"><p>This one was released twice and looks almost the same. Which do you have?</p>${card(best)}${card(twin)}</div>` : `<div class="best">${card(best)}</div>`}${rest.length ? `<h2>Or one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
+    $('#hits').innerHTML = `${twin ? `<div class="best two"><p>This one was released twice and looks almost the same. Which do you have?</p>${card(best)}${card(twin)}</div>` : `<div class="best">${card(best)}</div>`}`; $('#more').innerHTML = `${rest.length ? `<h2>It could also be one of these</h2><div class="shelf pics">${rest.map(card).join('')}</div>` : ''}`; };
   fill(''); entrance(); $('#only').onchange = (e) => { fill(e.target.value); entrance(); }; $('#again').onclick = scan;
-  $('#hits').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
+  $('#hits').onclick = $('#more').onclick = (e) => { const b = e.target.closest('[data-fig]'); if (b) { e.stopPropagation(); openSheet({ figId: b.dataset.fig, photo: shot }); } };
   scrollTo(0, 0);
 }
 

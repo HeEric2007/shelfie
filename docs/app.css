@@ -35,7 +35,7 @@ label{display:block;font-weight:650;font-size:14px;margin-bottom:12px}label.btn{
 .fig{position:relative;border:0;background:none;padding:14px 4px 0;text-align:center;cursor:pointer;display:flex;flex-direction:column;min-width:0}
 .fig .pic{height:148px;display:flex;align-items:flex-end;justify-content:center;border-bottom:9px solid var(--ledge);box-shadow:0 5px 0 var(--ledge2);margin:0 -4px}
 .fig img{width:104px;height:139px;max-width:100%;object-fit:contain;object-position:50% 100%;display:block}
-.fig img.own{width:104px;height:104px;max-width:92%;object-fit:cover;border-radius:50%;margin-bottom:3px}.best .fig img.own{width:176px;height:176px}
+.fig img.own{width:104px;height:104px;max-width:92%;object-fit:cover;border-radius:50%;margin-bottom:3px}.best .fig img.own{width:160px;height:160px}
 .gap{padding:14px 4px 0;min-width:0}.gap::before{content:"";display:block;height:148px;box-sizing:border-box;border-bottom:9px solid var(--ledge);box-shadow:0 5px 0 var(--ledge2);margin:0 -4px}
 .fig b{font-size:14px;line-height:1.2;margin-top:13px;overflow-wrap:anywhere}.fig small{color:var(--soft);font-size:12.5px;line-height:1.25}
 .fig.missing img,.fig.missing .ghost{opacity:.38;filter:grayscale(1)}
@@ -71,7 +71,7 @@ dialog::backdrop{background:rgba(24,10,16,.6)}
 .codes{list-style:none;margin:12px 0 0;padding:0}.codes li{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.codes span{flex:1;min-width:0;overflow-wrap:anywhere}.codes b,.codes small{display:block}.codes small{color:var(--soft);font-size:14px;letter-spacing:.03em}.codes .btn{padding:8px 14px;min-height:44px}
 .btn.busy{animation:busy 1s infinite alternate ease-in-out}@keyframes busy{to{opacity:.85}}
 .plot.first i{position:absolute;right:-1px;top:37px;width:14px;height:14px;border-radius:50%;background:var(--series);border:3px solid var(--card)}
-.best{background:var(--card);border-radius:24px;padding:6px 16px 16px}.best .fig{width:100%}.best .pic{height:250px;border:0;box-shadow:none}.best .fig img:not(.own){width:180px;height:240px}.best .fig b{font-size:20px}.best .fig small{font-size:15px;margin-top:3px}
+.best{background:var(--card);border-radius:24px;padding:6px 16px 16px}.best .fig{width:100%}.best .pic{height:204px;border:0;box-shadow:none}.best .fig img:not(.own){width:148px;height:197px}.best .fig b{font-size:20px}.best .fig small{font-size:15px;margin-top:3px}
 #toast{position:fixed;inset:auto;margin:0;border:0;width:max-content;height:auto;overflow:visible;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:22px;font-weight:650;opacity:0;pointer-events:none;transition:opacity .2s;z-index:21;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -238,7 +238,7 @@ button.setpic{border:0;padding:0;width:100%;cursor:pointer}.post .setpic.wide{ma
 /* moving favorites around. The figures rise above every card, so none slides behind a neighbor's wall. */
 .movable,.movable *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}.shelf.sorting .fig{content-visibility:visible;contain:none}.shelf.sorting .fig .pic>*,.shelf.sorting .fig b{position:relative;z-index:1;animation:none;transform:translate(var(--dx,0),var(--dy,0));transition:transform .22s var(--out)}
 .shelf.sorting .lifted .pic>*,.shelf.sorting .lifted b{z-index:3;transition:none}.shelf.sorting .lifted .pic>*{transform:translate(var(--dx,0),var(--dy,0)) scale(1.14);filter:drop-shadow(0 10px 8px rgba(0,0,0,.3))}.shelf.sorting .lifted b{opacity:0}
-.btn[hidden],.tv[hidden],.words[hidden]{display:none}
+.btn[hidden],.tv[hidden],.words[hidden],label[hidden]{display:none}
 /* The tutorial's player. The buttons sit on the video, which is always dark. */
 .screen{position:relative;height:min(56dvh,600px);max-width:100%;aspect-ratio:9/16;margin:14px auto;border-radius:24px;overflow:hidden;background:#080c09;color:#fff;container-type:inline-size}.how{display:block;width:100%;height:100%;object-fit:cover}
 .words{min-height:2.8em;margin:-4px auto 0;max-width:34ch;text-align:center;line-height:1.4;font-weight:600;text-wrap:balance}
@@ -273,3 +273,4 @@ dialog.ask{margin:auto;width:min(calc(100% - 40px),380px);padding:24px 20px 20px
 .how-card{color:inherit}.play{flex:none;width:48px;height:48px;border-radius:50%;background:var(--cherry);display:grid;place-items:center}.play::before{content:"";margin-left:4px;border:solid transparent;border-width:9px 0 9px 15px;border-left-color:var(--on-cherry)}
 .steps{display:grid;gap:8px;margin-top:20px}.steps button{display:grid;grid-template-columns:1fr auto;gap:3px 12px;text-align:left;border:0;border-radius:20px;padding:14px 16px;background:var(--card);color:var(--ink);cursor:pointer}.steps i{font-style:normal;font-weight:650;color:var(--cherry);font-variant-numeric:tabular-nums}.steps small{grid-column:1/-1;font-size:14px;line-height:1.45;color:var(--soft)}
 #sheet .tv:not(.big) .screen{height:clamp(220px,calc(100dvh - 430px),560px)}
+.finder{scroll-margin-top:calc(env(safe-area-inset-top) + 14px);background:var(--card);border:2px solid var(--cherry);border-radius:22px;padding:16px;margin:18px 0 14px}.finder h2{margin:0 0 2px}.finder p{margin:0 0 10px}.byname{position:relative;margin:0}.byname input{margin:0;padding-left:44px;min-height:52px;background:var(--field)}.byname svg{position:absolute;left:13px;top:50%;width:22px;height:22px;transform:translateY(-50%);fill:none;stroke:var(--cherry);stroke-width:2.5;stroke-linecap:round;pointer-events:none}.found .shelf{margin:10px 0 0}.found p{margin:12px 0 0}
