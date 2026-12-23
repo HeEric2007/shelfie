@@ -7,9 +7,16 @@ body[data-theme=smiski],#splash{--hi:#fbffe6;--edge:#bdd673;--ink:#1f2c0c;--soft
 /* Lights off. Sonny Angel stays pink, turned down to a dusky rose. Smiski goes dark, because they glow. */
 [data-dark] body{--card:#74404f;--glass:rgba(255,255,255,.12);--hi:#8a4d60;--edge:#5f3341;--ink:#fff3f5;--soft:#f3cbd4;--line:#9b6474;--ledge:#c48796;--ledge2:#824b5a;--cherry:#ffb0c2;--on-cherry:#43121f;--glow:#a5566c;--field:#643643;--series:#ffc0ce;--fill:#ffb0c2;--bad:#ffd0c4;--bar:rgb(116,64,79);--tab:#955467}
 [data-dark] body[data-theme=smiski],[data-dark] #splash{--card:#16281b;--glass:rgba(255,255,255,.09);--hi:#1f4029;--edge:#0c0f0c;--bad:#ff9d9d;--ink:#e9fbdc;--soft:#a9c79e;--line:#35513b;--ledge:#46694c;--ledge2:#213a28;--cherry:#9be36f;--on-cherry:#0b1a0c;--glow:#3f6f40;--field:#203826;--series:#a5e57c;--fill:#9be36f;--bar:rgb(22,40,27);--tab:#2c4a33}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 75% 60% at 50% 46%,var(--hi) 0,var(--hi) 22%,var(--edge) 100%);transition:opacity .3s}
+/* A soft light behind the middle of the page. It stays clear of the top edge, which iPhones read to color the clock area. */
+body::before{content:"";position:fixed;inset:110px 0 70px;z-index:-1;background:radial-gradient(ellipse 95% 50% at 50% 50%,color-mix(in srgb,var(--hi) var(--much),transparent) 0,color-mix(in srgb,var(--hi) calc(var(--much)*.45),transparent) 50%,transparent 100%);transition:opacity .3s}
+body{--much:62%;--lift:0 1px 0 #ffffffb3 inset,0 10px 26px -16px color-mix(in srgb,var(--ink) 55%,transparent)}[data-dark] body{--much:80%;--lift:0 1px 0 #ffffff14 inset,0 12px 28px -18px #000}
+.note,.chart,.series,.tiles>*,.pill,.finder,.setpic.wide,.best,.sofar,.doors a,.post{box-shadow:var(--lift)}@media(max-width:859px){#tabs{box-shadow:0 1px 0 #ffffff1f inset,0 14px 34px -14px #0007}}
+.meter{display:block;height:8px;border-radius:4px;background:var(--glass);overflow:hidden}.meter i{display:block;height:100%;border-radius:4px;background:var(--cherry)}.home .meter{width:min(210px,58vw);margin-top:9px}
+.enter .meter i{transform-origin:0 50%;animation:grow .9s .25s both var(--out)}
+.sofar{background:var(--card);border-radius:20px;padding:13px 16px 15px;margin-bottom:14px}.sofar p{margin:0 0 9px;color:var(--soft)}.sofar b{color:var(--ink);font-size:20px}.sofar p>span{float:right;margin-top:4px}.sofar .meter{background:var(--field)}
+.series.done small{color:var(--cherry);font-weight:700}
 html{-webkit-text-size-adjust:100%;overflow-x:clip}body{overflow-x:clip}
-body{margin:0;min-height:100dvh;background:var(--edge);color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:760px;margin:0 auto;padding:22px 16px calc(env(safe-area-inset-bottom) + 110px);outline:0}
 h1{font-size:32px;line-height:1.1;margin:0 0 16px;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
 h2{font-size:18px;margin:26px 0 8px;font-weight:750}
@@ -46,7 +53,7 @@ label{display:block;font-weight:650;font-size:14px;margin-bottom:12px}label.btn{
 .setpic{display:grid;place-items:center;aspect-ratio:16/10;margin:0 -4px;border-radius:14px;background:var(--field)}.setpic img{width:100%;height:100%;object-fit:contain;padding:6px}.setpic .ghost{height:60%}.setpic.wide{aspect-ratio:16/8;margin:0 0 16px;background:var(--card);border-radius:22px}.setpic.wide img{padding:12px}
 .cell{min-width:0;display:flex;flex-direction:column}.cell .fig{width:100%}.inset{align-self:center;max-width:100%;min-height:32px;padding:3px 6px 8px;font-size:12.5px;line-height:1.25;font-weight:650;color:var(--soft);text-align:center;text-underline-offset:2px;overflow-wrap:anywhere}
 .needs{list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;padding:0;margin:-4px 0 12px;font-size:14px;color:var(--soft)}.needs li::before{content:"○ "}.needs .ok{color:var(--cherry);font-weight:650}.needs .ok::before{content:"✓ "}
-.bar{height:8px;border-radius:4px;background:var(--field);margin-top:9px;overflow:hidden}.bar i{display:block;height:100%;border-radius:4px;background:var(--glow)}
+.bar{height:8px;border-radius:4px;background:var(--field);margin-top:9px;overflow:hidden}.bar i{display:block;height:100%;border-radius:4px;background:var(--fill)}
 .note{background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:16px}.note p:last-child{margin:0}
 .empty{text-align:center;padding:34px 12px}.empty .ghost{width:70px}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:92dvh;border-radius:26px 26px 0 0;background:var(--card);color:var(--ink);overscroll-behavior:contain}
@@ -110,7 +117,7 @@ input[type=range]{padding:0;accent-color:var(--cherry);border:0;background:none}
 @media(max-width:359px){#tabs{gap:0;padding:6px 4px}#tabs a{font-size:10.5px}.tiles b{font-size:17px}.tiles>*{padding:11px 10px}.btn{padding:10px 12px}}
 @media(min-width:860px){
 #top{position:relative}#tabs{top:14px;bottom:auto;background:none;gap:12px;width:auto;padding:0;position:absolute;grid-template-columns:118px 118px 58px 118px 118px}
-#tabs a:not(.scan){font-size:14px;background:var(--glass);min-height:48px;grid-auto-flow:column;gap:7px}#tabs a:not(.scan) svg{width:20px;height:20px}#tabs a[aria-current]:not(.scan){background:var(--tab)}
+#tabs a:not(.scan){font-size:14px;background:var(--glass);min-height:48px;grid-auto-flow:column;justify-content:center;gap:7px}#tabs a:not(.scan) svg{width:20px;height:20px}#tabs a[aria-current]:not(.scan){background:var(--tab)}
 main{padding-bottom:50px}main:has(.home){max-width:1180px}
 .home{grid-template-areas:"say stage nums" "say stage go";grid-template-columns:1fr minmax(420px,1.5fr) 1fr;grid-template-rows:1fr auto;height:calc(100dvh - 60px - 72px)}
 .home .say{align-self:start;padding-top:8vh}.nums{align-self:start;padding-top:9vh;text-align:right}.home .go{justify-self:end;flex-direction:column;align-items:end}.stage3d{margin:0}

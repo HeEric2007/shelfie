@@ -119,7 +119,7 @@ function home() {
   const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
   const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
   const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p></div>
+  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p><span class="meter" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
     <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
     <div class="go"><button class="pill" data-lights><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOut() ? 'Lights on' : 'Lights off'}</button></div></section>`;
@@ -173,8 +173,12 @@ function wireFinder(photo, typed = () => {}) {
   input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
   out.onclick = (e) => { const b = e.target.closest('[data-fig],[data-custom]'); if (!b) return; e.stopPropagation(); openSheet(b.dataset.fig ? { figId: b.dataset.fig, photo } : { custom: true, photo }); };
 }
+function setsSoFar() {
+  const all = catalog.filter((s) => s.brand === ui.cat), figs = all.flatMap((s) => s.figs), got = figs.filter((f) => owned(f.id)).length, done = all.filter((s) => isDone(s, owned)).length;
+  return `<div class="sofar"><p><b>${got}</b> of ${figs.length} figures<span>${done} full set${done === 1 ? '' : 's'}</span></p><span class="meter" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / figs.length) * 100) : 0}%"></i></span></div>`;
+}
 function setsPage() {
-  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
+  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}${setsSoFar()}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
   $('#q').oninput = (e) => { ui.q = e.target.value; fill(); };
   // The catalog is in release order, oldest first.
   $('#order').onclick = async () => { ui.newest = !ui.newest; fill(); entrance(); await db.setKV('newestSets', ui.newest); };
@@ -188,7 +192,7 @@ function setsPage() {
     }
     $('#list').innerHTML = `<div class="setgrid">${mine.map((s) => {
       const n = s.figs.filter((f) => owned(f.id)).length, worth = totalOf(items.filter((i) => seriesOf.get(i.figId) === s), prices).total;
-      return `<button class="series" data-series="${s.id}"><span class="setpic">${s.pic ? `<img src="${setPic(s)}" alt="" loading="lazy" decoding="async">` : GHOST}</span><b>${esc(s.name)}</b><small>${n === s.figs.length ? 'Complete' : `${n} of ${s.figs.length}`}${worth ? `, ${usd(worth)}` : ''}</small><span class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></span></button>`;
+      return `<button class="series${n === s.figs.length ? ' done' : ''}" data-series="${s.id}"><span class="setpic">${s.pic ? `<img src="${setPic(s)}" alt="" loading="lazy" decoding="async">` : GHOST}</span><b>${esc(s.name)}</b><small>${n === s.figs.length ? 'Complete' : `${n} of ${s.figs.length}`}${worth ? `, ${usd(worth)}` : ''}</small><span class="bar"><i style="width:${(n / s.figs.length) * 100}%"></i></span></button>`;
     }).join('')}</div>` + '<button class="btn alt wide" data-custom>Add a figure that isn’t listed</button>';
   }
   fill();
