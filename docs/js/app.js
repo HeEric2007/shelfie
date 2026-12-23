@@ -120,7 +120,7 @@ function home() {
   const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
   const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
   const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p><span class="meter" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
+  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
     <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
     <div class="go"><button class="pill" data-lights><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOut() ? 'Lights on' : 'Lights off'}</button></div></section>`;
@@ -176,7 +176,7 @@ function wireFinder(photo, typed = () => {}) {
 }
 function setsSoFar() {
   const all = catalog.filter((s) => s.brand === ui.cat), figs = all.flatMap((s) => s.figs), got = figs.filter((f) => owned(f.id)).length, done = all.filter((s) => isDone(s, owned)).length;
-  return `<div class="sofar"><p><b>${got}</b> of ${figs.length} figures<span>${done} full set${done === 1 ? '' : 's'}</span></p><span class="meter" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / figs.length) * 100) : 0}%"></i></span></div>`;
+  return `<div class="sofar"><p><b>${got}</b> of ${figs.length} figures<span>${done} full set${done === 1 ? '' : 's'}</span></p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / figs.length) * 100) : 0}%"></i></span></div>`;
 }
 function setsPage() {
   view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}${setsSoFar()}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
