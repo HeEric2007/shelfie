@@ -483,10 +483,10 @@ async function loadFriends() {
   const name = (x) => people.get(x.who)?.name || '';
   asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
 }
-const news = () => asks.filter((x) => !x.mine).length + fr.news() + features.news(), feedNews = () => (canSocial() && friends ? features.feedNew() : 0);
-const dot = () => { const n = news() + feedNews(), a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} new from friends` : 'Profile'); };
+const news = () => asks.filter((x) => !x.mine).length + fr.news() + features.news(), feedNews = () => (canSocial() && friends ? features.feedNew() : 0), guests = () => (canSocial() && friends ? features.guestNew() : 0);
+const dot = () => { const n = news() + feedNews() + guests(), a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} new from friends` : 'Profile'); };
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>';
-const tabsFor = (cur) => { const c = (n) => (n ? ` <span class="count">${n > 99 ? '99+' : n}<span class="sr"> new</span></span>` : ''); return seg('go', [['profile', 'Profile'], ['feed', `Feed${c(cur === 'feed' ? 0 : feedNews())}`], ['friends', `Friends${c(cur === 'profile' || cur === 'feed' ? news() : 0)}`]], cur); };
+const tabsFor = (cur) => { const c = (n) => (n ? ` <span class="count">${n > 99 ? '99+' : n}<span class="sr"> new</span></span>` : ''); return seg('go', [['profile', `Profile${c(cur === 'profile' ? 0 : guests())}`], ['feed', `Feed${c(cur === 'feed' ? 0 : feedNews())}`], ['friends', `Friends${c(cur === 'profile' || cur === 'feed' ? news() : 0)}`]], cur); };
 function feedPage(stay) {
   if (!canSocial()) return friendsPage();
   view.innerHTML = tabsFor('feed') + (friends ? features.feedPage() : `<p class="soft">${esc(socialError || 'Loading…')}</p>`); if (!friends) return;
@@ -501,7 +501,7 @@ function profilePage() {
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
     <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
-  wireFriends();
+  wireFriends(); features.wire(view);
   const tiles = [...$('#favs').querySelectorAll('.fig')]; reorder($('#favs'), tiles, async (order) => { await keepProfile(db.fromSpots(order.map((i) => tiles[i].dataset.fig || ''))); if (location.hash === '#profile') render(true); });
 }
 function friendsPage() {

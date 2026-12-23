@@ -124,6 +124,25 @@ service cloud.firestore {
       allow delete: if member() && (me() == uid || resource == null || resource.data.by == me());
     }
 
+    // The guestbook on a profile. While it is off, nobody but its owner can read it or write in it.
+    match /walls/{uid} {
+      function wall() { return /databases/$(database)/documents/walls/$(uid); }
+      function open() { return !exists(wall()) || get(wall()).data.on == true; }
+      allow get: if member() && (me() == uid || friends(uid));
+      allow create, update: if member() && me() == uid && exactly(['on']) && request.resource.data.on is bool;
+      allow delete: if member() && me() == uid || owner();
+      // The number in the id keeps each friend to ten.
+      match /notes/{id} {
+        allow read: if member() && (me() == uid || friends(uid) && open());
+        allow create, update: if member() && me() != uid && friends(uid) && open() && id.matches('^[A-Za-z0-9]{1,128}_[0-9]$') && id.split('_')[0] == me() && exactly(['by', 'name', 'k', 'v', 'c', 't'])
+          && request.resource.data.by == me() && short('name', 30) && request.resource.data.t is int && request.resource.data.c is int && request.resource.data.c >= 0 && request.resource.data.c <= 5
+          && (request.resource.data.k == 'note' && short('v', 140) && request.resource.data.v.size() > 0
+            || request.resource.data.k == 'pack' && short('v', 3) && request.resource.data.v.matches('^s[1-9][0-9]?$')
+            || request.resource.data.k == 'pic' && short('v', 60000) && request.resource.data.v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+        allow delete: if member() && (me() == uid || resource == null || resource.data.by == me()) || owner();
+      }
+    }
+
     // Shelves that a few friends fill together. Someone who was invited sees the name and who is in it, and nothing else until they join.
     match /groups/{gid} {
       function was() { return resource.data; }
