@@ -5,8 +5,8 @@ on:
     branches: [main]
   schedule:
     # Every six hours. eBay asks for recent data, and four runs stay under its daily limit.
-    # GitHub often starts these late or skips one, so it looks every hour. New prices are only fetched every 6 hours.
-    - cron: '23 * * * *'
+    # GitHub often starts these late or skips one, so it looks three times an hour. New prices are only fetched every 6 hours.
+    - cron: '11,31,51 * * * *'
   workflow_dispatch:
     inputs:
       force:
