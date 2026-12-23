@@ -8,12 +8,27 @@ const PARTS = [
   [64.6, 'Add friends', 'Ask whoever runs this Shelfie for an access code, then create your account. After that you can trade, plan gifts and see what friends find.'],
 ];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const video = '<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="video/how-to.mp4" type="video/mp4"><track kind="captions" srclang="en" label="English" src="video/how-to.vtt"></video><p class="err" data-novideo role="alert" hidden>The video could not load. Check your connection and try again.</p>';
+const FILE = 'video/how-to.mp4?v=2';
+const video = `<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"><track kind="captions" srclang="en" label="English" src="video/how-to.vtt"></video><p class="err" data-novideo role="alert" hidden>The video could not load. Check your connection, then tap play again.</p><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
+let saved = ''; // the whole video, once it had to be downloaded
 function wire(root, from) {
-  const v = root.querySelector('video'), sorry = root.querySelector('[data-novideo]');
-  v.querySelector('source').onerror = () => { sorry.hidden = false; }; v.onplaying = () => { sorry.hidden = true; };
+  const v = root.querySelector('video'), sorry = root.querySelector('[data-novideo]'), wait = root.querySelector('[data-getting]');
+  let at0 = 0, busy = false;
+  // Some iPhones refuse to stream a video inside a Home Screen app. Then the whole file is downloaded and played from memory.
+  const rescue = async () => {
+    if (busy) return;
+    if (v.src) { sorry.hidden = false; return; }
+    busy = true; wait.hidden = false; sorry.hidden = true;
+    try {
+      if (!saved) { const r = await fetch(FILE); if (!r.ok) throw new Error('no video'); saved = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); }
+      if (!v.isConnected) return;
+      v.src = saved; v.load(); go(at0);
+    } catch { sorry.hidden = false; } finally { busy = false; wait.hidden = true; }
+  };
+  const go = (at) => { if (at) { if (v.readyState) v.currentTime = at; else v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true }); } v.play().catch(() => {}); };
+  v.querySelector('source').onerror = rescue; v.onerror = () => { at0 = v.currentTime || at0; rescue(); }; v.onplaying = () => { sorry.hidden = true; };
   // Starting has to happen right inside the tap, or iPhones refuse to play sound.
-  const play = (at) => { if (v.networkState === 3) v.load(); if (at != null) { if (v.readyState) v.currentTime = at; else v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true }); } v.play().catch(() => {}); };
+  const play = (at) => { if (at != null) at0 = at; if (busy) return; if (v.networkState === 3 || v.error) { v.removeAttribute('src'); v.load(); } go(at); };
   root.querySelectorAll('[data-at]').forEach((b) => { b.onclick = () => { play(+b.dataset.at); v.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }; });
   const start = root.querySelector('[data-watch]'); if (start) { start.onclick = () => play(from); v.addEventListener('play', () => { start.hidden = true; }); }
 }
