@@ -9,6 +9,7 @@ import { ask } from '../pop.js';
 import { app, first, friendList, list, meFirst, on, uid } from './core.js';
 import { makeSticker, PACK } from './sticker.js';
 import * as goal from './goal.js';
+import { controls, grip, reveal, ungrip } from '../room/handle.js';
 
 const MAX = 8, EACH = 40, ROW = 400, LEAST = 3, MOST = 20;
 const R = { groups: null, things: new Map(), at: 0 };
@@ -119,9 +120,9 @@ export function full(el, id) {
   const all = (l || []).filter((x) => x.k !== 'who' && x.k !== 'part'), n = all.filter((x) => x.k === 'fig').length;
   el.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top"><div class="cover ${g.banner}"></div></div><div class="roomhead"><div><h1>${app.esc(g.name)}</h1><p class="soft small">${list(meFirst(g.people).map(byName))}${g.invited.length ? `, ${g.invited.length} invited` : ''}</p></div>${faces(g.people)}</div>
     <div class="row roomacts">${view.edit ? '<button type="button" class="btn" data-done>Done</button>' : '<button type="button" class="btn" data-addto>Add to it</button><button type="button" class="btn alt" data-arrange>Arrange</button>'}<button type="button" class="btn alt" data-rset>Settings</button></div>
-    ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it to resize, tilt or remove it.</p>' : ''}
+    ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it, then pull its corner to resize or turn it.</p>' : ''}
     <div class="room look ${g.look ? `look-${g.look}` : ''} ${view.edit ? 'editing' : ''}">${Array.from({ length: height(all) }, () => '<div class="board"></div>').join('')}${[...all].sort((a, b) => stands(b) - stands(a) || a.t - b.t).map((x) => `<button type="button" class="thing is-${x.k}" data-thing="${app.esc(x.id)}" aria-label="${label(x)}">${inner(x)}</button>`).join('')}${l && !all.length ? '<p class="empty"><span>Nothing here yet.<br>Tap <b>Add to it</b> to put up the first figure.</span></p>' : ''}</div>
-    <div id="tools"></div><p class="soft small" style="margin-top:14px">${l ? `${n} figure${n === 1 ? '' : 's'} on this shelf. ` : ''}Only the people in it can see it.</p>${l && !view.edit ? goal.section(g, l, { name: byName, faces }) : ''}`;
+    <div id="tools" class="holds"></div><p class="soft small" style="margin-top:14px">${l ? `${n} figure${n === 1 ? '' : 's'} on this shelf. ` : ''}Only the people in it can see it.</p>${l && !view.edit ? goal.section(g, l, { name: byName, faces }) : ''}`;
   const room = $('.room', el), els = new Map([...el.querySelectorAll('[data-thing]')].map((b) => [b, all.find((x) => x.id === b.dataset.thing)])); for (const [b, x] of els) put2(b, x);
   on(el, '[data-arrange]', () => { view.edit = true; app.render(true); }); on(el, '[data-done]', () => { view.edit = false; view.pick = ''; app.render(true); });
   on(el, '[data-rset]', () => settings(g)); on(el, '[data-addto]', () => adding(g));
@@ -142,13 +143,11 @@ function moving(g, room, els) {
   }
 }
 function tools(g, els) {
-  const box = $('#tools'), [b, x] = [...els].find(([, t]) => t.id === view.pick) || []; for (const e of els.keys()) e.classList.toggle('on', e === b);
+  const box = $('#tools'), [b, x] = [...els].find(([, t]) => t.id === view.pick) || []; for (const e of els.keys()) { e.classList.toggle('on', e === b); if (e !== b) ungrip(e); }
   if (!x) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="tools" role="group" aria-label="${label(x)}"><button type="button" data-t="small" aria-label="Smaller">−</button><button type="button" data-t="big" aria-label="Bigger">+</button><button type="button" data-t="left" aria-label="Tilt left">↺</button><button type="button" data-t="right" aria-label="Tilt right">↻</button>${mayRemove(g, x) ? '<button type="button" data-t="off">Remove</button>' : ''}</div>`;
-  box.querySelectorAll('[data-t]').forEach((t) => { t.onclick = async () => {
-    const d = t.dataset.t; if (d === 'off') { t.disabled = true; try { await drop(g.id, [x]); view.pick = ''; app.render(true); } catch (e) { app.toast(e.message); t.disabled = false; } return; }
-    if (d === 'small') x.size = whole(x.size - 15, 40, 250); if (d === 'big') x.size = whole(x.size + 15, 40, 250); if (d === 'left') x.turn = whole(x.turn - 8, -180, 180); if (d === 'right') x.turn = whole(x.turn + 8, -180, 180); put2(b, x); clearTimeout(tools.wait); tools.wait = setTimeout(() => keep(g, x), 500);
-  }; });
+  const o = { name: label(x), range: [40, 250], get: () => x, set: (v) => { if (v.size) x.size = whole(v.size, 40, 250); if (v.turn !== undefined) x.turn = whole(v.turn, -180, 180); put2(b, x); }, done: () => { clearTimeout(tools.wait); tools.wait = setTimeout(() => keep(g, x), 500); } };
+  const dials = controls(box, { ...o, acts: mayRemove(g, x) ? ['off'] : [], act: async (k, t) => { if (k === 'done') { view.pick = ''; tools(g, els); return; } t.disabled = true; try { await drop(g.id, [x]); view.pick = ''; app.render(true); } catch (e) { app.toast(e.message); t.disabled = false; } } });
+  grip(b, o, () => { const r = b.getBoundingClientRect(), q = b.parentElement.getBoundingClientRect(), k = q.width / 1000; return [q.left + x.x * k, stands(x) ? q.top + x.y * k : r.top + r.height / 2]; }, dials); reveal(b, box);
 }
 // What something is and who put it there.
 function about(g, x) {

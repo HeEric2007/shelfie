@@ -7,7 +7,7 @@ import { newPhoto } from '../friends/feed.js';
 import { PACK, makeSticker } from '../friends/sticker.js';
 import { UNDER, WALLS, img } from './look.js';
 import { FONTS } from './paint.js';
-import { ICON } from './room.js';
+import { controls, grip, turned, ungrip } from './handle.js';
 import { canShare, keep, ready, send } from './send.js';
 import { camera, hasCamera } from './camera.js';
 import { FILTERS, FRAMES, INKS, SHAPES, STYLES, compose, dims, plan, prepare } from './shots.js';
@@ -20,7 +20,7 @@ const owned = () => [...new Set([...app.items].sort((a, b) => b.added - a.added)
 export function page(el, id) {
   if (id && app.owned(id) && app.figOf.get(id)?.img) { history.replaceState(null, '', '#booth'); if (!B.things.some((t) => t.v === id)) add('fig', id, true); B.on = ''; }
   const cam = hasCamera();
-  el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Photo booth</h1><div class="proof"><div class="paper booth"><canvas role="img" aria-label="Your picture"></canvas><div class="over"></div></div></div><div id="btools"></div>
+  el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Photo booth</h1><div class="proof"><div class="paper booth"><canvas role="img" aria-label="Your picture"></canvas><div class="over"></div></div></div><div id="btools" class="holds"></div>
     <div class="row sharego" id="bmain"></div>
     <div class="chips tabs2" role="group" aria-label="Change">${[['photo', 'Photo'], ['fig', 'Figures'], ['stick', 'Stickers'], ['text', 'Words'], ['frame', 'Frame'], ['filter', 'Filter']].map(([k, n]) => `<button type="button" data-btab="${k}">${n}</button>`).join('')}</div><div id="sopts"></div><input class="sr" type="file" accept="image/*" id="bfile" tabindex="-1" aria-hidden="true">`;
   $('.paper', el).style.setProperty('--ar', plan(B.o).W / plan(B.o).H); $('#sopts', el).dataset.cam = cam ? '1' : '';
@@ -44,7 +44,7 @@ function outlines() {
   const box = $('.over'); if (!box) return; const p = plan(B.o), H = (p.H / p.W) * 1000; box.style.setProperty('--tall', H / 10);
   if (box.childElementCount !== p.cells.length + B.things.length) box.innerHTML = p.cells.map((_, i) => `<button type="button" class="hole" data-b="c${i}"></button>`).join('') + B.things.map((_, i) => `<button type="button" class="item" data-b="t${i}"></button>`).join('');
   p.cells.forEach((q, i) => { const b = $(`[data-b=c${i}]`, box); b.style.cssText = `left:${(q.x / p.W) * 100}%;top:${(q.y / p.H) * 100}%;width:${(q.w / p.W) * 100}%;height:${(q.h / p.H) * 100}%`; b.setAttribute('aria-label', B.shots[i] ? `Photo ${i + 1}` : `Add photo ${i + 1}`); const full = !!B.shots[i]; if (b.dataset.full !== String(full)) { b.dataset.full = full; b.innerHTML = full ? '' : `<span>${CAM}${p.cells.length > 1 ? '' : 'Add a photo'}</span>`; } b.classList.toggle('on', B.on === `c${i}`); });
-  B.things.forEach((t, i) => { const b = $(`[data-b=t${i}]`, box), [w, h] = dims(t); b.style.cssText = `--x:${t.x / 10};--y:${t.y / 10};--w:${w / 10};--r:${t.turn}deg;height:${h / 10}cqw`; b.setAttribute('aria-label', nameOf(t)); b.classList.toggle('on', B.on === `t${i}`); });
+  B.things.forEach((t, i) => { const b = $(`[data-b=t${i}]`, box), [w, h] = dims(t); b.style.cssText = `--x:${t.x / 10};--y:${t.y / 10};--w:${w / 10};--r:${t.turn}deg;height:${h / 10}cqw`; b.setAttribute('aria-label', nameOf(t)); b.classList.toggle('on', B.on === `t${i}`); if (B.on !== `t${i}`) ungrip(b); else grip(b, held(), () => { const q = box.getBoundingClientRect(), k = q.width / 1000; return [q.left + t.x * k, q.top + t.y * k]; }, () => dials()); });
 }
 const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>';
 function refresh() { $('.booth')?.style.setProperty('--ar', plan(B.o).W / plan(B.o).H); draw(); outlines(); tools(); main(); }
@@ -62,7 +62,7 @@ function hands(box) {
   box.addEventListener('pointermove', (e) => {
     const f = down.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY; if (!box.dataset.far) { if (down.size < 2 && Math.hypot(f.x - f.x0, f.y - f.y0) < 6) return; box.dataset.far = '1'; } if (!hold) return;
     const m = mid(), k = 1000 / box.clientWidth, dx = (m.x - hold.m.x) * k, dy = (m.y - hold.m.y) * k, big = hold.m.d ? m.d / hold.m.d : 1, H = (plan(B.o).H / plan(B.o).W) * 1000;
-    if (hold.t) { const { t, was } = hold; t.x = clamp(was.x + dx, 0, 1000); t.y = clamp(was.y + dy, 0, H); if (hold.m.d) { t.size = clamp(was.size * big, 30, 400); t.turn = turned(was.turn + ((m.a - hold.m.a) * 180) / Math.PI); } }
+    if (hold.t) { const { t, was } = hold; t.x = clamp(was.x + dx, 0, 1000); t.y = clamp(was.y + dy, 0, H); if (hold.m.d) { t.size = clamp(was.size * big, 30, 400); t.turn = turned(was.turn + ((m.a - hold.m.a) * 180) / Math.PI); dials(); } }
     else { const { s, q, was } = hold, u = unit(); s.z = clamp(was.z * big, 1, 5); const r = Math.max(q.w / s.w, q.h / s.h) * s.z, ox = s.w * r - q.w, oy = s.h * r - q.h, r0 = Math.max(q.w / s.w, q.h / s.h) * was.z; s.px = ox > 1 ? clamp((was.px * (s.w * r0 - q.w) + 2 * dx * u) / ox, -1, 1) : 0; s.py = oy > 1 ? clamp((was.py * (s.h * r0 - q.h) + 2 * dy * u) / oy, -1, 1) : 0; }
     draw();
   });
@@ -75,25 +75,29 @@ function hands(box) {
   box.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); box.addEventListener('dragstart', (e) => e.preventDefault()); box.addEventListener('contextmenu', (e) => e.preventDefault());
   box.addEventListener('click', (e) => { if (e.detail === 0) { const b = e.target.closest('[data-b]'); if (b) tap(b.dataset.b, B.on); } }); // the keyboard
 }
-const turned = (n) => ((((n + 180) % 360) + 360) % 360) - 180;
 function tap(id, was) {
   if (!id) { B.on = ''; } else if (id.startsWith('c') && !B.shots[id.slice(1)]) { B.on = ''; B.want = Number(id.slice(1)); add1(); } else if (id === was) B.on = ''; else B.on = id;
   outlines(); tools();
 }
+let dials = () => {};
+// What the sliders and the corner work on: something on top, or a photo, which can't be tilted.
+function held() {
+  const t = picked(), c = cell(), s = B.shots[c]; if (!t && !s) return null;
+  if (t) return { name: app.esc(nameOf(t)), range: [30, 400], get: () => t, set: (v) => { if (v.size) t.size = v.size; if (v.turn !== undefined) t.turn = v.turn; draw(); } };
+  return { name: `Photo ${c + 1}`, range: [100, 500], get: () => ({ size: s.z * 100 }), set: (v) => { s.z = v.size / 100; draw(); } };
+}
 function tools() {
-  const box = $('#btools'); if (!box) return; const t = picked(), c = cell(), s = B.shots[c]; $('#bmain').hidden = !!(t || s); if (!t && !s) { box.innerHTML = ''; B.on = ''; return; }
-  const icon = (k, n, more = '') => `<button type="button" data-bt="${k}" aria-label="${n}" ${more}>${k === 'shade' ? SHADE : ICON[k]}</button>`, text = (k, n, w) => `<button type="button" class="say w${w}${k === 'off' ? ' off' : ''}" data-bt="${k}">${n}</button>`, zoom = icon('small', 'Smaller') + icon('big', 'Bigger'), flip = icon('flip', 'Flip'), fig = t?.k === 'fig', end = (w) => text('off', 'Remove', 2) + text('done', 'Done', w);
-  box.innerHTML = `<div class="tools two six" role="group" aria-label="${app.esc(t ? nameOf(t) : `Photo ${c + 1}`)}">${t ? `${zoom}${icon('left', 'Tilt left')}${icon('right', 'Tilt right')}${t.k === 'word' ? text('edit', 'Edit', 1) : flip}${fig ? icon('shade', 'Shadow', `aria-pressed="${t.shade}"`) : ''}${icon('copy', 'Copy')}${icon('front', 'Bring to front')}${icon('back', 'Send to back')}${end(fig ? 1 : 2)}` : `${zoom}${flip}${text('again', 'Replace', 3)}${text('off', 'Remove', 3)}${text('done', 'Done', 3)}`}</div>`;
-  on(box, '[data-bt]', (b, d) => {
-    const k = d.bt, i = Number(B.on.slice(1)); if (k === 'done') { B.on = ''; outlines(); tools(); return; }
-    if (s) { if (k === 'small') s.z = Math.max(1, s.z / 1.15); if (k === 'big') s.z = Math.min(5, s.z * 1.15); if (k === 'flip') s.flip = !s.flip; if (k === 'again') { B.want = c; add1(); return; } if (k === 'off') { B.shots[c] = null; B.on = ''; refresh(); return; } draw(); return; }
-    if (k === 'small') t.size = Math.max(30, t.size / 1.12); if (k === 'big') t.size = Math.min(400, t.size * 1.12); if (k === 'left') t.turn = turned(t.turn - 8); if (k === 'right') t.turn = turned(t.turn + 8); if (k === 'flip') t.flip = !t.flip; if (k === 'shade') { t.shade = !t.shade; b.setAttribute('aria-pressed', t.shade); }
+  const box = $('#btools'); if (!box) return; const o = held(), t = picked(), c = cell(), s = B.shots[c]; $('#bmain').hidden = !!o; if (!o) { box.innerHTML = ''; B.on = ''; dials = () => {}; return; }
+  const acts = !t ? ['flip', 'again', 'off'] : [t.k === 'word' ? 'edit' : 'flip', ...(t.k === 'fig' ? ['shade'] : []), 'front', 'back', 'copy', 'off'];
+  dials = controls(box, { ...o, acts, on: t?.shade ? ['shade'] : [], act: (k, b) => {
+    const i = Number(B.on.slice(1)); if (k === 'done') { B.on = ''; outlines(); tools(); return; }
+    if (!t) { if (k === 'flip') s.flip = !s.flip; if (k === 'again') { B.want = c; add1(); return; } if (k === 'off') { B.shots[c] = null; B.on = ''; refresh(); return; } draw(); return; }
+    if (k === 'flip') t.flip = !t.flip; if (k === 'shade') { t.shade = !t.shade; b.setAttribute('aria-pressed', t.shade); }
     if (k === 'off') { B.things.splice(i, 1); B.on = ''; } if (k === 'copy') { if (full()) return; B.things.push({ ...t, x: clamp(t.x + (t.x > 750 ? -120 : 120), 0, 1000) }); B.on = `t${B.things.length - 1}`; }
     if (k === 'front' || k === 'back') { B.things.splice(i, 1); if (k === 'front') B.things.push(t); else B.things.unshift(t); B.on = `t${B.things.indexOf(t)}`; } if (k === 'edit') { B.tab = 'text'; options(); $('#bwords')?.focus(); }
     draw(); if (['off', 'copy', 'front', 'back'].includes(k)) { outlines(); tools(); marks(); }
-  });
+  } });
 }
-const SHADE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 0 1 4 4c0 4-1.500 5-1.500 8h-5C9.500 13 8 12 8 8a4 4 0 0 1 4-4z"/><path d="M5 19.500c2-1 12-1 14 0"/></svg>';
 function main() {
   const box = $('#bmain'); if (!box) return; const got = taken(), cam = hasCamera(), can = canShare();
   box.innerHTML = got ? `${can ? '<button type="button" class="btn" data-bsend>Share</button>' : ''}<button type="button" class="btn ${can ? 'alt' : ''}" data-bkeep>Save</button>${member() ? '<button type="button" class="btn alt" data-bpost>Post</button>' : ''}` : `${cam ? '<button type="button" class="btn" data-bcam>Open camera</button>' : ''}<button type="button" class="btn ${cam ? 'alt' : ''}" data-bpick>Choose a photo</button>`;

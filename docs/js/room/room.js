@@ -6,6 +6,7 @@ import { commit, put } from '../social.js';
 import { app, first, on, uid } from '../friends/core.js';
 import * as pet from '../pet.js';
 import { PACK, makeSticker } from '../friends/sticker.js';
+import { controls, grip, pinch, reveal, ungrip } from './handle.js';
 import { BASE, DARK, DECOR, DEEP, FLOOR, FLOORS, GROUPS, LIGHTS, MOST, NAP, PICS, ROW, SHELVES, SIGNS, STARTS, THINGS, TIMES, UNDER, WALLS, cleanRoom, high, img, light, napY, open, settle, shining, stands, start, tall, wide } from './look.js';
 
 const M = { r: null, at: 0, sent: 0, pet: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
@@ -83,7 +84,7 @@ export function page(el, who) {
   const r = M.r; if (!r.updated && !r.things.length) return welcome(el);
   el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><div class="roomhead"><div><h1>${app.esc(r.name || 'My room')}</h1><p class="soft small">${count(r)}${member() ? `. ${r.shown ? 'Friends can visit' : 'Only you can see it'}` : ''}</p></div>${view.edit ? '' : `<button type="button" class="bulb" data-rdark aria-pressed="${r.dark}">${BULB}<span>${r.dark ? 'Lights on' : 'Lights off'}</span></button>`}</div>
     <div class="row roomacts">${view.edit ? '<button type="button" class="btn" data-rdone>Done</button><button type="button" class="btn alt" data-radd>Add</button><button type="button" class="btn alt" data-rstyle>Style</button><button type="button" class="btn alt" data-rundo aria-label="Undo">Undo</button>' : '<button type="button" class="btn" data-redit>Decorate</button><a class="btn alt" href="#share/room">Share picture</a>'}</div>
-    ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it for more.</p>' : ''}<div class="roombox ${view.edit ? 'editing' : ''}">${scene(r, 'button')}</div><div id="rtools"></div>
+    ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it, then pull its corner to resize or turn it.</p>' : ''}<div class="roombox ${view.edit ? 'editing' : ''}">${scene(r, 'button')}</div><div id="rtools" class="holds"></div>
     ${view.edit || !member() || !M.here ? '' : `<label class="tick visit"><input type="checkbox" id="rshown" ${r.shown ? 'checked' : ''}><span><b>Let friends visit</b><small>They see the whole room, with every figure in it.</small></span></label>`}`;
   on(el, '[data-redit]', () => { view.edit = true; view.undo = []; app.render(true); }); on(el, '[data-rdone]', () => { Object.assign(view, { edit: false, pick: -1, undo: [] }); app.render(true); sync(true).catch(() => {}); });
   on(el, '[data-radd]', adding); on(el, '[data-rstyle]', styling);
@@ -129,34 +130,41 @@ async function add(k, v, more2 = {}) {
 function redraw() { const box = $('.roombox'); if (!box) return; box.innerHTML = scene(M.r, 'button'); const el = $('#view'); moving(el); const u = $('[data-rundo]', el); if (u) u.disabled = !view.undo.length; }
 
 /* ---- dragging ---- */
+const RANGE = [40, 300], el2 = () => $(`.scene [data-at="${view.pick}"]`);
+// Lamps carry their light along.
+function shines() { const box = $('.roombox .scene'), t = document.createElement('div'); if (!box) return; t.innerHTML = scene(M.r); box.querySelectorAll('.shine').forEach((e) => e.remove()); box.append(...t.querySelectorAll('.shine')); }
+// What the slider, the corner and two fingers all work on.
+function held() {
+  const t = view.edit && M.r.things[view.pick]; if (!t) return null;
+  return { name: app.esc(t.k === 'fig' && !app.figOf.has(t.v) ? 'Figure' : name(t)), range: RANGE, get: () => t, done: () => { shines(); keep(); },
+    set: (v, first) => { if (first) { view.undo = [...view.undo.slice(-29), copy(M.r)]; const u = $('[data-rundo]'); if (u) u.disabled = false; } if (v.size) t.size = whole(v.size, ...RANGE); if (v.turn !== undefined) t.turn = whole(v.turn, -180, 180); const b = el2(); if (b) put2(b, t); } };
+}
 function moving(el) {
-  const box = $('.scene', el), r = M.r; tools();
+  const box = $('.scene', el), r = M.r; tools(); pinch(box, held, () => dials()); box.addEventListener('click', (e) => { if (!e.target.closest('[data-at]') && view.pick >= 0 && !box.dataset.two) { view.pick = -1; tools(); } });
   box.querySelectorAll('[data-at]').forEach((b) => {
     const t = r.things[b.dataset.at]; let from = null;
     const go = () => { const q = box.getBoundingClientRect(), k = 1000 / q.width; from.nx = whole((from.cx - q.left) * k + from.dx, 0, 1000); from.ny = whole((from.cy - q.top) * k + from.dy, 60, tall(r.rows)); put2(b, { ...t, x: from.nx, y: from.ny }); };
     const roll = () => { if (!from?.far) return; const edge = from.cy < 90 ? from.cy - 90 : from.cy > innerHeight - 130 ? from.cy - innerHeight + 130 : 0; if (edge) { scrollBy(0, edge / 7); go(); } requestAnimationFrame(roll); }; // the page follows when something is held near the edge
     b.addEventListener('pointerdown', (e) => { if (!e.isPrimary || e.button) return; const q = box.getBoundingClientRect(), k = 1000 / q.width; from = { id: e.pointerId, px: e.clientX, py: e.clientY, cx: e.clientX, cy: e.clientY, dx: t.x - (e.clientX - q.left) * k, dy: t.y - (e.clientY - q.top) * k, far: false }; try { b.setPointerCapture(e.pointerId); } catch { /* already let go */ } });
-    b.addEventListener('pointermove', (e) => { if (!from || e.pointerId !== from.id) return; from.cx = e.clientX; from.cy = e.clientY; if (!from.far) { if (Math.hypot(e.clientX - from.px, e.clientY - from.py) < 6) return; from.far = true; b.classList.add('held'); requestAnimationFrame(roll); } go(); });
-    const end = async (ok) => { if (!from) return; const f = from; from = null; if (!f.far) return; b.classList.remove('held'); b.dataset.moved = '1'; setTimeout(() => delete b.dataset.moved, 80); if (ok) { await change(() => { t.x = f.nx; t.y = settle({ ...t, y: f.ny }, r.rows, r.free); }); const u = $('[data-rundo]'); if (u) u.disabled = false; } put2(b, t); };
+    b.addEventListener('pointermove', (e) => { if (!from || e.pointerId !== from.id) return; if (box.dataset.two) { b.classList.remove('held'); from = null; put2(b, t); return; } from.cx = e.clientX; from.cy = e.clientY; if (!from.far) { if (Math.hypot(e.clientX - from.px, e.clientY - from.py) < 6) return; from.far = true; b.classList.add('held'); requestAnimationFrame(roll); } go(); });
+    const end = async (ok) => { if (!from) return; const f = from; from = null; if (!f.far) return; b.classList.remove('held'); b.dataset.moved = '1'; setTimeout(() => delete b.dataset.moved, 80); if (ok) { await change(() => { t.x = f.nx; t.y = settle({ ...t, y: f.ny }, r.rows, r.free); }); const u = $('[data-rundo]'); if (u) u.disabled = false; } put2(b, t); shines(); };
     b.addEventListener('pointerup', () => end(true)); b.addEventListener('pointercancel', () => end(false));
     b.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }); b.addEventListener('dragstart', (e) => e.preventDefault()); b.addEventListener('contextmenu', (e) => e.preventDefault());
-    b.onclick = () => { if (b.dataset.moved) return; const i = Number(b.dataset.at); view.pick = view.pick === i ? -1 : i; tools(); };
+    b.onclick = () => { if (b.dataset.moved || box.dataset.two) return; const i = Number(b.dataset.at); view.pick = view.pick === i ? -1 : i; tools(); if (view.pick >= 0) reveal(b, $('#rtools')); };
   });
 }
-const SIGN = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-export const ICON = { small: SIGN('M6 12h12'), big: SIGN('M12 6v12M6 12h12'), left: SIGN('M5 5v5h5M5.500 10a7 7 0 1 1-.5 5'), right: SIGN('M19 5v5h-5M18.500 10a7 7 0 1 0 .5 5'), flip: SIGN('M12 4v16M9 8l-5 8h5zM15 8l5 8h-5z'), front: SIGN('M12 19V6M7 11l5-5 5 5M5 3h14'), back: SIGN('M12 5v13M7 13l5 5 5-5M5 21h14'), copy: SIGN('M9 9h11v11H9zM5 15H4V4h11v1') };
+let dials = () => {};
 function tools() {
-  const box = $('#rtools'); if (!box) return; const t = view.edit && M.r.things[view.pick]; document.querySelectorAll('.scene [data-at]').forEach((b) => b.classList.toggle('on', !!t && Number(b.dataset.at) === view.pick));
-  if (!t) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="tools two" role="group" aria-label="${app.esc(t.k === 'fig' && !app.figOf.has(t.v) ? 'Figure' : name(t))}">${[['small', 'Smaller'], ['big', 'Bigger'], ['left', 'Tilt left'], ['right', 'Tilt right'], ['flip', 'Flip'], ['front', 'Bring to front'], ['back', 'Send to back'], ['copy', 'Copy']].map(([k, l]) => `<button type="button" data-rt="${k}" aria-label="${l}">${ICON[k]}</button>`).join('')}<button type="button" data-rt="off">Remove</button></div>`;
-  box.querySelectorAll('[data-rt]').forEach((b) => { b.onclick = async () => {
-    const k = b.dataset.rt, i = view.pick; if (k === 'copy' && full()) return;
+  const box = $('#rtools'); if (!box) return; const o = held(), t = o?.get(); document.querySelectorAll('.scene [data-at]').forEach((b) => { const on2 = !!t && Number(b.dataset.at) === view.pick; b.classList.toggle('on', on2); if (!on2) ungrip(b); });
+  if (!t) { box.innerHTML = ''; dials = () => {}; return; }
+  const b = el2(); if (b) grip(b, o, () => { const q = $('.scene').getBoundingClientRect(), k = q.width / 1000; return [q.left + t.x * k, q.top + t.y * k]; }, () => dials());
+  dials = controls(box, { ...o, acts: [...(t.k === 'sign' ? [] : ['flip']), 'front', 'back', 'copy', 'off'], act: async (k) => {
+    const i = view.pick; if (k === 'done') { view.pick = -1; tools(); return; } if (k === 'copy' && full()) return;
     await change((r) => {
-      if (k === 'off') { r.things.splice(i, 1); view.pick = -1; } else if (k === 'small') t.size = whole(t.size - 12, 40, 300); else if (k === 'big') t.size = whole(t.size + 12, 40, 300); else if (k === 'left') t.turn = whole(t.turn - 8, -180, 180); else if (k === 'right') t.turn = whole(t.turn + 8, -180, 180); else if (k === 'flip') t.flip = !t.flip;
-      else if (k === 'copy') { r.things.push({ ...t, x: whole(t.x + (t.x > 800 ? -110 : 110), 0, 1000) }); view.pick = r.things.length - 1; } else { r.things.splice(i, 1); if (k === 'front') r.things.push(t); else r.things.unshift(t); view.pick = r.things.indexOf(t); }
+      if (k === 'flip') t.flip = !t.flip; else if (k === 'off') { r.things.splice(i, 1); view.pick = -1; } else if (k === 'copy') { r.things.push({ ...t, x: whole(t.x + (t.x > 800 ? -110 : 110), 0, 1000) }); view.pick = r.things.length - 1; } else { r.things.splice(i, 1); if (k === 'front') r.things.push(t); else r.things.unshift(t); view.pick = r.things.indexOf(t); }
     });
-    if (['off', 'copy', 'front', 'back'].includes(k)) redraw(); else { put2($(`.scene [data-at="${i}"]`), t); $('[data-rundo]').disabled = false; }
-  }; });
+    if (k !== 'flip') redraw(); else { put2(el2(), t); dials(); $('[data-rundo]').disabled = false; }
+  } });
 }
 
 /* ---- adding ---- */
