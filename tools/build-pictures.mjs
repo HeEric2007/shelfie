@@ -194,6 +194,8 @@ await pool(figs.filter(([f]) => !process.env.ONLY || new RegExp(process.env.ONLY
   if (before.has(f.id) && !process.env.ONLY && await exists(file)) { f.face = before.get(f.id); return; }
   if (!await place(f, brand, file)) odd.push(f.id); made++;
 });
+// Smiski without the colored circle, for rooms, the photo booth and the pet: docs/img/cut holds the pictures, and this where each face is.
+const cuts = JSON.parse(await readFile('tools/cuts.json', 'utf8')); for (const [f] of figs) if (cuts[f.id]) { f.cut = 1; f.spot = cuts[f.id]; }
 await writeFile('tools/placed.json', JSON.stringify(figs.map(([f]) => [f.id, f.face]))); await writeFile('tools/faces.json', JSON.stringify(faces));
 
 const W = 480, H = 270, SM = 'https://smiski.com/e/products/'; let art = null, sets = 0;
