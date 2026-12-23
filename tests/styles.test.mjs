@@ -14,3 +14,8 @@ test('no style name is defined from scratch in two places', () => {
   });
   assert.deepEqual(twice, []);
 });
+
+test('a figure on a shelf keeps the shelf style behind it', () => {
+  const css = readFileSync(new URL('../docs/app.css', import.meta.url), 'utf8'), rules = [...css.matchAll(/([^{}]*\.fig[^{}]*\.pic)\{([^}]*)\}/g)].filter((m) => /background(-image)?:/.test(m[2]));
+  assert.ok(rules.length); for (const [, name, body] of rules) assert.match(body, /var\(--wall/, `${name.trim()} hides the shelf`);
+});

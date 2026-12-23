@@ -22,7 +22,7 @@ body{--much:62%;--lift:0 1px 0 #ffffffb3 inset,0 10px 26px -16px color-mix(in sr
 .finderview b{position:absolute;left:calc(50% - 74px);width:148px;height:3px;border-radius:2px;background:var(--cherry);top:50%;opacity:0}@media(prefers-reduced-motion:no-preference){.finderview b{animation:sweep 2.6s 3 ease-in-out}}@keyframes sweep{0%{top:34px;opacity:0}15%,85%{opacity:.75}50%{top:calc(100% - 37px)}100%{top:34px;opacity:0}}
 .tip{margin:12px 0 0}
 .setbar{margin:-2px 0 6px}#hero.hero{border-radius:24px;background:radial-gradient(ellipse 52% 56% at 50% 52%,var(--glow),transparent)}
-.fig:not(.missing,.slot) .pic{background:radial-gradient(ellipse 40px 7px at 50% 100%,#0000004d,transparent)}
+.fig:not(.missing,.slot) .pic{background:radial-gradient(ellipse 40px 7px at 50% 100%,#0000004d,transparent),var(--wall,none)}
 html{-webkit-text-size-adjust:100%;overflow-x:clip}body{overflow-x:clip}
 body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 main{max-width:760px;margin:0 auto;padding:22px 16px calc(env(safe-area-inset-bottom) + 110px);outline:0}
@@ -254,7 +254,6 @@ button.setpic{border:0;padding:0;width:100%;cursor:pointer}.post .setpic.wide{ma
 .look-berry{--ledge:#fff;--ledge2:#d92f45;--wall:radial-gradient(1.6px 2.6px at 50% 50%,#ffe9a0 95%,#0000) 0 0/22px 26px,radial-gradient(1.6px 2.6px at 50% 50%,#ffe9a0 95%,#0000) 11px 13px/22px 26px,linear-gradient(#ff8296,#f2556f)}
 .look-cafe{--ledge:#8a5a3a;--ledge2:#573420;--wall:linear-gradient(#0000 68%,#8a5a3a 68% 70%,#0000 70%),linear-gradient(90deg,#0000 94%,#5a381c33 94%) 0 0/20% 100%,linear-gradient(#f7ead6 0 69%,#d8b48c 69%)}
 .look-forest{--ledge:#a5774c;--ledge2:#5b4030;--wall:linear-gradient(90deg,#0000 8%,#4f7f5a77 8% 15%,#0000 15%),linear-gradient(90deg,#0000 34%,#4f7f5a77 34% 41%,#0000 41%),linear-gradient(90deg,#0000 60%,#4f7f5a77 60% 67%,#0000 67%),linear-gradient(90deg,#0000 84%,#4f7f5a77 84% 91%,#0000 91%),radial-gradient(60% 50% at 50% 0,#fffbd0aa,#0000),linear-gradient(#cfeccb,#7fb98a 80%,#5f9c63 80%)}
-.look:not([class*=look-]) .pic{background:none}
 .look[class*=look-] .slot .pic i{background:#fff;color:#4a3a40;border-color:var(--ledge2)}.look[class*=look-] .ghost{fill:#ffffff8c}
 .sample{display:block!important;width:92px;margin:0;border-radius:12px;overflow:hidden;background:var(--field)}.sample .fig{content-visibility:visible;padding:0;cursor:pointer;display:block}.sample .fig .pic{height:84px;margin:0;box-shadow:inset 0 0 0 0,0 5px 0 var(--ledge2);margin-bottom:5px}.sample .fig img{width:56px;height:72px}.strip small{display:block;margin-top:4px;color:var(--soft);font-size:13px}
 
