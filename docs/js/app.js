@@ -5,6 +5,7 @@ import { burst } from './confetti.js';
 import { reorder } from './reorder.js';
 import { match, warm } from './scan.js';
 import * as howto from './howto.js';
+import { picks } from './pick.js';
 import * as fr from './friends/core.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -198,6 +199,7 @@ function close() {
   if (calm.matches) return done();
   sheet.classList.add('out'); setTimeout(done, 210);
 }
+picks();
 sheet.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
 sheet.addEventListener('close', () => { sheet.innerHTML = ''; });
@@ -407,7 +409,7 @@ async function runSocial() {
     socialError = '';
   } catch (e) { socialError = e.message; }
   dot();
-  if (before !== now() && /^#(profile|friend)/.test(location.hash) && !sheet.open && !$('.sorting') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select'))) render(true);
+  if (before !== now() && /^#(profile|friend)/.test(location.hash) && !$('dialog[open]') && !$('.sorting') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'))) render(true);
 }
 // Keeps the picture and banner the same on every device signed in to the account.
 async function sharePics() {
