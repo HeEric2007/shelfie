@@ -15,7 +15,7 @@ const figs = (l) => [...new Set(db.wishes(l))].filter((id) => app.figOf.has(id))
 const isKey = (k) => /^[a-z0-9-]{1,60}$/.test(k);
 
 // Everything that arrives from another person goes through these.
-const cleanPosts = (s) => { const l = parse(s, []); return (Array.isArray(l) ? l : []).filter((p) => p && isKey(p.id) && ['add', 'set', 'box'].includes(p.k) && Number.isFinite(p.t)).map((p) => { const f = figs(p.f).slice(0, 24); return { id: p.id, k: p.k, t: Math.min(p.t, Date.now()), f, n: Math.min(9999, Math.max(f.length, Math.round(p.n) || 0)), s: app.setOf(p.s) ? p.s : '' }; }).filter((p) => (p.k === 'add' ? p.f.length : p.s)).slice(0, KEEP); };
+const cleanPosts = (s) => { const l = parse(s, []); return (Array.isArray(l) ? l : []).filter((p) => p && isKey(p.id) && ['add', 'set', 'box', 'wish', 'fav', 'look', 'badge', 'photo', 'poll'].includes(p.k) && Number.isFinite(p.t)).map((p) => { const f = figs(p.f).slice(0, 24); return { id: p.id, k: p.k, t: Math.min(p.t, Date.now()), f, n: Math.min(9999, Math.max(f.length, Math.round(p.n) || 0)), s: app.setOf(p.s) ? p.s : '', x: typeof p.x === 'string' ? p.x.slice(0, 200) : '' }; }).filter((p) => ({ set: p.s, box: p.s, look: true, photo: true, badge: p.x, poll: p.x && p.f.length > 1 && p.f.length < 5 })[p.k] ?? p.f.length).slice(0, KEEP); };
 const cleanFeed = (d) => ({ posts: cleanPosts(d.posts), trade: figs(parse(d.trade, [])) });
 const pairs = (s, ok) => { const o = parse(s, {}); return Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => isKey(k) && typeof v === 'string' && ok(v)).slice(0, 60)); };
 const listOf = (s) => { const l = parse(s, []); return Array.isArray(l) ? l : []; };
@@ -31,15 +31,17 @@ function apply(posts, ops) {
     else if (o.k === 'add') { const was = all.get(o.id), fresh = o.f.filter((id) => !was?.f.includes(id)); all.set(o.id, { ...o, f: [...fresh, ...(was?.f || [])], n: (was?.n || 0) + fresh.length }); } else all.set(o.id, o);
   }
   // Something taken off the shelf again disappears from here too.
-  return [...all.values()].map((p) => { if (p.k !== 'add') return p; const f = p.f.filter((id) => app.owned(id)); return { ...p, f: f.slice(0, 24), n: p.n - (p.f.length - f.length) }; })
-    .filter((p) => (p.k === 'add' ? p.f.length : p.k === 'set' ? app.setDone(p.s) : true)).sort((a, b) => b.t - a.t).slice(0, KEEP);
+  return [...all.values()].map((p) => { if (!['add', 'wish', 'fav'].includes(p.k)) return p; const f = p.f.filter((id) => app.owned(id)); return { ...p, f: f.slice(0, 24), n: p.n - (p.f.length - f.length) }; })
+    .filter((p) => (['add', 'wish', 'fav'].includes(p.k) ? p.f.length : p.k === 'set' ? app.setDone(p.s) : true)).sort((a, b) => b.t - a.t).slice(0, KEEP);
 }
 export async function post(o) {
   if (!uid() || !app.prof.handle || !sharing()) return;
-  S.ops.push({ t: Date.now(), f: [], s: '', n: 0, ...o }); S.mine = apply(S.mine, S.ops.slice(-1)); await db.setKV('feedOps', S.ops); app.push();
+  S.ops.push({ t: Date.now(), f: [], s: '', x: '', n: 0, ...o }); S.mine = apply(S.mine, S.ops.slice(-1)); await db.setKV('feedOps', S.ops); app.push();
 }
 // One post a day for new figures, so filling in a whole shelf doesn't flood anyone.
-export async function added(figId, done) { await post({ id: `a-${app.today()}`, k: 'add', f: [figId] }); const s = app.seriesOf.get(figId).id; if (done) await post({ id: `s-${s}`, k: 'set', s }); }
+let tell = post; // the Feed swaps in one that respects what someone chose to share
+export const telling = (f) => { tell = f; };
+export async function added(figId, done, wished) { if (!wished) await tell({ id: `a-${app.today()}`, k: 'add', f: [figId] }); const s = app.seriesOf.get(figId).id; if (done) await tell({ id: `s-${s}`, k: 'set', s }); }
 export async function syncMine() {
   const ops = S.ops.slice(), d = await store(doc(`feeds/${uid()}`)), raw = d && read(d), own = raw && cleanFeed(raw);
   let posts = sharing() ? apply(own?.posts || [], ops) : []; while (JSON.stringify(posts).length > FIT) posts = posts.slice(0, -1);

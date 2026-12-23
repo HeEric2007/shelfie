@@ -190,4 +190,14 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     assert.equal(await edit('gia', { invited: arr(['jon']) }), 200); assert.equal(await edit('jon', { invited: arr([]) }), 200, 'says no');
     assert.equal(await edit('gia', { people: arr(['hal']) }), 403, 'leaving without passing it on'); assert.equal(await edit('gia', { people: arr(['hal']), by: s('hal') }), 200); assert.equal(await call('gia', 'GET', P2), 403, 'gone means gone'); assert.equal(await call('hal', 'DELETE', `groups/${G}`), 200);
   });
+  await t.test('comments, votes and photos in the feed', async () => {
+    const say = (by, k = 'say', v = 'hi', more) => ({ by: s(by), name: s('N'), post: s('a-1'), k: s(k), v: s(v), t: n(5), ...more }), T = 'feeds/hal/talk'; // hal and gia are friends, jon and hal are not
+    assert.equal(await call('gia', 'PATCH', `${T}/gia_0`, say('gia')), 200); assert.equal(await call('gia', 'PATCH', `${T}/gia_v-q-1`, say('gia', 'vote', 'x')), 200); assert.equal(await call('hal', 'PATCH', `${T}/hal_0`, say('hal')), 200);
+    for (const [why, id, f] of [['as someone else', 'hal_1', say('hal')], ['name mismatch', 'gia_1', say('hal')], ['too many', 'gia_100', say('gia')], ['too long', 'gia_1', say('gia', 'say', 'x'.repeat(201))], ['odd kind', 'gia_1', say('gia', 'run')], ['odd post', 'gia_1', say('gia', 'say', 'x', { post: s('../x') })], ['extra', 'gia_1', say('gia', 'say', 'x', { extra: s('x') })]]) assert.equal(await call('gia', 'PATCH', `${T}/${id}`, f), 403, why);
+    for (const who of [null, 'eve', 'jon']) { assert.equal(await call(who, 'GET', T), 403, `${who} reads`); assert.equal(await call(who, 'PATCH', `${T}/${who}_0`, say(String(who))), 403, `${who} writes`); }
+    assert.equal(await call('gia', 'GET', T), 200); assert.equal(await call('gia', 'DELETE', `${T}/hal_0`), 403, 'deleting someone else’s'); assert.equal(await call('hal', 'DELETE', `${T}/gia_0`), 200, 'your own post, your call'); assert.equal(await call('gia', 'DELETE', `${T}/gia_v-q-1`), 200);
+    const F = 'feeds/hal/photos', img = { data: s('data:image/jpeg;base64,AAAA') };
+    assert.equal(await call('hal', 'PATCH', `${F}/p-1`, img), 200); assert.equal(await call('gia', 'GET', `${F}/p-1`), 200); assert.equal(await call('gia', 'GET', F), 403, 'listing'); assert.equal(await call('jon', 'GET', `${F}/p-1`), 403); assert.equal(await call('gia', 'PATCH', `${F}/p-1`, img), 403); assert.equal(await call('gia', 'DELETE', `${F}/p-1`), 403);
+    for (const d of ['https://x.y/z.png', 'data:text/html;base64,AAAA', `data:image/png;base64,${'A'.repeat(150001)}`]) assert.equal(await call('hal', 'PATCH', `${F}/p-2`, { data: s(d) }), 403);
+  });
 });

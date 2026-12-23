@@ -95,6 +95,20 @@ service cloud.firestore {
       allow get: if member() && (me() == uid || friends(uid));
       allow create, update: if member() && me() == uid && exactly(['posts', 'trade', 'updated']) && short('posts', 60000) && short('trade', 60000) && request.resource.data.updated is int;
       allow delete: if member() && me() == uid || owner();
+      // Comments, stickers and votes under someone's posts. Their friends can read them, and write only as themselves.
+      match /talk/{id} {
+        function near() { return member() && (me() == uid || friends(uid)); }
+        allow read: if near();
+        allow create, update: if near() && id.matches('^[A-Za-z0-9]{1,128}_([0-9]{1,2}|v-[a-z0-9-]{1,60})$') && id.split('_')[0] == me() && exactly(['by', 'name', 'post', 'k', 'v', 't'])
+          && request.resource.data.by == me() && short('name', 30) && short('post', 60) && request.resource.data.post.matches('^[a-z0-9-]{1,60}$') && short('v', 200) && request.resource.data.k in ['say', 'stick', 'vote'] && request.resource.data.t is int;
+        allow delete: if member() && (me() == uid || resource.data.by == me()) || owner();
+      }
+      match /photos/{id} {
+        allow get: if member() && (me() == uid || friends(uid));
+        allow list: if member() && me() == uid;
+        allow create, update: if member() && me() == uid && id.matches('^[a-z0-9-]{1,60}$') && exactly(['data']) && short('data', 150000) && request.resource.data.data.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$');
+        allow delete: if member() && me() == uid || owner();
+      }
     }
     // Reactions, guesses and ready-made notes from one friend to another. Only those two can see them.
     match /mail/{id} {

@@ -12,6 +12,8 @@ import * as trade from './trade.js';
 import * as gift from './gift.js';
 import * as unbox from './unbox.js';
 import * as feed from './feed.js';
+import * as talk from './talk.js';
+import { S, telling } from './core.js';
 
 const all = [birthday, taste, room, group, compare, note, trade, badge, gift, unbox, feed];
 export const draw = (place, ...a) => all.map((f) => f[place]?.(...a) ?? '').join('');
@@ -20,8 +22,16 @@ export const groupPage = group.full;
 export const roomPage = room.full;
 export const watchRoom = room.watch;
 export const leaveRooms = room.leaveAll;
-export const reset = room.reset;
+export const reset = () => { for (const f of [room, feed, talk]) f.reset(); };
+export const feedPage = feed.full;
+export const feedNew = feed.unread;
+export const feedRead = feed.read;
+export const watchFeed = feed.watch;
+export const gotWish = feed.gotWish;
+export const changed = feed.changed;
+export const talkTraces = talk.traces;
+export async function start() { await feed.start(); telling(feed.tell); }
 export const double = trade.double;
 export const wire = (root, p) => { for (const f of all) f.wire?.(root, p); };
 export const wireSheet = (root, i) => { for (const f of all) f.wireSheet?.(root, i); };
-export const sync = async () => { for (const f of all) await f.sync?.(); };
+export const sync = async () => { for (const f of all) await f.sync?.(); if (S.loadedAt) await feed.earned(badge.names()); };

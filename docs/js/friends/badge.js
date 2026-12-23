@@ -11,5 +11,6 @@ function badges(ids, count) {
     .map(([icon, name, how, n, need]) => ({ icon, name, how, n: Math.min(n, need), need, ok: n >= need }));
 }
 const draw = (b) => `<li class="${b.ok ? 'ok' : ''}"><img src="img/badges/${b.icon}.svg" alt="" loading="lazy"><b>${b.name}</b><small>${b.how}${b.ok || b.need === 1 ? '' : ` (${b.n}&nbsp;of&nbsp;${b.need})`}</small></li>`;
+export const names = () => { const { shelf, count } = app.have(); return badges(shelf, count).filter((b) => b.ok).map((b) => b.name); };
 export function mine() { const { shelf, count } = app.have(), all = badges(shelf, count).sort((a, b) => b.ok - a.ok); return `<h2>Badges <small class="soft">${all.filter((b) => b.ok).length} of ${all.length}</small></h2><ul class="badges">${all.map(draw).join('')}</ul>`; }
 export function friend(p) { const l = p.shelf ? badges(p.shelf, p.count).filter((b) => b.ok) : []; return l.length ? `<h2>Badges</h2><ul class="badges">${l.map(draw).join('')}</ul>` : ''; }

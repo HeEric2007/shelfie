@@ -17,7 +17,7 @@ function pick(title, s, done) {
   on(document.querySelector('#sheet'), '[data-who]', (b, d) => done(d.who));
 }
 export function wire(root) {
-  on(root, '[data-unbox]', async (b, { unbox }) => { const was = opening(); if (was) { app.toast(`You’re still opening a ${app.setOf(was.s).name} box. Reveal or cancel it first.`); location.hash = '#friends'; return; } await post({ id: `b-${crypto.randomUUID().slice(0, 8)}`, k: 'box', s: unbox }); app.toast('Friends can guess now. Reveal it here'); location.hash = '#friends'; });
+  on(root, '[data-unbox]', async (b, { unbox }) => { const was = opening(); if (was) { app.toast(`You’re still opening a ${app.setOf(was.s).name} box. Reveal or cancel it first.`); location.hash = '#feed'; return; } await post({ id: `b-${crypto.randomUUID().slice(0, 8)}`, k: 'box', s: unbox }); app.toast('Friends can guess now. Reveal it here'); location.hash = '#feed'; });
   on(root, '[data-nobox]', async (b, { nobox }) => { await post({ id: nobox, gone: true }); app.render(true); });
   on(root, '[data-reveal]', (b, { reveal }) => { const p = S.mine.find((x) => x.id === reveal); pick('Who was inside?', app.setOf(p.s), async (id) => {
     const done = await app.quickAdd(id); await post({ id: p.id, k: 'box', s: p.s, f: [id], n: 1 }); if (done) await post({ id: `s-${p.s}`, k: 'set', s: p.s });

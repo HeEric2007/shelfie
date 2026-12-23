@@ -272,9 +272,9 @@ async function openSheet({ item, figId, photo, custom }) {
     if (shot) { next.thumb = shot.thumb; next.photoAt = next.updated; }
     try { await db.put(next, shot?.full); } catch (err) { return toast(`Could not save: ${err.message}`); }
     items = [...items.filter((x) => x.id !== next.id), next];
-    if (fig && !have && wish.delete(fig.id)) await saveWish();
+    const wished = fig && !have && wish.delete(fig.id); if (wished) await saveWish();
     navigator.storage?.persist?.();
-    const done = !have && s && isDone(s, owned); if (fig && !have) await fr.added(fig.id, done);
+    const done = !have && s && isDone(s, owned); if (fig && !have) { await fr.added(fig.id, done, wished); if (wished) await features.gotWish(fig.id); }
     features.double(next, have ? i.qty : 0);
     await track(); push(); close(); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
@@ -313,7 +313,7 @@ async function runSync() {
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
 // Pages that can be pulled down to refresh. The others have a form, the camera or a video on them.
-const PULLS = ['home', 'collection', 'sets', 'profile', 'friends', 'friend'];
+const PULLS = ['home', 'collection', 'sets', 'profile', 'feed', 'friends', 'friend'];
 const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('#stage') && !$('#hits') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
 // Draws the page again where it is. The 3D figure stays, so it doesn't blink.
 function redraw() { const keep = $('.home') && $('#mascot'); render(true); if (keep && !no3d) $('#mascot')?.replaceWith(keep); }
@@ -424,7 +424,7 @@ const isDone = (s, has) => { const f = s.figs.filter((x) => !x.secret); return f
 const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: [...wish].filter((id) => figOf.has(id)).sort(), count: items.reduce((n, i) => n + i.qty, 0) });
 const favs = () => prof.favs.filter((id) => owned(id));
 const favLabel = (id) => (prof.favs.includes(id) ? '★ In your favorites' : '☆ Add to favorites');
-async function keepProfile(next) { prof = { ...prof, ...next, updated: Date.now() }; await db.setKV('profile', prof); push(); }
+async function keepProfile(next) { const was = prof; prof = { ...prof, ...next, updated: Date.now() }; await features.changed(was, prof); await db.setKV('profile', prof); push(); }
 async function toggleFav(id) {
   const now = favs(), on = now.includes(id);
   if (!on && now.length >= social.FAVS) { toast(`You can have ${social.FAVS} favorites. Remove one first.`); return false; }
@@ -449,7 +449,7 @@ async function runSocial() {
     socialError = '';
   } catch (e) { socialError = e.message; }
   dot();
-  if (before !== now() && /^#(profile|friend)/.test(location.hash) && !$('dialog[open]') && !$('.sorting') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'))) render(true);
+  if (before !== now() && /^#(profile|friend|feed)/.test(location.hash) && !$('dialog[open]') && !$('.sorting') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'))) render(true);
 }
 // Keeps the picture and banner the same on every device signed in to the account.
 async function sharePics() {
@@ -472,7 +472,7 @@ async function checkFriend(uid) {
 let ticks = 0;
 function watchFriends() {
   const [tab, id] = location.hash.slice(1).split('/'); ticks++; if (document.hidden) return;
-  if (tab === 'friend') checkFriend(id).catch(() => {}); else if (tab === 'friends' && id && id !== 'group' && canSocial()) features.watchRoom(id).catch(() => {}); else if (tab === 'friends' && canSocial() && ticks % 3 === 0) runSocial();
+  if (tab === 'feed') { if (canSocial() && friends) { features.watchFeed().catch(() => {}); if (ticks % 3 === 0) runSocial(); } } else if (tab === 'friend') checkFriend(id).catch(() => {}); else if (tab === 'friends' && id && id !== 'group' && canSocial()) features.watchRoom(id).catch(() => {}); else if (tab === 'friends' && canSocial() && ticks % 3 === 0) runSocial();
 }
 async function loadFriends() {
   const l = await social.links();
@@ -480,10 +480,15 @@ async function loadFriends() {
   const name = (x) => people.get(x.who)?.name || '';
   asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
 }
-const news = () => asks.filter((x) => !x.mine).length + fr.news() + features.news();
-const dot = () => { const n = news(), a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} new from friends` : 'Profile'); };
+const news = () => asks.filter((x) => !x.mine).length + fr.news() + features.news(), feedNews = () => (canSocial() && friends ? features.feedNew() : 0);
+const dot = () => { const n = news() + feedNews(), a = $('#tabs a[href="#profile"]'); a.classList.toggle('news', n > 0); a.setAttribute('aria-label', n ? `Profile, ${n} new from friends` : 'Profile'); };
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>';
-const tabsFor = (cur) => { const n = cur === 'profile' ? news() : 0; return seg('go', [['profile', 'Profile'], ['friends', `Friends${n ? ` <span class="count">${n}<span class="sr"> new</span></span>` : ''}`]], cur); };
+const tabsFor = (cur) => { const c = (n) => (n ? ` <span class="count">${n > 99 ? '99+' : n}<span class="sr"> new</span></span>` : ''); return seg('go', [['profile', 'Profile'], ['feed', `Feed${c(cur === 'feed' ? 0 : feedNews())}`], ['friends', `Friends${c(cur === 'profile' || cur === 'feed' ? news() : 0)}`]], cur); };
+function feedPage(stay) {
+  if (!canSocial()) return friendsPage();
+  view.innerHTML = tabsFor('feed') + (friends ? features.feedPage() : `<p class="soft">${esc(socialError || 'Loading…')}</p>`); if (!friends) return;
+  features.wire(view); features.feedRead().then(dot).catch(() => {}); if (stay !== true) features.watchFeed(true).catch(() => {});
+}
 const meter = (label, n, of) => `<div class="meter"><span>${label}</span><span class="bar"><i style="width:${of ? (n / of) * 100 : 0}%"></i></span><span>${n} of ${of}</span></div>`;
 const signUpButtons = () => (account.user() ? '<a class="btn wide" href="#settings">Enter access code</a>' : '<div class="row"><button type="button" class="btn" data-auth="up">Create account</button><button type="button" class="btn alt" data-auth="in">Sign in</button></div>');
 function profilePage() {
@@ -542,7 +547,7 @@ function friendPage(uid) {
     ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A check mark means you have it too.', themed(p)) : ''}
     <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;
   features.wire(view, p);
-  $('#bye').onclick = async () => { if (!await ask(`Remove ${p.name}?`, 'You won’t see each other’s profiles anymore.', 'Remove friend')) return; try { await social.unlink(l, await fr.traces(uid)); people.delete(uid); await loadFriends(); await fr.load(friends); dot(); toast('Friend removed'); location.hash = '#friends'; } catch (e) { toast(e.message); } };
+  $('#bye').onclick = async () => { if (!await ask(`Remove ${p.name}?`, 'You won’t see each other’s profiles anymore.', 'Remove friend')) return; try { await social.unlink(l, [...await fr.traces(uid), ...await features.talkTraces(uid)]); people.delete(uid); await loadFriends(); await fr.load(friends); dot(); toast('Friend removed'); location.hash = '#friends'; } catch (e) { toast(e.message); } };
 }
 // Opens anything in the pull-down sheet.
 function panel(title, html) {
@@ -619,7 +624,7 @@ function editProfile(note = '') {
       b.disabled = true; b.textContent = 'Saving…'; say('');
       try { await social.save(next, have(), old); } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Save profile'; return say(err.message); }
     }
-    prof = db.cleanProfile(next); if (pics !== myPics) { myPics = pics; await db.setKV('pics', pics); } await db.setKV('profile', prof); close(); toast('Profile saved'); render(true); if (member) runSocial();
+    const before = prof; prof = db.cleanProfile(next); await features.changed(before, prof); if (pics !== myPics) { myPics = pics; await db.setKV('pics', pics); } await db.setKV('profile', prof); close(); toast('Profile saved'); render(true); if (member) runSocial();
   };
 }
 
@@ -682,7 +687,7 @@ function eraseAccount() {
     b.disabled = true; b.textContent = 'Deleting…'; say(''); clearTimeout(pushTimer);
     try {
       const l = prof.handle ? await social.links() : [], more = l.map((x) => `links/${x.id}`);
-      if (prof.handle) { await fr.load(l.filter((x) => x.ok)); for (const x of l) more.push(...(await fr.traces(x.who))); }
+      if (prof.handle) { await fr.load(l.filter((x) => x.ok)); for (const x of l) more.push(...(await fr.traces(x.who)), ...(await features.talkTraces(x.who))); more.push(...await features.talkTraces(account.user().uid)); }
       more.push(`feeds/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
       if (prof.handle) await features.leaveRooms();
       await account.remove(f.elements.password.value, prof.handle, [...new Set(more)]);
@@ -751,12 +756,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view) }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'friends', 'friend', 'settings', 'help']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'settings', 'help']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
@@ -794,7 +799,7 @@ async function boot() {
     [catalog, prices] = await Promise.all([fetch('data/catalog.json').then((r) => r.json()).then((c) => c.series), fetch('data/prices.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
     for (const s of catalog) setOf.set(s.id, s);
     for (const s of catalog) for (const f of s.figs) { if (f.img) f.img = `img/figs/${f.id}.webp${f.v ? `?${f.v}` : ''}`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
-    await account.load(); await loadMine(); await fr.start();
+    await account.load(); await loadMine(); await fr.start(); await features.start();
     if (items.length) await track();
     render(); runSync();
     // Leaving the app right after a change sends it straight away, instead of the next time it's opened.
