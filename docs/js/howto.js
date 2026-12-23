@@ -1,4 +1,6 @@
 // The tutorial: a one-time offer for new people, and the How to page in Settings.
+import { clock, control, tv } from './player.js';
+
 const PARTS = [
   [11.3, 'Put it on your iPhone', 'Open the link in Safari, tap Share (on newer iPhones it’s inside •••), then Add to Home Screen. Always open Shelfie from its icon.'],
   [28.2, 'Scan a figure', 'Tap the round button, take a photo and tap Find it. Tap the match, then add it. The first scan needs Wi‑Fi.'],
@@ -7,21 +9,20 @@ const PARTS = [
   [54.9, 'Make your profile yours', 'Tap Edit profile for a picture, banner and shelf style. Hold a favorite and drag it to move it.'],
   [64.6, 'Add friends', 'Ask whoever runs this Shelfie for an access code, then create your account. After that you can trade, plan gifts and see what friends find.'],
 ];
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const FILE = 'video/how-to.mp4?v=2';
 // No <track> in here: with one, iPhones on iOS 27 refuse to play the video at all. The words are shown under it instead.
-const video = `<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"></video><p class="words" data-words hidden></p><div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#help" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
+const video = `${tv(`<video class="how" playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"></video>`, 89)}<div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#help" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
 const secs = (t) => t.split(':').reduce((a, n) => a * 60 + +n, 0);
 export const cues = (vtt) => [...vtt.replace(/\r/g, '').matchAll(/([\d:.]+) --> ([\d:.]+).*\n([^]*?)(?=\n\n|\s*$)/g)].map((m) => [secs(m[1]), secs(m[2]), m[3].trim().replace(/\n/g, ' ')]);
 let saved = ''; // the whole video, once it had to be downloaded
 function wire(root, from) {
-  const v = root.querySelector('video'), sorry = root.querySelector('[data-novideo]'), wait = root.querySelector('[data-getting]');
+  const v = root.querySelector('video'), box = root.querySelector('[data-tv]'), sorry = root.querySelector('[data-novideo]'), wait = root.querySelector('[data-getting]');
   let at0 = 0, busy = false;
   // What the phone says went wrong, in small print, so a screenshot is enough to find the cause.
   const why = [], note = (s) => { if (why.length < 6) why.push(s); }, said = () => (v.error ? `${v.error.code} ${v.error.message}`.trim() : `none, network ${v.networkState}`);
   const blocked = (e) => note(`blocked by ${e.effectiveDirective} (${e.blockedURI})`); document.addEventListener('securitypolicyviolation', blocked);
   const fail = () => {
-    sorry.hidden = false; v.hidden = words.hidden = true; root.querySelector('[data-safari]').hidden = !navigator.standalone;
+    tele.small(); sorry.hidden = false; box.hidden = true; root.querySelector('[data-safari]').hidden = !navigator.standalone;
     root.querySelector('[data-why]').textContent = `Details: ${why.join('; ')}; mp4 ${v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') || 'no'}; ${navigator.standalone ? 'app' : 'browser'}; ${(navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || []).join(' ')}`;
   };
   // If the phone can't stream the video, the whole file is downloaded and played from memory.
@@ -43,7 +44,8 @@ function wire(root, from) {
   v.addEventListener('play', () => { words.hidden = false; if (!lines) { lines = []; fetch('video/how-to.vtt').then((r) => (r.ok ? r.text() : '')).then((t) => { lines = cues(t); say(); }).catch(() => { lines = null; }); } });
   v.addEventListener('timeupdate', say); v.addEventListener('seeked', say);
   // Starting has to happen right inside the tap, or iPhones refuse to play sound.
-  const play = (at) => { if (at != null) at0 = at; if (busy) return; v.hidden = false; if (v.networkState === 3 || v.error) { why.length = 0; v.removeAttribute('src'); v.load(); } go(at); };
+  const play = (at) => { if (at != null) at0 = at; if (busy) return; box.hidden = false; if (v.networkState === 3 || v.error) { why.length = 0; v.removeAttribute('src'); v.load(); } go(at); };
+  const tele = control(box, play);
   root.querySelectorAll('[data-at]').forEach((b) => { b.onclick = () => { play(+b.dataset.at); v.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }; });
   const start = root.querySelector('[data-watch]'); if (start) { start.onclick = () => play(from); v.addEventListener('play', () => { start.hidden = true; }); }
 }
