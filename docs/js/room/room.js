@@ -4,10 +4,11 @@ import * as db from '../db.js';
 import { user, store, doc, read } from '../sync.js';
 import { commit, put } from '../social.js';
 import { app, first, on, uid } from '../friends/core.js';
+import * as pet from '../pet.js';
 import { PACK, makeSticker } from '../friends/sticker.js';
 import { BASE, DARK, DECOR, DEEP, FLOOR, FLOORS, GROUPS, LIGHTS, MOST, NAP, PICS, ROW, SHELVES, SIGNS, STARTS, THINGS, TIMES, UNDER, WALLS, cleanRoom, high, img, light, napY, open, settle, shining, stands, start, tall, wide } from './look.js';
 
-const M = { r: null, at: 0, sent: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
+const M = { r: null, at: 0, sent: 0, pet: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
 const $ = (s, r = document) => r.querySelector(s), sheet = () => $('#sheet'), whole = (n, lo, hi) => Math.round(Math.min(hi, Math.max(lo, n))), copy = (o) => JSON.parse(JSON.stringify(o));
 const member = () => !!(uid() && user()?.member && app.prof.handle);
 export const mine = () => M.r;
@@ -18,17 +19,19 @@ export async function load() { M.r ??= cleanRoom(await db.getKV('room', null)); 
 let timer = null;
 // With no signal it tries again by itself, waiting longer each time.
 const later = (ms, next = 2e4) => { clearTimeout(timer); timer = setTimeout(() => sync(true).catch(() => later(next, Math.min(next * 2, 6e5))), ms); };
+// The pet travels along with the room. What is online is read again first, so a newer room isn't replaced by an older one.
+pet.onsave(() => { M.at = 0; later(3000); });
 async function keep() { M.r.updated = Date.now(); await db.setKV('room', M.r); later(4000); }
 // The newest version wins, whichever device it came from.
 export async function sync(now) {
   if (!member() || !M.here || !now && Date.now() - M.at < 3e5 || view.edit && !now) return; await load();
   try {
-    if (!now || !M.at) { const d = await store(doc(`rooms/${uid()}`)), f = d && read(d); M.at = Date.now(); M.sent = f ? Number(f.updated) || 0 : 0; if (f && M.sent > M.r.updated && !view.edit) { let r = null; try { r = JSON.parse(f.data); } catch { /* unreadable, so mine stays */ } if (r) { M.r = cleanRoom({ ...r, shown: f.shown === true, updated: M.sent }); await db.setKV('room', M.r); if (location.hash === '#room' && !$('dialog[open]')) app.render(true); } } }
-    if (M.r.updated > M.sent) { const { shown, updated, ...r } = M.r; await commit([put(`rooms/${uid()}`, { data: JSON.stringify(r), shown, updated })]); M.sent = updated; }
+    if (!now || !M.at) { const d = await store(doc(`rooms/${uid()}`)), f = d && read(d); M.at = Date.now(); M.sent = f ? Number(f.updated) || 0 : 0; let r = null; if (f) try { r = JSON.parse(f.data); } catch { /* unreadable, so mine stays */ } M.pet = Number(r?.pet?.at) || 0; if (r?.pet && await pet.meet(r.pet) && ['', '#', '#home'].includes(location.hash) && !$('dialog[open]')) app.render(true); if (r && M.sent > M.r.updated && !view.edit) { { M.r = cleanRoom({ ...r, shown: f.shown === true, updated: M.sent }); await db.setKV('room', M.r); if (location.hash === '#room' && !$('dialog[open]')) app.render(true); } } }
+    if (M.r.updated > M.sent || pet.now().at > M.pet) { const { shown, updated, ...r } = M.r, mine = pet.now(); await commit([put(`rooms/${uid()}`, { data: JSON.stringify({ ...r, ...(mine.at ? { pet: mine } : {}) }), shown, updated })]); M.sent = updated; M.pet = mine.at; }
   } catch (e) { if (e.status !== 403) throw e; M.here = false; }
 }
-export const reset = () => { clearTimeout(timer); Object.assign(M, { r: null, at: 0, sent: 0, here: true }); Object.assign(view, { edit: false, pick: -1, undo: [], who: '' }); guests.clear(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && M.r && M.at && M.r.updated > M.sent) sync(true).catch(() => {}); });
+export const reset = () => { clearTimeout(timer); Object.assign(M, { r: null, at: 0, sent: 0, pet: 0, here: true }); Object.assign(view, { edit: false, pick: -1, undo: [], who: '' }); guests.clear(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && M.r && (M.at && M.r.updated > M.sent || pet.now().at > M.pet)) sync(true).catch(() => {}); });
 
 /* ---- drawing ---- */
 const known = (r) => r.things.filter((t) => t.k !== 'fig' || app.figOf.has(t.v));
@@ -49,7 +52,7 @@ export function scene(r, tag = 'span') {
 function night(r) {
   const l = shining(r, (id) => app.figOf.has(id)), at = (o) => `--x:${o.x / 10};--y:${o.y / 10};--w:${o.w / 10};--c:${o.c};--o:${o.a}`;
   const green = l.filter((o) => o.fig).map((o) => { const t = r.things[o.i], f = app.figOf.get(t.v); return f.img ? `<i class="item up glows" data-lit="${o.i}" style="${spot(t)}"><i style="--m:url('${app.esc(new URL(app.art(t.v), document.baseURI).href)}')"></i></i>` : ''; }).join('');
-  let n = 0; const zs = r.things.map((t, i) => { const f = t.k === 'fig' && !t.v.startsWith('sm-') && app.figOf.get(t.v); if (!f) return ''; const [x, y, s] = f.face || [0.5, 0.3, 0.8], w = wide(t); return `<i class="zzz${n++ < 14 ? ' moves' : ''}" data-zz="${i}" style="--x:${t.x / 10 + (t.flip ? -1 : 1) * w * (x - 0.5 + s * 0.3)};--y:${t.y / 10 - w * (4 / 3) * (1 - y) - w * s * 0.34};--w:${w};--d:${(i * 7) % 10 / -3}s">z<b>z</b><b>z</b></i>`; }).join('');
+  let n = 0; const zs = r.things.map((t, i) => { const f = t.k === 'fig' && !t.v.startsWith('sm-') && app.figOf.get(t.v); if (!f) return ''; const [x, y, s] = app.faceOf(t.v), w = wide(t); return `<i class="zzz${n++ < 14 ? ' moves' : ''}" data-zz="${i}" style="--x:${t.x / 10 + (t.flip ? -1 : 1) * w * (x - 0.5 + s * 0.3)};--y:${t.y / 10 - w * (4 / 3) * (1 - y) - w * s * 0.34};--w:${w};--d:${(i * 7) % 10 / -3}s">z<b>z</b><b>z</b></i>`; }).join('');
   return `<div class="gloom" style="background-color:${DARK}">${r.lights ? Array.from({ length: r.rows }, (_, i) => `<i class="band" style="top:${((i + 1) * ROW - 70) / 10}cqw"></i>`).join('') : ''}${l.map((o) => `<i class="pool" ${o.fig ? `data-pool="${o.i}"` : ''} style="${at(o)}"></i>`).join('')}</div>${l.filter((o) => !o.fig).map((o) => `<i class="shine" style="${at({ ...o, w: o.w * 0.6 })}"></i>`).join('')}${green}${zs}`;
 }
 const BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15.5C6.8 14.3 6 12.5 6 10.5a6 6 0 0 1 12 0c0 2-.8 3.8-2.5 5z"/></svg>';

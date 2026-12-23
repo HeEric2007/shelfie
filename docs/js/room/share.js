@@ -44,7 +44,7 @@ const style = async () => { await db.setKV('cardStyle', C.o); draw(); };
 function draw() { clearTimeout(wait); wait = setTimeout(() => paint().catch((e) => { console.error(e); app.toast('That picture could not be made'); }), 60); C.blob = null; }
 async function paint() {
   const turn = ++C.turn, x = subject(), o = { ...C.o, title: C.title ?? x.title, sub: C.o.count ? C.sub ?? x.sub : '', foot: C.o.who && app.prof.handle ? `@${app.prof.handle}` : '' };
-  const scene = x.room ? await room(mine(), app.art, 1000, (id) => app.figOf.get(id)?.face) : null, c = await card(o, { list: x.list, scene, photo: C.photo }); if (turn !== C.turn) return;
+  const scene = x.room ? await room(mine(), app.art, 1000, app.faceOf) : null, c = await card(o, { list: x.list, scene, photo: C.photo }); if (turn !== C.turn) return;
   const show = $('.proof canvas'); if (!show) return; show.width = c.width / 2; show.height = c.height / 2; const g = show.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, show.width, show.height); $('.paper').style.setProperty('--ar', c.width / c.height); $('.paper').dataset.drawn = turn; C.name = o.title;
   if ($('.over')?.childElementCount !== C.stuck.length) over(); await stick(c.getContext('2d'), C.stuck, c.width); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)); if (turn === C.turn) C.blob = blob;
 }

@@ -10,6 +10,7 @@ import { ask } from './pop.js';
 import { pull } from './pull.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
+import * as pet from './pet.js';
 import * as sharing from './room/share.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -97,7 +98,8 @@ function setTheme() {
 }
 function setCat(c) { ui.cat = c; db.setKV('home', c).catch(() => {}); setTheme(); }
 // Keeps the 3D canvas in place so the figure can animate through the switch.
-function flipHome() { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); entrance(); }
+const holdStill = (keep) => { const el = $('#mascot'); if (keep && el && !no3d && keep.dataset.pet === el.dataset.pet) el.replaceWith(keep); };
+function flipHome() { const keep = $('#mascot'); home(); inkAlign(); holdStill(keep); entrance(); }
 // Letters carry built-in space on their left that grows with size, so big and small lines look
 // misaligned. This shifts each line by its own first letter, so they all look like they start on one edge.
 // A thin tip, like the top of a Y, may stick out a little: the edge is where a letter has some body.
@@ -119,12 +121,13 @@ addEventListener('resize', inkAlign);
 function home() {
   const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
   const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
-  const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, mine2 = pet.is(), petKey = mine2 ? `${mine2} ${pet.now().at} ${new Date().getHours()}` : '';
   view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
-    <div class="stage3d"><div id="mascot" style="position:absolute;inset:0"></div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
+    <div class="stage3d"><div id="mascot" data-pet="${petKey}" style="position:absolute;inset:0">${mine2 ? pet.scene() : ''}</div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button class="petname" data-petpick ${mine2 ? `aria-label="${esc(pet.label())}, your pet. Change"` : ''}>${esc(pet.label())}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
     <div class="go"><button class="pill" data-lights><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOut() ? 'Lights on' : 'Lights off'}</button></div></section>`;
   roll($('.nums b'), ui.cat, total);
+  if (mine2) { figureShown = pet.wire($('#mascot')); return; }
   if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
   else figureShown = import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOut() && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
 }
@@ -252,7 +255,7 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><label>Date acquired<input name="date" type="hidden" data-date value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<a class="btn alt wide" href="#booth/${fig.id}" style="margin-bottom:10px">Take a photo with it</a>` : ''}${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
   wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i);
   sheet.classList.remove('out');
   sheet.style.transform = '';
@@ -283,6 +286,7 @@ async function openSheet({ item, figId, photo, custom }) {
     navigator.storage?.persist?.();
     const done = !have && s && isDone(s, owned); if (fig && !have) { await fr.added(fig.id, done, wished); if (wished) await features.gotWish(fig.id); }
     features.double(next, have ? i.qty : 0);
+    if (!have && fig) pet.cheer({ fig: fig.id, fig2: fig.name, set: done ? s.name : '' });
     await track(); push(); close(); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
@@ -318,7 +322,7 @@ const syncText = () => syncError || (account.user()?.synced ? `Everything is sav
 const PULLS = ['home', 'collection', 'sets', 'profile', 'feed', 'friends', 'friend'];
 const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('#stage') && !$('#hits') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
 // Draws the page again where it is. The 3D figure stays, so it doesn't blink.
-function redraw() { const keep = $('.home') && $('#mascot'); render(true); if (keep && !no3d) $('#mascot')?.replaceWith(keep); }
+function redraw() { const keep = $('.home') && $('#mascot'); render(true); holdStill(keep); }
 let pricedAt = Date.now();
 async function freshPrices() {
   const r = await fetch('data/prices.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('No prices');
@@ -677,7 +681,8 @@ function editProfile(note = '') {
 const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
-Object.assign(fr.app, { art, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
+Object.assign(fr.app, { art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
@@ -798,8 +803,9 @@ document.addEventListener('click', (e) => {
   else if (d.auth) { authMode = d.auth; location.hash = '#settings'; }
   else if (d.go) location.hash = `#${d.go}`;
   else if (d.cat) { setCat(d.cat); render(true); }
+  else if ('petpick' in d) pet.panel(d.petpick);
   else if ('flip' in d) { setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
-  else if ('lights' in d) { setLights(!lightsOut()); if ($('.home')) { const keep = $('#mascot'); home(); inkAlign(); if (keep && !no3d) $('#mascot').replaceWith(keep); $('[data-lights]').focus({ preventScroll: true }); } else settings(); }
+  else if ('lights' in d) { setLights(!lightsOut()); if ($('.home')) { const keep = $('#mascot'); home(); inkAlign(); holdStill(keep); $('[data-lights]').focus({ preventScroll: true }); } else settings(); }
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
@@ -818,7 +824,7 @@ function go() {
 }
 const met = new Set(); // pages opened since the app started
 async function loadMine() {
-  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); ui.newest = await db.getKV('newestSets', false); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
+  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); ui.newest = await db.getKV('newestSets', false); prof = db.cleanProfile(await db.getKV('profile', null)); await pet.load(); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
 }
 // The opening animation stays up for at least 3 seconds, and until the home figure is ready.
 const updated = (() => { try { return !!sessionStorage.getItem('updated'); } catch { return false; } finally { try { sessionStorage.removeItem('updated'); } catch { /* fine */ } } })(); // reopened by itself for a new version

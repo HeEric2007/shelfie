@@ -53,6 +53,15 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Prices update about every six hours.** From the Home Screen app, pull down from the top of a page to refresh it.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
+## Pick a pet
+
+Tap **Pick a pet** on the home page, or open a figure you own and tap **Make it my pet**. Give it a name and it moves in on your home page.
+
+- Tap it and it hops and says hi. Hippers peek up over the hill.
+- The sky follows the time of day. At night it sleeps in a nightcap, and a Smiski glows.
+- It wears a party hat on your birthday and a Santa hat in December, and it celebrates when you add a figure or finish a set.
+- Tap its name to rename it, choose another figure, or go back to the 3D one.
+
 ## Decorate your room
 
 Open **Profile**, then **My room**. Pick a look to start from, then make it yours:
@@ -132,7 +141,7 @@ Friends never see your prices, notes or the photos of your figures. To hide your
 
 **A figure isn't listed. What do I do?** In **Sets**, scroll to the bottom and tap **Add a figure that isn't listed**.
 
-**What's on the home page?** Tap the 3D figure to make it hop, drag to spin it, and use the arrows to switch.
+**What's on the home page?** Tap the 3D figure to make it hop, drag to spin it, and use the arrows to switch between Smiski and Sonny Angel. You can also [pick a pet](#pick-a-pet) to live there instead.
 
 **Can I make it bright instead of dark?** Yes. Tap **Lights on** on the home page, or open **Profile**, tap the settings button and look under **Look**. The whole app remembers it.
 
