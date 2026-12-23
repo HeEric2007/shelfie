@@ -12,7 +12,7 @@ import { BASE, DARK, DECOR, DEEP, FLOOR, FLOORS, GROUPS, LIGHTS, MOST, NAP, PICS
 const M = { r: null, at: 0, sent: 0, pet: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
 const $ = (s, r = document) => r.querySelector(s), sheet = () => $('#sheet'), whole = (n, lo, hi) => Math.round(Math.min(hi, Math.max(lo, n))), copy = (o) => JSON.parse(JSON.stringify(o));
 const member = () => !!(uid() && user()?.member && app.prof.handle);
-export const mine = () => M.r;
+export const mine = () => M.r && { ...M.r, things: known(M.r) };
 export const about = () => (M.r?.updated ? `${count(M.r)} on ${M.r.rows} shel${M.r.rows === 1 ? 'f' : 'ves'}` : 'Decorate a big shelf for your figures');
 export async function load() { M.r ??= cleanRoom(await db.getKV('room', null)); return M.r; }
 
@@ -23,6 +23,13 @@ const later = (ms, next = 2e4) => { clearTimeout(timer); timer = setTimeout(() =
 // The pet travels along with the room. What is online is read again first, so a newer room isn't replaced by an older one.
 pet.onsave(() => { M.at = 0; later(3000); });
 async function keep() { M.r.updated = Date.now(); await db.setKV('room', M.r); later(4000); }
+// A figure that left my collection leaves the room too: right away here, or once everything is synced if it left on another device.
+export async function tidy() { await load(); const l = known(M.r); if (view.edit || !app.items.length || l.length === M.r.things.length) return; M.r.things = l; await keep(); }
+// Undo can't bring it back.
+export async function left(figId) {
+  if (app.owned(figId)) return; const stay = (t) => t.k !== 'fig' || t.v !== figId; await load(); for (const r of view.undo) r.things = r.things.filter(stay);
+  if (M.r.things.every(stay)) return; M.r.things = M.r.things.filter(stay); view.pick = -1; await keep();
+}
 // The newest version wins, whichever device it came from.
 export async function sync(now) {
   if (!member() || !M.here || !now && Date.now() - M.at < 3e5 || view.edit && !now) return; await load();
@@ -35,7 +42,8 @@ export const reset = () => { clearTimeout(timer); Object.assign(M, { r: null, at
 document.addEventListener('visibilitychange', () => { if (document.hidden && M.r && (M.at && M.r.updated > M.sent || pet.now().at > M.pet)) sync(true).catch(() => {}); });
 
 /* ---- drawing ---- */
-const known = (r) => r.things.filter((t) => t.k !== 'fig' || app.figOf.has(t.v));
+// In my own room only figures I still have are shown. A visitor sees whatever the friend put up.
+const shows = (r, t) => t.k !== 'fig' || app.figOf.has(t.v) && (r !== M.r || !!app.owned(t.v)), known = (r) => r.things.filter((t) => shows(r, t));
 const name = (t) => (t.k === 'fig' ? app.figOf.get(t.v).name : t.k === 'dec' ? DECOR[t.v][0] : t.k === 'pack' ? PACK[t.v] : t.k === 'sign' ? `Sign: ${t.v}` : 'Sticker');
 const inner = (t) => (t.k === 'fig' ? app.pic(app.art(t.v)) : t.k === 'sign' ? `<span class="sign s${t.c}">${app.esc(t.v)}</span>` : `<img src="${t.k === 'dec' ? img(t.v) : t.k === 'pack' ? `img/stickers/${t.v}.svg` : app.esc(t.v)}" alt="" draggable="false">`);
 const put2 = (el, t) => { for (const [k, v] of [['x', t.x / 10], ['y', t.y / 10], ['w', wide(t)], ['r', `${t.turn}deg`], ['f', t.flip ? -1 : 1]]) el.style.setProperty(`--${k}`, v); };
@@ -43,17 +51,17 @@ const spot = (t) => `--x:${t.x / 10};--y:${t.y / 10};--w:${wide(t)};--r:${t.turn
 const cls = (t) => `item of-${t.k}${stands(t) ? ' up' : ''}`;
 export function scene(r, tag = 'span') {
   const [, a, b] = SHELVES[r.shelf], time = TIMES[r.time], h = tall(r.rows), dark = r.dark && !view.edit;
-  const items = r.things.map((t, i) => (t.k === 'fig' && !app.figOf.has(t.v) ? '' : `<${tag}${tag === 'button' ? ' type="button"' : ''} class="${cls(t)}" data-at="${i}" style="${spot(t)}" ${tag === 'button' ? `aria-label="${app.esc(name(t))}"` : ''}>${inner(t)}</${tag}>`)).join('');
+  const items = r.things.map((t, i) => (!shows(r, t) ? '' : `<${tag}${tag === 'button' ? ' type="button"' : ''} class="${cls(t)}" data-at="${i}" style="${spot(t)}" ${tag === 'button' ? `aria-label="${app.esc(name(t))}"` : ''}>${inner(t)}</${tag}>`)).join('');
   // Lamps and neon shine on top of the evening shade. Smiski glow in the dark, like the real ones.
-  const glows = dark ? night(r) : r.time === 'day' ? '' : r.things.filter((t) => light(t) && (t.k !== 'fig' || r.time === 'night' && app.figOf.has(t.v))).map((t) => { const w = wide(t), y = stands(t) ? t.y / 10 - w * high(t) * (t.k === 'fig' ? 0.45 : 0.62) : t.y / 10; return `<i class="shine${t.k === 'fig' ? ' soft2' : ''}" style="--x:${t.x / 10};--y:${y};--w:${t.k === 'fig' ? w * 1.35 : Math.max(26, w * 2.6)};--c:${light(t)}"></i>`; }).join('');
+  const glows = dark ? night(r) : r.time === 'day' ? '' : r.things.filter((t) => light(t) && (t.k !== 'fig' || r.time === 'night' && shows(r, t))).map((t) => { const w = wide(t), y = stands(t) ? t.y / 10 - w * high(t) * (t.k === 'fig' ? 0.45 : 0.62) : t.y / 10; return `<i class="shine${t.k === 'fig' ? ' soft2' : ''}" style="--x:${t.x / 10};--y:${y};--w:${t.k === 'fig' ? w * 1.35 : Math.max(26, w * 2.6)};--c:${light(t)}"></i>`; }).join('');
   return `<div class="scene t-${dark ? 'dark' : r.time}" style="--h:${h / 10};--wall:url(${img(r.wall)});--floor:url(${img(r.floor)});--under:${UNDER[r.wall]};--under2:${UNDER[r.floor]};--a:${a};--b:${b}"><div class="ground" style="height:${DEEP / 10}cqw"></div>${Array.from({ length: r.rows }, (_, i) => `<div class="plank" style="top:${((i + 1) * ROW - BASE) / 10}cqw"></div>${r.lights ? `<div class="string" style="top:${((i + 1) * ROW + 7) / 10}cqw;background-image:url(${img(r.lights)})"></div>` : ''}`).join('')}${items}${dark && !r.things.some((t) => t.k === 'fig' && t.v.startsWith('sm-') && app.figOf.has(t.v)) ? `<img class="nap" src="${img('nightlight')}" alt="" style="left:${NAP.x / 10}%;top:${napY(r) / 10}cqw;width:${NAP.w}cqw">` : ''}${time[1] ? `<div class="shade" style="background:${time[1]};opacity:${time[2]}"></div>` : ''}${glows}</div>`;
 }
 // Lights off. One layer holds the darkness with a soft pool of light around everything that shines, and on top of it each Smiski
 // is drawn once more in green, in its own shape. Things it holds stay dark, because the green only shows on what is pale.
 function night(r) {
-  const l = shining(r, (id) => app.figOf.has(id)), at = (o) => `--x:${o.x / 10};--y:${o.y / 10};--w:${o.w / 10};--c:${o.c};--o:${o.a}`;
+  const l = shining(r, (v) => shows(r, { k: 'fig', v })), at = (o) => `--x:${o.x / 10};--y:${o.y / 10};--w:${o.w / 10};--c:${o.c};--o:${o.a}`;
   const green = l.filter((o) => o.fig).map((o) => { const t = r.things[o.i], f = app.figOf.get(t.v); return f.img ? `<i class="item up glows" data-lit="${o.i}" style="${spot(t)}"><i style="--m:url('${app.esc(new URL(app.art(t.v), document.baseURI).href)}')"></i></i>` : ''; }).join('');
-  let n = 0; const zs = r.things.map((t, i) => { const f = t.k === 'fig' && !t.v.startsWith('sm-') && app.figOf.get(t.v); if (!f) return ''; const [x, y, s] = app.faceOf(t.v), w = wide(t); return `<i class="zzz${n++ < 14 ? ' moves' : ''}" data-zz="${i}" style="--x:${t.x / 10 + (t.flip ? -1 : 1) * w * (x - 0.5 + s * 0.3)};--y:${t.y / 10 - w * (4 / 3) * (1 - y) - w * s * 0.34};--w:${w};--d:${(i * 7) % 10 / -3}s">z<b>z</b><b>z</b></i>`; }).join('');
+  let n = 0; const zs = r.things.map((t, i) => { const f = t.k === 'fig' && !t.v.startsWith('sm-') && shows(r, t); if (!f) return ''; const [x, y, s] = app.faceOf(t.v), w = wide(t); return `<i class="zzz${n++ < 14 ? ' moves' : ''}" data-zz="${i}" style="--x:${t.x / 10 + (t.flip ? -1 : 1) * w * (x - 0.5 + s * 0.3)};--y:${t.y / 10 - w * (4 / 3) * (1 - y) - w * s * 0.34};--w:${w};--d:${(i * 7) % 10 / -3}s">z<b>z</b><b>z</b></i>`; }).join('');
   return `<div class="gloom" style="background-color:${DARK}">${r.lights ? Array.from({ length: r.rows }, (_, i) => `<i class="band" style="top:${((i + 1) * ROW - 70) / 10}cqw"></i>`).join('') : ''}${l.map((o) => `<i class="pool" ${o.fig ? `data-pool="${o.i}"` : ''} style="${at(o)}"></i>`).join('')}</div>${l.filter((o) => !o.fig).map((o) => `<i class="shine" style="${at({ ...o, w: o.w * 0.6 })}"></i>`).join('')}${green}${zs}`;
 }
 const BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15.5C6.8 14.3 6 12.5 6 10.5a6 6 0 0 1 12 0c0 2-.8 3.8-2.5 5z"/></svg>';

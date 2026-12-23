@@ -292,7 +292,7 @@ async function openSheet({ item, figId, photo, custom }) {
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
-  $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); push(); close(); toast('Removed'); render(true); });
+  $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); await myroom.left(i.figId); push(); close(); toast('Removed'); render(true); });
 }
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
@@ -314,7 +314,7 @@ async function runSync() {
   syncs++; showSync();
   try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (needsCode && $('#syncstate')) settings(); }
   syncs--; showSync();
-  if (!syncError) await runSocial();
+  if (!syncError) { await myroom.tidy(); await runSocial(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
