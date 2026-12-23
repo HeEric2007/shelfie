@@ -7,10 +7,11 @@ import { S, app, friendList, uid } from './core.js';
 import { PACK } from './sticker.js';
 
 const EACH = 100, LONG = 200;
+export const ANSWERS = { want: 'Want it', have: 'Have it', nah: 'Pass' }; // figure of the day
 export const T = { on: null, all: new Map(), at: 0, seen: 0 }; // on: null until asked, false while the database doesn't have this yet
 const isKey = (k) => typeof k === 'string' && /^[a-z0-9-]{1,60}$/.test(k), photos = new Map();
 const clean = (d) => { const f = read(d); return { id: d.name.split('/').pop(), by: String(f.by || ''), name: String(f.name || 'Someone').slice(0, 30), post: String(f.post || ''), k: f.k, v: String(f.v || '').slice(0, LONG), t: Math.min(Number(f.t) || 0, Date.now()) }; };
-const good = (x) => x.by && isKey(x.post) && (x.k === 'say' ? !!x.v.trim() : x.k === 'stick' ? Object.hasOwn(PACK, x.v) : x.k === 'vote' && app.figOf.has(x.v));
+const good = (x) => x.by && isKey(x.post) && (x.k === 'say' ? !!x.v.trim() : x.k === 'stick' ? Object.hasOwn(PACK, x.v) : x.k === 'vote' && (x.post.startsWith('day-') ? Object.hasOwn(ANSWERS, x.v) : app.figOf.has(x.v)));
 const owners = () => [uid(), ...friendList().map((l) => l.who)];
 async function one(u, since) {
   const r = since ? (await store(`${doc(`feeds/${u}`)}:runQuery`, { method: 'POST', body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'talk' }], where: { fieldFilter: { field: { fieldPath: 't' }, op: 'GREATER_THAN', value: { integerValue: String(since) } } }, limit: 200 } }) })).filter((x) => x.document).map((x) => x.document)
@@ -31,10 +32,13 @@ export async function say(who, post, k, v) {
   await write(who, `${uid()}_${n}`, { post, k, v: v.trim().slice(0, LONG) });
 }
 export const vote = (who, post, fig) => write(who, `${uid()}_v-${post}`, { post, k: 'vote', v: fig });
+// Figure of the day: everyone's answer sits under their own activity, and only counts there.
+export const answered = (who, day) => T.all.get(who)?.get(`${who}_v-day-${day}`)?.v;
+export const answer = (day, v) => vote(uid(), `day-${day}`, v);
 export async function unsay(who, id) { await commit([{ delete: doc(`feeds/${who}/talk/${id}`) }]); T.all.get(who)?.delete(id); }
 // Comments, votes and pictures on posts of mine that are gone.
 export async function tidy() {
-  if (!T.on || !S.loadedAt) return; const live = new Set(S.mine.map((p) => p.id)), old = [...(T.all.get(uid())?.values() || [])].filter((x) => !live.has(x.post)).slice(0, 100);
+  if (!T.on || !S.loadedAt) return; const live = new Set(S.mine.map((p) => p.id)), old = [...(T.all.get(uid())?.values() || [])].filter((x) => (x.post.startsWith('day-') ? x.t < Date.now() - 3 * 864e5 : !live.has(x.post))).slice(0, 100);
   if (old.length) { await commit(old.map((x) => ({ delete: doc(`feeds/${uid()}/talk/${x.id}`) }))); for (const x of old) T.all.get(uid()).delete(x.id); }
 }
 const isPic = (s) => typeof s === 'string' && s.length <= 150000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);

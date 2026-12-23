@@ -2,6 +2,7 @@
 import * as db from '../db.js';
 import { ask } from '../pop.js';
 import { S, ago, app, first, friendList, list, mini, on, post, send, sharing, uid } from './core.js';
+import * as day from './day.js';
 import { PACK } from './sticker.js';
 import { T, dropPost, load, photo, said, savePhoto, say, tidy, unsay, vote, votes } from './talk.js';
 
@@ -58,10 +59,12 @@ export function full() {
   const people = friendList(); if (from && from !== uid() && !people.some((l) => l.who === from)) from = '';
   const all = everyone().filter((x) => !from || x.who === from), open = (x) => x.p.k === 'box' && !x.p.f.length; all.sort((a, b) => open(b) - open(a) || b.p.t - a.p.t);
   return `<div class="row feedacts">${T.on ? '<button type="button" class="btn" data-newphoto>Share a photo</button><button type="button" class="btn alt" data-newpoll>Ask friends</button>' : ''}<button type="button" class="btn alt" data-shares>What I share</button></div>
+    ${from ? '' : day.draw()}
     ${people.length ? `<div class="chips from" role="group" aria-label="Whose posts">${[['', 'Everyone'], ...people.map((l) => [l.who, app.esc(first(l.who))]), [uid(), 'You']].map(([u, n]) => `<button type="button" data-from="${app.esc(u)}" aria-pressed="${from === u}">${n}</button>`).join('')}</div>` : ''}
     ${all.length ? all.slice(0, 40).map(card).join('') : `<p class="soft">${people.length ? 'Nothing here yet. Figures you and your friends add will show up here.' : 'Add a friend to see what they find.'}</p>`}${sharing() ? '' : '<p class="soft small">Your own activity is off. You can turn it on in Edit profile.</p>'}`;
 }
 export function wire(root) {
+  day.wire(root);
   on(root, '[data-react]', async (b, { react, to, post }) => { await send(to, (m) => { if (m.react[post] === react) delete m.react[post]; else m.react[post] = react; }); b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', S.sent.get(to).react[post] === x.dataset.react)); });
   on(root, '[data-from]', (b, d) => { from = d.from; app.render(true); }); on(root, '[data-more]', (b, d) => { openTalk = d.more; app.render(true); document.querySelector(`[data-talk="${CSS.escape(d.more.split('/')[1])}"][data-of="${CSS.escape(d.more.split('/')[0])}"] input`)?.focus({ preventScroll: true }); });
   on(root, '[data-vote]', async (b, d) => { await vote(d.of, d.post, d.vote); app.render(true); });
