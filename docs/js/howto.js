@@ -9,26 +9,33 @@ const PARTS = [
 ];
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const FILE = 'video/how-to.mp4?v=2';
-const video = `<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"><track kind="captions" srclang="en" label="English" src="video/how-to.vtt"></video><p class="err" data-novideo role="alert" hidden>The video could not load. Check your connection, then tap play again.</p><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
+const video = `<video class="how" controls playsinline preload="none" poster="img/how-to.webp" aria-label="How to use Shelfie, 1 minute 29 seconds"><source src="${FILE}" type="video/mp4"><track kind="captions" srclang="en" label="English" src="video/how-to.vtt"></video><div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#help" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
 let saved = ''; // the whole video, once it had to be downloaded
 function wire(root, from) {
   const v = root.querySelector('video'), sorry = root.querySelector('[data-novideo]'), wait = root.querySelector('[data-getting]');
   let at0 = 0, busy = false;
+  // What the phone says went wrong, in small print, so a screenshot is enough to find the cause.
+  const why = [], note = (s) => { if (why.length < 6) why.push(s); }, said = () => (v.error ? `${v.error.code} ${v.error.message}`.trim() : `none, network ${v.networkState}`);
+  const blocked = (e) => note(`blocked by ${e.effectiveDirective} (${e.blockedURI})`); document.addEventListener('securitypolicyviolation', blocked);
+  const fail = () => {
+    sorry.hidden = false; v.hidden = true; root.querySelector('[data-safari]').hidden = !navigator.standalone;
+    root.querySelector('[data-why]').textContent = `Details: ${why.join('; ')}; mp4 ${v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') || 'no'}; ${navigator.standalone ? 'app' : 'browser'}; ${(navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || []).join(' ')}`;
+  };
   // Some iPhones refuse to stream a video inside a Home Screen app. Then the whole file is downloaded and played from memory.
   const rescue = async () => {
     if (busy) return;
-    if (v.src) { sorry.hidden = false; return; }
-    busy = true; wait.hidden = false; sorry.hidden = true;
+    if (v.src) { note(`copy: ${said()}`); fail(); return; }
+    note(`stream: ${said()}`); busy = true; wait.hidden = false; sorry.hidden = true;
     try {
-      if (!saved) { const r = await fetch(FILE); if (!r.ok) throw new Error('no video'); saved = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' })); }
+      if (!saved) { const r = await fetch(FILE), b = await r.arrayBuffer(); note(`download: ${r.status}, ${b.byteLength} bytes`); if (!r.ok) throw new Error('not found'); saved = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); }
       if (!v.isConnected) return;
       v.src = saved; v.load(); go(at0);
-    } catch { sorry.hidden = false; } finally { busy = false; wait.hidden = true; }
+    } catch (e) { note(`download: ${e.message}`); fail(); } finally { busy = false; wait.hidden = true; }
   };
   const go = (at) => { if (at) { if (v.readyState) v.currentTime = at; else v.addEventListener('loadedmetadata', () => { v.currentTime = at; }, { once: true }); } v.play().catch(() => {}); };
   v.querySelector('source').onerror = rescue; v.onerror = () => { at0 = v.currentTime || at0; rescue(); }; v.onplaying = () => { sorry.hidden = true; };
   // Starting has to happen right inside the tap, or iPhones refuse to play sound.
-  const play = (at) => { if (at != null) at0 = at; if (busy) return; if (v.networkState === 3 || v.error) { v.removeAttribute('src'); v.load(); } go(at); };
+  const play = (at) => { if (at != null) at0 = at; if (busy) return; v.hidden = false; if (v.networkState === 3 || v.error) { why.length = 0; v.removeAttribute('src'); v.load(); } go(at); };
   root.querySelectorAll('[data-at]').forEach((b) => { b.onclick = () => { play(+b.dataset.at); v.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }; });
   const start = root.querySelector('[data-watch]'); if (start) { start.onclick = () => play(from); v.addEventListener('play', () => { start.hidden = true; }); }
 }
