@@ -1,0 +1,38 @@
+name: Wait for the next price refresh
+
+# Started by "Publish site and prices" each time it gets new prices. GitHub's own schedule skips most of its runs,
+# so this counts down instead. The six hours are the wait timer of the "price-timer" environment (see SETUP.md).
+# Nothing runs during the wait.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Only one countdown at a time: a new one replaces the old one.
+concurrency:
+  group: price-timer
+  cancel-in-progress: true
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: price-timer
+      deployment: false
+    permissions:
+      actions: write
+    steps:
+      - name: Look up prices again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Without the wait timer this would start itself over and over, so stop if there was no wait.
+          began=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          waited=$(( $(date +%s) - $(date -d "$began" +%s) )); echo "Waited $(( waited / 60 )) minutes."
+          if [ "$waited" -lt 300 ]; then echo "::error::The price-timer environment has no wait timer. See SETUP.md."; exit 1; fi
+          for try in 1 2 3; do
+            gh workflow run site.yml -R "$GITHUB_REPOSITORY" --ref main -f force=false && exit 0
+            sleep 30
+          done
+          exit 1

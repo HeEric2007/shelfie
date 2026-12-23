@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Every six hours. eBay asks for recent data, and four runs stay under its daily limit.
-    # GitHub often starts these late or skips one, so it looks three times an hour. New prices are only fetched every 6 hours.
+    # Prices refresh every six hours. eBay asks for recent data, and four runs stay under its daily limit.
+    # The countdown in timer.yml does that. GitHub skips most scheduled runs, so these are only a backup.
     - cron: '11,31,51 * * * *'
   workflow_dispatch:
     inputs:
@@ -18,7 +18,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: write
 
 jobs:
   due:
@@ -30,11 +29,11 @@ jobs:
     steps:
       - id: look
         env:
-          EVENT: ${{ github.event_name }}
+          CHECK: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force) }}
           LIVE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/prices.json
         run: |
           go=yes
-          if [ "$EVENT" = schedule ]; then
+          if [ "$CHECK" = true ]; then
             at=$(curl -fsSL --max-time 20 "$LIVE_URL?t=$(date +%s)" | jq -r '.updated // empty' || true)
             if [ -n "$at" ]; then
               age=$(( $(date +%s) - $(date -d "$at" +%s) )); echo "Prices are $(( age / 60 )) minutes old."
@@ -50,6 +49,8 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      fresh: ${{ steps.fresh.outputs.fresh }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
@@ -69,6 +70,11 @@ jobs:
           LIVE_URL: ${{ steps.pages.outputs.base_url }}/data/prices.json
           FORCE: ${{ inputs.force && '1' || '' }}
         run: node tools/fetch-prices.mjs
+      - id: fresh
+        run: |
+          at=$(jq -r '.updated // empty' docs/data/prices.json); fresh=no
+          if [ -n "$at" ] && [ $(( $(date +%s) - $(date -d "$at" +%s) )) -lt 1800 ]; then fresh=yes; fi
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
       - run: node --test tests/*.test.mjs
       - name: Mark this version, so phones notice it
         run: node tools/stamp.mjs
@@ -105,10 +111,27 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-3
+  # Runs every time, even if something above failed, so there is always a next refresh.
+  next:
+    needs: [due, publish]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the countdown to the next refresh
+        env:
+          FRESH: ${{ needs.publish.result == 'success' && needs.publish.outputs.fresh || 'no' }}
+        run: |
+          waiting=$(gh run list --workflow timer.yml --status waiting --json databaseId --jq length || echo 0)
+          echo "New prices: $FRESH. Countdowns already running: $waiting."
+          if [ "$FRESH" = yes ] || [ "$waiting" = 0 ]; then gh workflow run timer.yml --ref main; fi
       - name: Keep the schedule switched on
         # GitHub pauses schedules in public repos after 60 quiet days. Re-enabling resets that.
-        if: github.event_name == 'schedule'
+        if: always()
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/site.yml/enable"
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/site.yml/enable"

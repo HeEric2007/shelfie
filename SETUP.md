@@ -13,7 +13,7 @@ Every push to `main` runs the tests and publishes the `docs` folder to GitHub Pa
 
 Without keys everything else works. Each figure links to eBay and Mercari listings, and a value can be typed in.
 
-Prices refresh about every six hours. GitHub starts timed jobs late or skips some, so the job looks three times an hour and only fetches prices that are close to six hours old. Each refresh uses about 960 lookups, which stays under eBay's limit of 5,000 a day.
+Prices refresh about every six hours. Each refresh starts a countdown for the next one, shown in **Actions** as **Wait for the next price refresh** with the status *Waiting*. The wait is set in **Settings > Environments > price-timer > Wait timer** (350 minutes). In a copy of this project, create that environment first, or the countdown stops with an error. GitHub's own schedule skips most of its runs, so it is only a backup. Each refresh uses about 960 lookups, which stays under eBay's limit of 5,000 a day.
 
 [eBay's API license](https://developer.ebay.com/join/api-license-agreement) limits how its data may be used. It bars using it to "suggest or model prices" for eBay items, and mixing it with other sources in one display. Whether a collection value like this one is allowed is for eBay to say, so ask their developer support. Removing the two secrets switches automatic prices off.
 
