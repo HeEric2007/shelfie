@@ -6,7 +6,7 @@ const PARTS = [
   [28.2, 'Scan a figure', 'Tap the round button, take a photo and tap Find it. Tap the match, then add it. The first scan needs Wi‑Fi.'],
   [41.7, 'Use Sets instead', 'Open Sets, pick a series and tap the ones you own. Faded ones are still missing.'],
   [49.4, 'See what it’s worth', 'Collection adds up your shelf, using eBay asking prices as a guide.'],
-  [54.9, 'Make your profile yours', 'Tap Edit profile for a picture, banner and shelf style. Hold a favorite and drag it to move it.'],
+  [54.9, 'Make your profile yours', 'Tap Edit profile for a picture, banner and shelf style. Hold a favorite and drag it to any spot.'],
   [64.6, 'Add friends', 'Ask whoever runs this Shelfie for an access code, then create your account. After that you can trade, plan gifts and see what friends find.'],
 ];
 const FILE = 'video/how-to.mp4?v=2';

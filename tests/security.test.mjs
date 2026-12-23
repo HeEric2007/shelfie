@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { clean, cleanPics, cleanProfile, joinHistory, isPic, wishes } from '../docs/js/db.js';
+import { clean, cleanPics, cleanProfile, fromSpots, joinHistory, isPic, layOut, spotText, wishes } from '../docs/js/db.js';
 import { valueOf } from '../docs/js/pricing.js';
 
 const html = readFileSync('docs/index.html', 'utf8');
@@ -26,9 +26,9 @@ test('tampered backups are cleaned before they are saved', () => {
 });
 
 test('profiles are cleaned, empty or tampered', () => {
-  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], showShelf: true, showWish: true, showFeed: true, bday: '', theme: '', updated: 0, bio: '', banner: '', pics: 0, extras: false });
+  for (const p of [null, undefined, {}, 5]) assert.deepEqual(cleanProfile(p), { name: '', handle: '', avatar: '', favs: [], slots: [], showShelf: true, showWish: true, showFeed: true, bday: '', theme: '', updated: 0, bio: '', banner: '', pics: 0, extras: false });
   const p = cleanProfile({ name: 'x'.repeat(99), handle: '<b>', avatar: 'javascript:1', favs: ['__proto__', 'sm-a--b', 'sm-a--b', ...Array.from({ length: 9 }, (_, i) => `sa-a--${i}`)], showShelf: false });
-  assert.equal(p.name.length, 30); assert.equal(p.handle, ''); assert.equal(p.avatar, ''); assert.equal(p.favs.length, 6); assert.equal(p.showShelf, false);
+  assert.equal(p.name.length, 30); assert.equal(p.handle, ''); assert.equal(p.avatar, ''); assert.equal(p.favs.length, 6); assert.deepEqual(p.slots, [0, 1, 2, 3, 4, 5]); assert.equal(p.showShelf, false);
   for (const [a, b] of [['a1', 'a1'], ['a12', 'a12'], ['a0', ''], ['a25', ''], ['a1/../x', '']]) assert.equal(cleanProfile({ avatar: a }).avatar, b);
   const q = cleanProfile({ avatar: 'photo', bio: 'a\n'.repeat(200), banner: 'url(https://x)', pics: 'x' });
   for (const bad of ['02-30', '13-01', '1999-04-27', '4-27', 5, '__proto__']) assert.equal(cleanProfile({ bday: bad, theme: bad }).bday + cleanProfile({ bday: bad, theme: bad }).theme, '', String(bad));
@@ -61,4 +61,12 @@ test('new passwords need 8 characters, a capital letter and a symbol', async () 
   const { weak } = await import('../docs/js/sync.js');
   for (const p of ['Secret12!', 'ÉCOLE été?', 'Correct horse-battery']) assert.deepEqual(weak(p), [], p);
   for (const p of ['', 'Short1!', 'secret12!', 'Secret123', 'Secret 123']) assert.ok(weak(p).length, p);
+});
+
+test('favorites keep their spots, and odd ones fall back to the start', () => {
+  const [a, b] = ['sm-a--b', 'sa-c--d'], p = cleanProfile({ favs: [a, b], slots: [1, 4] });
+  assert.deepEqual(layOut(p), ['', a, '', '', b, '']); assert.equal(spotText(layOut(p)), JSON.stringify(['', a, '', '', b])); assert.deepEqual(fromSpots(JSON.parse(spotText(layOut(p)))), { favs: [a, b], slots: [1, 4] });
+  for (const slots of [undefined, 'x', [4, 1], [1, 1], [0], [0, 6], [-1, 2], [0.5, 1], ['0', '1']]) assert.deepEqual(cleanProfile({ favs: [a, b], slots }).slots, [0, 1], JSON.stringify(slots));
+  assert.equal(spotText(layOut(cleanProfile({ favs: [a, b] }))), JSON.stringify([a, b])); assert.equal(spotText(layOut(cleanProfile({}))), '[]'); // the same text as before
+  assert.deepEqual(fromSpots(['<b>', a, a, null, {}, '', b]), { favs: [a], slots: [1] }); assert.deepEqual(fromSpots(null), { favs: [], slots: [] }); assert.deepEqual(layOut(p, (id) => id !== a), ['', '', '', '', b, '']);
 });

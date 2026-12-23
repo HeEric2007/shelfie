@@ -1,7 +1,12 @@
-// Hold a figure and drag it to a new spot. With a mouse there is no need to hold first.
+// Hold a figure and drag it to a new spot. On an empty spot only that figure moves; on another figure, the figures make room. With a mouse there is no need to hold first.
 // Only the figure and its name move. The shelf itself stays put, and nothing in the page changes until you let go.
 export function reorder(shelf, tiles, done) {
-  if (tiles.length < 2) return;
+  const isFig = (t) => 'fig' in t.dataset; if (!tiles.some(isFig) || tiles.length < 2) return;
+  // Worked out from where everything started, so passing over other spots on the way changes nothing.
+  const moveTo = (el, to) => {
+    const order = tiles.slice(), from = tiles.indexOf(el); if (!isFig(tiles[to])) { order[from] = tiles[to]; order[to] = el; return order; }
+    const at = tiles.flatMap((t, i) => (isFig(t) ? [i] : [])), figs = at.map((i) => tiles[i]).filter((t) => t !== el); figs.splice(at.indexOf(to), 0, el); at.forEach((i, n) => { order[i] = figs[n]; }); return order;
+  };
   // A long press on a picture would otherwise pick up the picture itself.
   shelf.classList.add('movable'); shelf.querySelectorAll('img').forEach((i) => { i.draggable = false; });
   let hold = 0, drag = null, start = null, moved = false;
@@ -21,7 +26,7 @@ export function reorder(shelf, tiles, done) {
     else { shelf.classList.remove('sorting'); tiles.forEach((t) => { t.style.removeProperty('--dx'); t.style.removeProperty('--dy'); }); }
   };
   const begin = (target, id, x, y, mouse) => {
-    const el = tiles.find((t) => t.contains(target)); if (!el || shelf.classList.contains('sorting')) return;
+    const el = tiles.find((t) => isFig(t) && t.contains(target)); if (!el || shelf.classList.contains('sorting')) return;
     moved = false; start = { el, id, x, y, mouse }; clearTimeout(hold); if (!mouse) hold = setTimeout(lift, 280);
   };
   const follow = (px, py) => {
@@ -29,7 +34,7 @@ export function reorder(shelf, tiles, done) {
     if (!drag) { if (Math.hypot(x, y) < (start.mouse ? 8 : 10)) return; if (start.mouse) lift(); else { clearTimeout(hold); start = null; return; } } // moving straight away is a scroll
     place(drag.el, x, y);
     const a = drag.spots[drag.from], cx = a.x + a.w / 2 + x, cy = a.y + a.h / 2 + y, to = drag.spots.findIndex((s) => cx > s.x && cx < s.x + s.w && cy > s.y && cy < s.y + s.h);
-    if (to >= 0 && drag.order[to] !== drag.el) { drag.order = drag.order.filter((t) => t !== drag.el); drag.order.splice(to, 0, drag.el); settle(); }
+    if (to >= 0 && drag.order[to] !== drag.el) { drag.order = moveTo(drag.el, to); settle(); }
   };
   // A mouse uses pointer events. Fingers use touch events: iPhones cancel a finger's pointer events once they think it's scrolling.
   shelf.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.isPrimary && !e.button) begin(e.target, e.pointerId, e.clientX, e.clientY, true); });

@@ -423,12 +423,15 @@ const isDone = (s, has) => { const f = s.figs.filter((x) => !x.secret); return f
 // What friends may see: which catalog figures are on the shelf and wishlist. Nothing about prices, notes or photos.
 const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: [...wish].filter((id) => figOf.has(id)).sort(), count: items.reduce((n, i) => n + i.qty, 0) });
 const favs = () => prof.favs.filter((id) => owned(id));
+const favSpots = () => db.layOut(prof, (id) => owned(id));
+// Whatever stays keeps its spot. New ones go on the spot that was tapped, or the first free one.
+const withFavs = (ids, at) => { const l = favSpots().map((id) => (ids.includes(id) ? id : '')); for (const id of ids) if (!l.includes(id)) l[at >= 0 && !l[at] ? at : l.indexOf('')] = id; return db.fromSpots(l); };
 const favLabel = (id) => (prof.favs.includes(id) ? '★ In your favorites' : '☆ Add to favorites');
 async function keepProfile(next) { const was = prof; prof = { ...prof, ...next, updated: Date.now() }; await features.changed(was, prof); await db.setKV('profile', prof); push(); }
 async function toggleFav(id) {
   const now = favs(), on = now.includes(id);
   if (!on && now.length >= social.FAVS) { toast(`You can have ${social.FAVS} favorites. Remove one first.`); return false; }
-  await keepProfile({ favs: on ? now.filter((x) => x !== id) : [...now, id] }); toast(on ? 'Removed from favorites' : 'Added to favorites'); return true;
+  await keepProfile(withFavs(on ? now.filter((x) => x !== id) : [...now, id])); toast(on ? 'Removed from favorites' : 'Added to favorites'); return true;
 }
 // Zooms the picture so the face fills the circle. Every picture says where its face is and how wide the view should be.
 const faceStyle = ([x, y, size]) => `width:${(100 / size).toFixed(1)}%;left:${(50 - (100 * x) / size).toFixed(1)}%;top:${(50 - (100 * y * 4) / 3 / size).toFixed(1)}%`;
@@ -496,10 +499,10 @@ function profilePage() {
   view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Saved on this phone only'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><${account.available ? 'a href="#friends"' : 'div'}><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}${account.available ? ' <i aria-hidden="true">›</i>' : ''}</span></${account.available ? 'a' : 'div'}></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
-    <h2>Favorites</h2>${mine.length > 1 ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag' : 'Drag one'} to move it.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${mine.map((id) => figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>').join('')}${Array.from({ length: social.FAVS - mine.length }, () => '<button class="fig slot" data-pick><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>').join('')}</div>
+    <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
   wireFriends();
-  const tiles = [...$('#favs').querySelectorAll('[data-fig]')]; reorder($('#favs'), tiles, async (order) => { await keepProfile({ favs: order.map((i) => tiles[i].dataset.fig) }); if (location.hash === '#profile') render(true); });
+  const tiles = [...$('#favs').querySelectorAll('.fig')]; reorder($('#favs'), tiles, async (order) => { await keepProfile(db.fromSpots(order.map((i) => tiles[i].dataset.fig || ''))); if (location.hash === '#profile') render(true); });
 }
 function friendsPage() {
   if (!account.available) return profilePage();
@@ -518,7 +521,7 @@ function friendsPage() {
 }
 function wireFriends() {
   view.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => editProfile(); });
-  view.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = pickFavs; });
+  view.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => pickFavs(b.dataset.pick === '' ? -1 : Number(b.dataset.pick)); });
   const act = (sel, f) => view.querySelectorAll(sel).forEach((b) => { b.onclick = async () => { const l = asks.find((x) => x.id === (b.dataset.yes || b.dataset.no)); if (!l) return; b.disabled = true; try { const t = await f(l); await loadFriends(); await fr.load(friends); dot(); toast(t); render(true); } catch (e) { b.disabled = false; $('#ferr').textContent = e.message; } }; });
   act('[data-yes]', async (l) => { await social.accept(l); return 'You’re friends now'; });
   act('[data-no]', async (l) => { await social.unlink(l); return l.mine ? 'Request cancelled' : 'Request ignored'; });
@@ -536,13 +539,14 @@ function friendPage(uid) {
   const l = friends?.find((x) => x.who === uid), p = people.get(uid);
   if (!l || !p) { view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><p>${friends === null && account.user() ? 'Loading…' : 'This profile isn’t available.'}</p>`; if (friends === null && account.user()?.member) loadFriends().then(() => fr.load(friends)).then(() => { if (location.hash === `#friend/${uid}`) { friends ??= []; render(true); } }).catch((e) => { if (location.hash === `#friend/${uid}`) $('p', view).textContent = e.message; }); return; }
   const known = (a) => (a || []).filter((id) => figOf.has(id)), shelf = known(p.shelf), want = known(p.wish), both = shelf.filter((id) => owned(id)).length, has = new Set(shelf), done = catalog.filter((s) => isDone(s, (id) => has.has(id))).length;
+  const placed = db.layOut(p, (id) => figOf.has(id)), standing = placed.slice(0, placed.reduce((n, id, i) => (id ? i + 1 : n), 0));
   // Always the official pictures here: your own photo would be of your figure, not theirs.
   const card = friendCard;
   const part = (title, l2, note, look = '') => `<h2>${title}</h2>${note ? `<p class="soft small">${note}</p>` : ''}<div class="shelf ${look}">${l2.map(card).join('')}${gaps(l2.length)}</div>`, first = esc(p.name.split(' ')[0]);
   view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}${p.bday ? `, birthday ${shortDate(`2024-${p.bday}`)}` : ''}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
     <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
     <div class="row acts">${features.draw('act', p)}</div>
-    ${known(p.favs).length ? part('Favorites', known(p.favs), '', themed(p)) : '<p class="soft">No favorites picked yet.</p>'}
+    ${known(p.favs).length ? `<h2>Favorites</h2><div class="shelf ${themed(p)}" id="theirfavs">${standing.map((id) => (id ? card(id) : '<span class="gap" aria-hidden="true"></span>')).join('')}${gaps(standing.length)}</div>` : '<p class="soft">No favorites picked yet.</p>'}
     ${features.draw('friend', p, { shelf, want })}
     ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A check mark means you have it too.', themed(p)) : ''}
     <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;
@@ -556,13 +560,13 @@ function panel(title, html) {
 }
 const mineToPick = () => [...new Set([...items].sort((a, b) => b.added - a.added).map((i) => i.figId))].filter((id) => figOf.has(id));
 const NONE = '<p>Add a figure to your shelf first, then you can pick it here.</p><a class="btn wide" href="#scan" style="margin-bottom:24px">Scan a figure</a>';
-function pickFavs() {
+function pickFavs(at) {
   const all = mineToPick(); let sel = favs();
   panel('Pick favorites', all.length ? `<p class="soft" id="left" role="status"></p><div class="shelf pick">${all.map((id) => `<button type="button" class="fig" data-choose="${id}">${`<span class="pic">${cardPic(owned(id), figOf.get(id))}</span>`}<span class="tag"></span><b>${esc(figOf.get(id).name)}</b></button>`).join('')}${gaps(all.length)}</div><div class="save"><button class="btn wide" id="okfav">Save favorites</button></div>` : NONE);
   if (!all.length) return;
-  const draw = () => { $('#left').textContent = `${sel.length} of ${social.FAVS} picked`; sheet.querySelectorAll('[data-choose]').forEach((b) => { const n = sel.indexOf(b.dataset.choose); b.setAttribute('aria-pressed', n >= 0); $('.tag', b).textContent = n >= 0 ? n + 1 : ''; }); };
+  const draw = () => { $('#left').textContent = `${sel.length} of ${social.FAVS} picked`; sheet.querySelectorAll('[data-choose]').forEach((b) => { const on = sel.includes(b.dataset.choose); b.setAttribute('aria-pressed', on); $('.tag', b).textContent = on ? '✓' : ''; }); };
   sheet.querySelectorAll('[data-choose]').forEach((b) => { b.onclick = () => { const id = b.dataset.choose; if (sel.includes(id)) sel = sel.filter((x) => x !== id); else if (sel.length < social.FAVS) sel = [...sel, id]; else return toast(`That’s ${social.FAVS} already. Tap one to take it off.`); draw(); }; });
-  $('#okfav').onclick = async () => { await keepProfile({ favs: sel }); close(); toast('Favorites saved'); render(true); };
+  $('#okfav').onclick = async () => { await keepProfile(withFavs(sel, at)); close(); toast('Favorites saved'); render(true); };
   draw();
 }
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
