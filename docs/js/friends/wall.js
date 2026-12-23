@@ -47,7 +47,7 @@ export const reset = () => { for (const m of [W.all, W.open, W.at, W.more]) m.cl
 
 /* ---- drawing ---- */
 const tilt = (id) => ([...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 9) - 4;
-const art = (x) => (x.k === 'note' ? `<span class="stuck c${x.c}">${app.esc(x.v)}</span>` : `<img src="${x.k === 'pack' ? `img/stickers/${x.v}.svg` : app.esc(x.v)}" alt="${x.k === 'pack' ? PACK[x.v] : 'Sticker'}" draggable="false">`);
+const art = (x) => (x.k === 'note' ? `<span class="stuck c${x.c}"><span>${app.esc(x.v)}</span></span>` : `<img src="${x.k === 'pack' ? `img/stickers/${x.v}.svg` : app.esc(x.v)}" alt="${x.k === 'pack' ? PACK[x.v] : 'Sticker'}" draggable="false">`);
 const by = (x) => (x.by === uid() ? 'You' : app.esc(app.people.has(x.by) ? first(x.by) : x.name.split(' ')[0]));
 const sheet = () => document.querySelector('#sheet');
 function paint(who) {
