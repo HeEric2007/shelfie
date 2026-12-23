@@ -6,7 +6,7 @@ import * as db from '../db.js';
 import { store, doc, read } from '../sync.js';
 import { commit, put, find } from '../social.js';
 import { ask } from '../pop.js';
-import { app, first, friendList, list, on, uid } from './core.js';
+import { app, first, friendList, list, meFirst, on, uid } from './core.js';
 import { makeSticker, PACK } from './sticker.js';
 
 const MAX = 8, EACH = 40, ROW = 400, LEAST = 3, MOST = 20;
@@ -61,7 +61,7 @@ const faces = (l) => `<span class="faces">${l.slice(0, 5).map((u) => app.face(u 
 export function page() {
   if (!R.groups || !friendList().length && !R.groups.length) return '';
   return `<h2>Shared shelves</h2>${asked().map((g) => `<div class="note"><p><b>${byName(g.by)}</b> invited you to <b>${app.esc(g.name)}</b>, a shelf you fill together.</p><div class="row"><button type="button" class="btn" data-join="${g.id}">Join</button><button type="button" class="btn alt" data-pass="${g.id}">No thanks</button></div></div>`).join('')}
-    ${mineIn().map((g) => `<a class="note group" href="#friends/${g.id}">${faces(g.people)}<span><b>${app.esc(g.name)}</b><small>${list(g.people.map(byName))}</small></span><i aria-hidden="true">›</i></a>`).join('')}
+    ${mineIn().map((g) => `<a class="note group" href="#friends/${g.id}">${faces(g.people)}<span><b>${app.esc(g.name)}</b><small>${list(meFirst(g.people).map(byName))}</small></span><i aria-hidden="true">›</i></a>`).join('')}
     <button type="button" class="btn alt wide" data-newroom style="background:var(--card);margin-bottom:14px">${mineIn().length ? 'Start another shelf' : 'Start a shelf together'}</button>`;
 }
 export function wire(root) {
@@ -115,7 +115,7 @@ export function full(el, id) {
   const l = R.things.get(id); if (!l) load(id).then(() => { if (location.hash === `#friends/${id}`) app.render(true); }).catch((e) => app.toast(e.message));
   else if (l && !l.some((x) => x.k === 'who' && x.by === uid())) signIn(g).catch(() => {});
   const all = (l || []).filter((x) => x.k !== 'who'), n = all.filter((x) => x.k === 'fig').length;
-  el.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top"><div class="cover ${g.banner}"></div></div><div class="roomhead"><div><h1>${app.esc(g.name)}</h1><p class="soft small">${list(g.people.map(byName))}${g.invited.length ? `, ${g.invited.length} invited` : ''}</p></div>${faces(g.people)}</div>
+  el.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top"><div class="cover ${g.banner}"></div></div><div class="roomhead"><div><h1>${app.esc(g.name)}</h1><p class="soft small">${list(meFirst(g.people).map(byName))}${g.invited.length ? `, ${g.invited.length} invited` : ''}</p></div>${faces(g.people)}</div>
     <div class="row roomacts">${view.edit ? '<button type="button" class="btn" data-done>Done</button>' : '<button type="button" class="btn" data-addto>Add to it</button><button type="button" class="btn alt" data-arrange>Arrange</button>'}<button type="button" class="btn alt" data-rset>Settings</button></div>
     ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it to resize, tilt or remove it.</p>' : ''}
     <div class="room look ${g.look ? `look-${g.look}` : ''} ${view.edit ? 'editing' : ''}">${Array.from({ length: height(all) }, () => '<div class="board"></div>').join('')}${[...all].sort((a, b) => stands(b) - stands(a) || a.t - b.t).map((x) => `<button type="button" class="thing is-${x.k}" data-thing="${app.esc(x.id)}" aria-label="${label(x)}">${inner(x)}</button>`).join('')}${l && !all.length ? '<p class="empty">Nothing here yet.<br>Tap <b>Add to it</b> to put up the first figure.</p>' : ''}</div>

@@ -76,13 +76,13 @@ export function wire(root) {
     i.oninput = () => drafts.set(key, i.value); f.onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) go('say', i.value); };
     f.querySelector('[data-sticks]').onclick = () => { app.panel('Send a sticker', `<div class="stickers">${Object.entries(PACK).map(([k, n]) => `<button type="button" data-sendst="${k}" aria-label="${n}"><img src="img/stickers/${k}.svg" alt=""></button>`).join('')}</div>`); on(document.querySelector('#sheet'), '[data-sendst]', async (b, d) => { await go('stick', d.sendst); app.close(); }); };
   });
-  on(root, '[data-newphoto]', newPhoto); on(root, '[data-newpoll]', newPoll); on(root, '[data-shares]', shares);
+  on(root, '[data-newphoto]', () => newPhoto()); on(root, '[data-newpoll]', newPoll); on(root, '[data-shares]', shares);
 }
 const sheet = () => document.querySelector('#sheet'), fresh = (c) => `${c}-${crypto.randomUUID().slice(0, 12)}`, needOn = () => { if (sharing()) return false; app.toast('Turn on “My activity” in Edit profile first.'); return true; };
 const shelfIds = () => [...new Set([...app.items].sort((a, b) => b.added - a.added).map((i) => i.figId))].filter((id) => app.figOf.has(id));
-function newPhoto() {
+export function newPhoto(caption = '') {
   if (needOn()) return; let data = '';
-  app.panel('Share a photo', '<form id="pp" novalidate><div class="shotbox" id="prev" hidden></div><label class="btn alt wide" style="margin-bottom:12px"><span>Choose a photo</span><input class="sr" type="file" accept="image/*"></label><label>Caption<textarea name="x" rows="2" maxlength="200" placeholder="Look who I found!"></textarea></label><p class="soft small">All your friends can see it. Hidden details, like where it was taken, are removed.</p><p class="err" role="alert"></p><div class="save"><button class="btn wide">Share</button></div></form>');
+  app.panel('Share a photo', `<form id="pp" novalidate><div class="shotbox" id="prev" hidden></div><label class="btn alt wide" style="margin-bottom:12px"><span>Choose a photo</span><input class="sr" type="file" accept="image/*"></label><label>Caption<textarea name="x" rows="2" maxlength="200" placeholder="Look who I found!">${app.esc(caption)}</textarea></label><p class="soft small">All your friends can see it. Hidden details, like where it was taken, are removed.</p><p class="err" role="alert"></p><div class="save"><button class="btn wide">Share</button></div></form>`);
   const f = document.querySelector('#pp'), err = f.querySelector('.err');
   f.querySelector('[type=file]').onchange = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; try { data = await smaller(file); const p = f.querySelector('#prev'); p.hidden = false; p.innerHTML = `<img src="${data}" alt="Your photo">`; f.querySelector('label span').textContent = 'Choose another'; err.textContent = ''; } catch (x) { err.textContent = x.message; } };
   f.onsubmit = async (e) => { e.preventDefault(); if (!data) { err.textContent = 'Choose a photo first.'; return; } const b = f.querySelector('.save button'), id = fresh('p'); b.disabled = true; try { await savePhoto(id, data); await post({ id, k: 'photo', x: f.elements.x.value.trim() }); app.close(); app.toast('Shared'); app.render(true); } catch (x) { err.textContent = x.message; b.disabled = false; } };

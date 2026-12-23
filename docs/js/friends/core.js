@@ -87,6 +87,7 @@ export const reset = () => { turn++; ask++; for (const m of [S.feeds, S.inbox, S
 /* ---- small helpers for drawing ---- */
 export const first = (who) => { const p = app.people.get(who); return (p?.name || p?.handle || 'Someone').split(' ')[0]; };
 export const friendList = () => (app.friends || []).filter((l) => app.people.has(l.who));
+export const meFirst = (l) => (l.includes(uid()) ? [uid(), ...l.filter((u) => u !== uid())] : l);
 export const list = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 export function ago(t) { const m = Math.max(0, Date.now() - t) / 6e4; return m < 2 ? 'Just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : m < 2880 ? 'Yesterday' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
 export const mini = (id) => { const f = app.figOf.get(id); return `<button type="button" class="mini" data-fig="${id}" aria-label="${app.esc(f.name)}">${app.pic(f.img)}</button>`; };

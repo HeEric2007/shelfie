@@ -13,16 +13,19 @@ import * as gift from './gift.js';
 import * as unbox from './unbox.js';
 import * as feed from './feed.js';
 import * as talk from './talk.js';
+import * as swap from './swap.js';
 import { S, telling } from './core.js';
 
-const all = [birthday, taste, room, group, compare, note, trade, badge, gift, unbox, feed];
+const all = [birthday, taste, room, swap, group, compare, note, trade, badge, gift, unbox, feed];
 export const draw = (place, ...a) => all.map((f) => f[place]?.(...a) ?? '').join('');
 export const news = () => all.reduce((n, f) => n + (f.news?.() || 0), 0);
 export const groupPage = group.full;
-export const roomPage = room.full;
-export const watchRoom = room.watch;
-export const leaveRooms = room.leaveAll;
-export const reset = () => { for (const f of [room, feed, talk]) f.reset(); };
+// A shared shelf, or a gift swap when the address says so.
+const swapOf = (id) => id.startsWith('swap-') && id.slice(5);
+export const roomPage = (el, id) => (swapOf(id) ? swap.full(el, swapOf(id)) : room.full(el, id));
+export const watchRoom = (id) => (swapOf(id) ? swap.watch(swapOf(id)) : room.watch(id));
+export const leaveRooms = async () => { await room.leaveAll(); await swap.leaveAll(); };
+export const reset = () => { for (const f of [room, feed, talk, swap]) f.reset(); };
 export const feedPage = feed.full;
 export const feedNew = feed.unread;
 export const feedRead = feed.read;
@@ -30,7 +33,7 @@ export const watchFeed = feed.watch;
 export const gotWish = feed.gotWish;
 export const changed = feed.changed;
 export const talkTraces = talk.traces;
-export async function start() { await feed.start(); telling(feed.tell); }
+export async function start() { await feed.start(); await swap.start(); telling(feed.tell); }
 export const double = trade.double;
 export const wire = (root, p) => { for (const f of all) f.wire?.(root, p); };
 export const wireSheet = (root, i) => { for (const f of all) f.wireSheet?.(root, i); };

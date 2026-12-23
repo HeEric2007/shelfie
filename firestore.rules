@@ -169,6 +169,59 @@ service cloud.firestore {
       }
     }
 
+    // Gift swaps. Being asked shows the name, budget and date. Nobody is in until they say yes themselves.
+    match /swaps/{sid} {
+      function was() { return resource.data; }
+      function will() { return request.resource.data; }
+      function now() { return request.time.toMillis(); }
+      function changes(names) { return will().diff(was()).affectedKeys().hasOnly(names); }
+      function plan() { return short('name', 40) && will().name.size() > 0 && will().budget is int && will().budget >= 1 && will().budget <= 500 && will().when is int && will().when > 0; }
+      // Once names are drawn, the date can only move later, so nobody can bring the reveal forward.
+      function edits() { return was().by == me() && changes(['name', 'budget', 'when']) && plan() && (!was().drawn || will().when >= was().when && will().budget == was().budget); }
+      function invites() { return was().by == me() && !was().drawn && changes(['invited']) && will().invited.size() == was().invited.size() + 1 && will().invited.hasAll(was().invited)
+        && was().people.size() + will().invited.size() <= 8 && will().invited[will().invited.size() - 1] is string
+        && !(will().invited[will().invited.size() - 1] in was().people) && !(will().invited[will().invited.size() - 1] in was().invited) && friends(will().invited[will().invited.size() - 1]); }
+      function joins() { return me() in was().invited && changes(['people', 'invited']) && will().people == was().people.concat([me()]) && will().invited == was().invited.removeAll([me()]); }
+      function declines() { return me() in was().invited && changes(['invited']) && will().invited == was().invited.removeAll([me()]); }
+      // Everyone has to have answered. The database never shows the result to whoever starts the draw.
+      function draws() { return was().by == me() && !was().drawn && changes(['drawn', 'ready', 'round']) && will().drawn == true && will().ready == 0 && will().round == was().round + 1
+        && was().people.size() >= 2 && was().invited.size() == 0 && was().when > now(); }
+      // Someone dropping out before the day means names have to be drawn again.
+      function undone() { return will().drawn == false && will().ready == 0 || now() >= was().when && will().drawn == was().drawn && will().ready == was().ready; }
+      function leaves() { return me() in was().people && changes(['people', 'by', 'drawn', 'ready']) && undone() && will().people == was().people.removeAll([me()]) && will().people.size() > 0
+        && (was().by == me() ? will().by in will().people : will().by == was().by); }
+      function removes() { return was().by == me() && changes(['people', 'invited', 'drawn', 'ready']) && me() in will().people && was().people.hasAll(will().people) && was().invited.hasAll(will().invited)
+        && will().people.size() + will().invited.size() == was().people.size() + was().invited.size() - 1 && undone(); }
+      // The count of finished gifts only moves together with my own mark, so it stays right and says nothing about who.
+      function mark() { return /databases/$(database)/documents/swaps/$(sid)/drawn/$(request.auth.uid); }
+      function readies() { return me() in was().people && was().drawn && changes(['ready']) && getAfter(mark()).data.got != get(mark()).data.got && will().ready == was().ready + (getAfter(mark()).data.got ? 1 : -1); }
+      allow read: if member() && (me() in resource.data.people || me() in resource.data.invited);
+      allow create: if member() && sid.matches('^[a-z0-9]{12,24}$') && exactly(['name', 'budget', 'when', 'by', 'people', 'invited', 'made', 'drawn', 'ready', 'round']) && plan()
+        && will().by == me() && will().people == [me()] && will().invited == [] && will().made is int && will().drawn == false && will().ready == 0 && will().round == 0;
+      allow update: if member() && (edits() || invites() || joins() || declines() || draws() || leaves() || removes() || readies());
+      allow delete: if member() && was().by == me() || owner();
+
+      function swap() { return get(/databases/$(database)/documents/swaps/$(sid)).data; }
+      function after() { return getAfter(/databases/$(database)/documents/swaps/$(sid)).data; }
+      // What each person shares by joining: a name, a wishlist and what they already have.
+      match /cards/{uid} {
+        allow read: if member() && me() in swap().people;
+        allow create, update: if member() && me() == uid && me() in after().people && exactly(['name', 'avatar', 'wish', 'have']) && short('name', 30) && short('avatar', 130) && short('wish', 150000) && short('have', 150000);
+        allow delete: if member() && (me() == uid || swap().by == me()) || owner();
+      }
+      // Who gives to whom. Only the giver can open theirs, until the day itself.
+      // A new draw always has a new round number, so an old match can't be changed afterwards. One lookup each keeps a full swap within Firestore's limit.
+      match /drawn/{uid} {
+        allow read: if member() && me() in swap().people && (me() == uid || request.time.toMillis() >= swap().when);
+        allow create, update: if member() && exactly(['to', 'got', 'round']) && (
+          after().by == me() && after().drawn && uid in after().people && request.resource.data.to in after().people && request.resource.data.to != uid && request.resource.data.got == false
+            && request.resource.data.round == after().round && (resource == null || resource.data.round < after().round)
+          || me() == uid && resource != null && me() in swap().people && swap().drawn && after().drawn && request.resource.data.got is bool && request.resource.data.got != resource.data.got
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['got']) && after().ready == swap().ready + (request.resource.data.got ? 1 : -1));
+        allow delete: if member() && (me() == uid || swap().by == me()) || owner();
+      }
+    }
+
     // Each person can only reach their own shelf, and only save the kinds of data the app uses.
     // Anything not listed here is refused.
     match /users/{uid} {
