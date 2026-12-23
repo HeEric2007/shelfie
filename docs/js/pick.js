@@ -1,5 +1,6 @@
 // Shelfie's own dropdown. The real <select> stays in the page, out of sight, so forms read and save it as before.
 import { pop } from './pop.js';
+import { dressDay } from './calendar.js';
 const nameOf = (s) => s.getAttribute('aria-label') || [...(s.closest('label')?.childNodes || [])].filter((n) => n !== s && !n.matches?.('.drop')).map((n) => n.textContent).join(' ').trim();
 const valueSet = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
 
@@ -39,5 +40,5 @@ function open(s, b) {
   const now = all.find((x) => x.getAttribute('aria-selected') === 'true') || all[0]; now?.focus({ preventScroll: true }); if (now) m.scrollTop = now.offsetTop - m.clientHeight / 2 + now.offsetHeight / 2;
 }
 
-const all = () => { document.querySelectorAll('select:not([data-drop])').forEach(dress); };
+const all = () => { document.querySelectorAll('select:not([data-drop])').forEach(dress); document.querySelectorAll('input[data-date]:not([data-drop])').forEach(dressDay); };
 export const picks = () => { all(); new MutationObserver(all).observe(document.body, { childList: true, subtree: true }); };
