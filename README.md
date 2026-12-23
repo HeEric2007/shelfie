@@ -63,6 +63,12 @@ Open **Profile**, then **My room**. Pick a look to start from, then make it your
 
 It works without an account. With one, your room follows you to your other devices, and you can let friends visit.
 
+## Share a picture
+
+Open **Profile**, then **Share card**, or tap **Share this set as a picture** on a set you've started. Show your room, favorites, a set, your newest finds or any figures you pick. Then choose the size (story, post or square), background, layout, lettering and stickers, and tap **Share**.
+
+The picture is made on your phone. It never shows prices or notes, and your username is only on it if you turn that on.
+
 ## Your profile and friends
 
 **Profile** shows your picture, banner, bio, how many figures you have, and up to six favorites. All of it works without an account, but then it's saved on your phone and only you can see it. Friends need an account, and creating one takes an [access code](#make-an-account).

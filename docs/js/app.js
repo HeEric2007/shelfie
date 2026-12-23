@@ -10,6 +10,7 @@ import { ask } from './pop.js';
 import { pull } from './pull.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
+import * as sharing from './room/share.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
 
@@ -195,7 +196,7 @@ function setsPage() {
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
   view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
-  $('.shelf', view).insertAdjacentHTML('afterend', features.draw('set', s)); features.wire(view);
+  $('.shelf', view).insertAdjacentHTML('afterend', `${s.figs.some((f) => owned(f.id)) ? `<a class="btn alt wide" href="#share/set-${s.id}" style="margin-top:22px">Share this set as a picture</a>` : ''}${features.draw('set', s)}`); features.wire(view);
 }
 function wishlist() {
   const l = [...wish].filter((id) => figOf.has(id));
@@ -501,6 +502,7 @@ function profilePage() {
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><${account.available ? 'a href="#friends"' : 'div'}><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}${account.available ? ' <i aria-hidden="true">›</i>' : ''}</span></${account.available ? 'a' : 'div'}></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
     <a class="note group roomlink" href="#room"><img src="img/room/d9.svg" alt=""><span><b>My room</b><small>${myroom.about()}</small></span><i aria-hidden="true">›</i></a>
+    <a class="note group roomlink" href="#share"><img src="img/room/d24.svg" alt=""><span><b>Share card</b><small>Make a picture to post or send</small></span><i aria-hidden="true">›</i></a>
     <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
   wireFriends(); features.wire(view);
@@ -762,12 +764,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); } }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed', 'room'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); } }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed', 'room', 'share'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'settings', 'help']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'settings', 'help']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
