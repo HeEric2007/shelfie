@@ -62,8 +62,9 @@ function plot(points, label) {
   const xy = p.map((x) => [((Date.parse(x.d) - t0) / (t1 - t0)) * W, hi === lo ? H / 2 : H - 8 - ((x.v - lo) / (hi - lo)) * (H - 24)]);
   return `<figure class="plot" data-points="${esc(JSON.stringify(p))}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${label}: ${usd(p[0].v)} on ${p[0].d}, ${usd(p.at(-1).v)} on ${p.at(-1).d}">
   <line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+  <defs><linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series)" stop-opacity=".34"/><stop offset="1" stop-color="var(--series)" stop-opacity="0"/></linearGradient></defs><path class="wash" d="M0 ${H}L${xy.map((q) => q.map((n) => n.toFixed(1)).join(' ')).join('L')}L${W} ${H}Z" fill="url(#wash)"/>
   <polyline pathLength="1" points="${xy.map((q) => q.map((n) => n.toFixed(1)).join()).join(' ')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
-  <line class="hair" y1="0" y2="${H}" stroke="var(--soft)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><output hidden></output>
+  <line class="hair" y1="0" y2="${H}" stroke="var(--soft)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><i class="now" style="top:${xy.at(-1)[1].toFixed(1)}px"></i><output hidden></output>
   <figcaption class="small soft" style="display:flex;justify-content:space-between"><span>${shortDate(p[0].d, 1)}</span><span>${shortDate(p.at(-1).d)}</span></figcaption></figure>`;
 }
 function wirePlots(root) {
