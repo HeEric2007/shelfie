@@ -54,7 +54,7 @@ async function cut(buf) {
   }
   // The model sometimes sees coloured insides, like ears, as holes. Only white holes are real ones.
   const out = flood((i) => m[i] < 128, w, h), gap = new Uint8Array(w * h);
-  for (let s = 0; s < w * h; s++) { if (out[s] || gap[s] || !white(s) || m[s] > 200) continue; const part = [s]; gap[s] = 2; for (let n = 0; n < part.length; n++) { const i = part[n]; for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < w * h && !gap[j] && !out[j] && white(j) && m[j] <= 200) { gap[j] = 2; part.push(j); } } const seen = part.reduce((a, i) => a + m[i], 0) / part.length; for (const i of part) gap[i] = part.length > 20 && seen < 110 ? 1 : 3; }
+  for (let s = 0; s < w * h; s++) { if (out[s] || gap[s] || !white(s) || m[s] > 200) continue; const part = [s]; gap[s] = 2; for (let n = 0; n < part.length; n++) { const i = part[n]; for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < w * h && !gap[j] && !out[j] && white(j) && m[j] <= 200) { gap[j] = 2; part.push(j); } } const seen = part.reduce((a, i) => a + m[i], 0) / part.length, bare = part.filter((i) => Math.min(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]) > 253).length > part.length * 0.4; for (const i of part) gap[i] = part.length > 20 && seen < 110 && bare ? 1 : 3; } // white ears are a little shaded, the backdrop is not
   const edge = (i) => { const x = i % w, y = (i / w) | 0; for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const X = x + p, Y = y + q; if (X < 0 || Y < 0 || X >= w || Y >= h || out[Y * w + X] || gap[Y * w + X] === 1) return true; } return false; };
   for (let i = 0; i < w * h; i++) {
     const a = out[i] ? (m[i] < 40 ? 0 : m[i]) : edge(i) ? m[i] : 255, was = d[i * 4 + 3], k = Math.min(a, was) / 255;
@@ -64,13 +64,30 @@ async function cut(buf) {
   }
   return sharp(d, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
 }
+/* ---- sharpening ----
+   Some pictures only exist very small. Swin2SR (Apache 2.0) redraws them four times larger with clean edges. Also only used here.
+   Results are kept next to the models, since each one takes a few seconds. */
+const SHARP = 'node_modules/.cache/swin2sr-realworld-x4.onnx'; let big;
+async function sharper(buf, id) {
+  const kept = `node_modules/.cache/sharp/${id}.png`; if (await exists(kept)) return readFile(kept);
+  if (!big) {
+    if (!await exists(SHARP)) { console.log('Downloading the sharpening model (50 MB, once)'); await mkdir('node_modules/.cache', { recursive: true }); await writeFile(SHARP, await download('https://huggingface.co/Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr/resolve/main/onnx/model.onnx', 3, 600000)); }
+    big = ort.InferenceSession.create(SHARP, { intraOpNumThreads: 4 });
+  }
+  const session = await big, { data: d, info: { width: w, height: h } } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), W = Math.ceil(w / 8) * 8, H = Math.ceil(h / 8) * 8;
+  // See-through pixels borrow the nearest colour towards the middle, so the edge does not get a dark or pale rim.
+  const x = new Float32Array(3 * W * H); for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) { let px = Math.min(w - 1, X), py = Math.min(h - 1, Y); for (let n = 0; n < 400 && d[(Math.round(py) * w + Math.round(px)) * 4 + 3] < 250; n++) { const l = Math.hypot(w / 2 - px, h / 2 - py) || 1; if (l < 2) break; px += (w / 2 - px) / l; py += (h / 2 - py) / l; } for (let c = 0; c < 3; c++) x[(c * H + Y) * W + X] = d[(Math.round(py) * w + Math.round(px)) * 4 + c] / 255; }
+  const o = (await session.run({ [session.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, H, W]) }))[session.outputNames[0]].data, a = await sharp(Buffer.from(Uint8Array.from({ length: w * h }, (_, i) => d[i * 4 + 3])), { raw: { width: w, height: h, channels: 1 } }).resize(w * 4, h * 4, { fit: 'fill' }).extractChannel(0).raw().toBuffer(), out = Buffer.alloc(w * h * 64);
+  for (let Y = 0; Y < h * 4; Y++) for (let X = 0; X < w * 4; X++) { const i = (Y * w * 4 + X) * 4; for (let c = 0; c < 3; c++) out[i + c] = Math.max(0, Math.min(255, Math.round(o[(c * H * 4 + Y) * W * 4 + X] * 255))); out[i + 3] = a[Y * w * 4 + X]; }
+  await mkdir('node_modules/.cache/sharp', { recursive: true }); const png = await sharp(out, { raw: { width: w * 4, height: h * 4, channels: 4 } }).png().toBuffer(); await writeFile(kept, png); return png;
+}
 const pool = async (list, n, f) => { const q = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await f(q.shift()); })); };
 
 /* ---- same size, same place ----
-   Every figure goes on a 360x480 canvas with its feet at the bottom and its eyes EYE above them, so shelves line up
+   Every figure goes on a 480x640 canvas with its feet at the bottom and its eyes EYE above them, so shelves line up
    and a profile picture is the same crop for everyone. tools/faces.json says where the eyes are in each picture.
    New figures are measured here and added to it. */
-const CW = 360, CH = 480, EYE = 258, APART = EYE / 5.31; // on a standing figure the eyes are 5.31 eye-distances above the feet
+const CW = 480, CH = 640, EYE = 344, APART = EYE / 5.31; // on a standing figure the eyes are 5.31 eye-distances above the feet
 const faces = JSON.parse(await readFile('tools/faces.json', 'utf8'));
 const trimmed = async (buf) => sharp(await sharp(buf).ensureAlpha().png().toBuffer()).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 30 }).raw().toBuffer({ resolveWithObject: true });
 // Two dark ovals side by side with skin around them.
@@ -102,7 +119,7 @@ const near = (v) => Math.round(v * 1000) / 1000;
 const PEEK = { 'sa-hippers-2021': 1.15, 'sa-hippers-dreaming-series-2022': 1.42, 'sa-hippers-harvest-series-2022': 1.42, 'sa-hippers-cherry-blossom-series': 1.25 };
 async function peek(f, src, file) {
   const wide = (await sharp(src).metadata()).width, u = wide / 300, cut0 = Math.round(95 * u);
-  const { data: d, info: { width: w, height: h } } = await sharp(await sharp(src).flatten({ background: '#fff' }).extract({ left: cut0, top: 0, width: wide - cut0, height: Math.round(222 * u) }).png().toBuffer()).resize({ width: 820, kernel: 'lanczos3' }).sharpen({ sigma: 1.6, m1: 0.6, m2: 1.6 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data: d, info: { width: w, height: h } } = await sharp(await sharp(src).flatten({ background: '#fff' }).extract({ left: cut0, top: 0, width: wide - cut0, height: Math.round(222 * u) }).png().toBuffer().then((b) => sharper(b, f.id))).resize({ width: 820, kernel: 'lanczos3' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const low = (x, y) => { const i = (Math.round(y) * w + Math.round(x)) * 3; return i < 0 || i + 2 >= d.length || x < 0 || x >= w ? 255 : Math.min(d[i], d[i + 1], d[i + 2]); };
   // The ring: the circle whose line is coloured while both sides of it are white.
   let ring = null; const turns = Array.from({ length: 72 }, (_, i) => [Math.cos(i * Math.PI / 36), Math.sin(i * Math.PI / 36)]);
@@ -140,7 +157,7 @@ async function peek(f, src, file) {
   const seen = new Int32Array(W * H); let best = 0, most = 0, n = 0;
   for (let q = 0; q < W * H; q++) { if (seen[q] || p[q * 4 + 3] < 60) continue; const part = [q]; seen[q] = ++n; for (let k = 0; k < part.length; k++) { const i = part[k], x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * H && !seen[j] && p[j * 4 + 3] >= 60) { seen[j] = n; part.push(j); } } if (part.length > most) { most = part.length; best = n; } }
   let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let i = 0; i < W * H; i++) { if (seen[i] !== best) { p[i * 4 + 3] = 0; continue; } const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const k = Math.min((PEEK[f.id.split('--')[0]] * 360) / 820, CW / (x1 - x0 + 1), CH / (y1 - y0 + 1)), bw = Math.round((x1 - x0 + 1) * k), bh = Math.round((y1 - y0 + 1) * k), left = Math.max(0, Math.min(CW - bw, Math.round(CW / 2 - (cx - x0) * k)));
+  const k = Math.min((PEEK[f.id.split('--')[0]] * CW) / 820, CW / (x1 - x0 + 1), CH / (y1 - y0 + 1)), bw = Math.round((x1 - x0 + 1) * k), bh = Math.round((y1 - y0 + 1) * k), left = Math.max(0, Math.min(CW - bw, Math.round(CW / 2 - (cx - x0) * k)));
   await save([{ input: await sharp(await sharp(p, { raw: { width: W, height: H, channels: 4 } }).extract({ left: x0, top: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 }).png().toBuffer()).resize(bw, bh).png().toBuffer(), left, top: CH - bh }], file);
   if (process.env.DEBUG) console.log(f.id, ring.map(Math.round).join(), 'edge', edge, tops.length, bw, bh, left);
   f.face = [near((left + (cx - x0) * k) / CW), 0.775, 0.6]; return true;
@@ -148,15 +165,19 @@ async function peek(f, src, file) {
 // Some links point at a half-size copy. The full one sits next to it.
 const fullSize = (url) => url.replace(/\/cache\/(\d+\/\d+\/[^/]+)\/\d+(\.\w+)$/, '/$1$2');
 async function place(f, brand, file) {
-  const src = await download(PEEK[f.id.split('--')[0]] ? fullSize(f.img) : f.img);
+  const src = await download(fullSize(f.img));
   if (brand === 'smiski') { // a round badge, already the same shape for all of them
-    const { data, info: { width: w, height: h } } = await trimmed(src), full = data.reduce((n, v, i) => n + (i % 4 === 3 && v > 128 ? 1 : 0), 0) / (w * h), k = Math.min(340 / w, 340 / h), b = await sharp(data, { raw: { width: w, height: h, channels: 4 } }).resize(Math.round(w * k), Math.round(h * k)).png().toBuffer();
+    const { data, info: { width: w, height: h } } = await trimmed((await sharp(src).metadata()).width < 340 ? await sharper(src, f.id) : src);
+    if ([0, w - 1, (h - 1) * w, h * w - 1].every((q) => data[q * 4 + 3] > 250 && Math.min(data[q * 4], data[q * 4 + 1], data[q * 4 + 2]) > 245)) { // one picture comes with white corners
+      const out = flood((q) => Math.min(data[q * 4], data[q * 4 + 1], data[q * 4 + 2]) > 235, w, h); for (let q = 0; q < w * h; q++) if (out[q]) data[q * 4 + 3] = 0;
+    }
+    const full = data.reduce((n, v, i) => n + (i % 4 === 3 && v > 128 ? 1 : 0), 0) / (w * h), k = Math.min(453 / w, 453 / h), b = await sharp(data, { raw: { width: w, height: h, channels: 4 } }).resize(Math.round(w * k), Math.round(h * k)).png().toBuffer();
     await save([{ input: b, left: Math.round((CW - w * k) / 2), top: CH - Math.round(h * k) }], file); f.face = [0.5, near(1 - (h * k) / 2 / CH), near((full > 0.65 ? Math.min(w, h) : Math.max(w, h) * 1.1) * k / CW)]; return true;
   }
   if (PEEK[f.id.split('--')[0]]) return peek(f, src, file);
   const { data: d, info: { width: w, height: h } } = await trimmed(await cut(src));
   const eyes = findEyes(d, w, h) || faces[f.id]?.eyes, at = faces[f.id] = { eyes }, whole = () => sharp(d, { raw: { width: w, height: h, channels: 4 } });
-  let k = Math.min(300 / w, 400 / h), cx = w / 2, eye = null; // not measured: just fits
+  let k = Math.min(400 / w, 533 / h), cx = w / 2, eye = null; // not measured: just fits
   if (at.eyes) {
     const [ax, ay, bx, by] = [at.eyes[0] * w, at.eyes[1] * h, at.eyes[2] * w, at.eyes[3] * h], apart = Math.hypot(bx - ax, by - ay), feet = h - (ay + by) / 2, stands = feet / apart > 4.5 && feet / apart < 6.4;
     eye = [(ax + bx) / 2, (ay + by) / 2, stands ? feet / 5.31 : apart]; k = stands ? EYE / feet : APART / apart; cx = stands ? eye[0] : w / 2;
@@ -169,7 +190,7 @@ async function place(f, brand, file) {
 await mkdir('docs/img/figs', { recursive: true }); await mkdir('docs/img/sets', { recursive: true });
 const figs = catalog.series.flatMap((s) => s.figs.filter((f) => f.img).map((f) => [f, s.brand])), before = new Map(JSON.parse(await readFile('tools/placed.json', 'utf8').catch(() => '[]'))); let made = 0; const odd = [];
 await pool(figs.filter(([f]) => !process.env.ONLY || new RegExp(process.env.ONLY).test(f.id)), 1, async ([f, brand]) => {
-  const file = `docs/img/figs/${f.id}.webp`; delete f.cut; delete f.plain; if (PEEK[f.id.split('--')[0]]) f.v = 2; // phones keep pictures, so a redone one needs a new address
+  const file = `docs/img/figs/${f.id}.webp`; delete f.cut; delete f.plain; f.v = 3; // phones keep pictures, so a redone one needs a new address
   if (before.has(f.id) && !process.env.ONLY && await exists(file)) { f.face = before.get(f.id); return; }
   if (!await place(f, brand, file)) odd.push(f.id); made++;
 });
@@ -178,7 +199,7 @@ await writeFile('tools/placed.json', JSON.stringify(figs.map(([f]) => [f.id, f.f
 const W = 480, H = 270, SM = 'https://smiski.com/e/products/'; let art = null, sets = 0;
 const figure = async (f) => sharp(await sharp(await readFile(`docs/img/figs/${f.id}.webp`)).png().toBuffer()).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 1 }).png().toBuffer();
 for (const s of catalog.series) {
-  const file = `docs/img/sets/${s.id}.webp`; if (await exists(file)) { s.pic = PEEK[s.id] ? 2 : 1; continue; }
+  const file = `docs/img/sets/${s.id}.webp`; if (await exists(file)) { s.pic = PEEK[s.id] ? 3 : 1; continue; }
   if (s.brand === 'smiski') {
     // The product page links each set's page around its artwork.
     art ??= [...(await download(SM)).toString().matchAll(/<a[^>]+href="([^"]+)"[^>]*>\s*(?:<[^a][^>]*>\s*)*<img[^>]+src="([^"]+)"/g)].map((m) => [m[1].replace(/\/$/, ''), new URL(m[2], SM).href]);
@@ -192,7 +213,7 @@ for (const s of catalog.series) {
     const place = parts.map((input, i) => { const left = x; x += sizes[i].width + gap; return { input, left: Math.max(0, left), top: H - 8 - sizes[i].height }; });
     await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(place).webp({ quality: 84, alphaQuality: 90 }).toFile(file);
   }
-  s.pic = PEEK[s.id] ? 2 : 1; sets++;
+  s.pic = PEEK[s.id] ? 3 : 1; sets++;
 }
 await writeFile('docs/data/catalog.json', JSON.stringify(catalog));
 console.log(`${made} figures placed, ${sets} set pictures made. ${odd.length ? `No face found, look at: ${odd.join(', ')}` : ''}`);

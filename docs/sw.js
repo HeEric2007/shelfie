@@ -24,9 +24,10 @@ self.addEventListener('install', (e) => e.waitUntil(install().then(() => self.sk
 // Other sites on the same github.io address share this storage, so only Shelfie's own old copies are cleared.
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => /^(pages|scanner)-(v\d+|local|[0-9a-f]{12})$/.test(x) && x !== PAGES && x !== BIG).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 
+// A redone picture has a new ?number, and takes the place of the old one.
 const keep = async (e, name, opts) => {
   const r = await fetch(e.request, opts);
-  if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(name).then((c) => c.put(e.request, copy)).catch(() => {})); }
+  if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(name).then(async (c) => { if (name === BIG) await c.delete(e.request, { ignoreSearch: true }); return c.put(e.request, copy); }).catch(() => {})); }
   return r;
 };
 async function answer(e, u) {
