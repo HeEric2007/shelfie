@@ -497,6 +497,8 @@ function watchFriends() {
   const [tab, id] = location.hash.slice(1).split('/'); ticks++; if (document.hidden) return;
   if (tab === 'feed') { if (canSocial() && friends) { features.watchFeed().catch(() => {}); if (ticks % 3 === 0) runSocial(); } } else if (tab === 'friend') checkFriend(id).catch(() => {}); else if (tab === 'friends' && id && id !== 'group' && canSocial()) features.watchRoom(id).catch(() => {}); else if (tab === 'friends' && canSocial() && ticks % 3 === 0) runSocial();
 }
+// The creator's name, wherever it shows.
+const named = (uid, html) => (social.isCreator(uid) ? `<span class="maker">${html}</span>` : html), badge = (uid) => (social.isCreator(uid) ? '<span class="madeit">Creator</span>' : '');
 async function loadFriends() {
   const l = await social.links();
   await Promise.all(l.filter((x) => x.ok || !x.mine).map(async (x) => { const p = await person(x.who).catch(() => null); if (p) people.set(x.who, p); else people.delete(x.who); }));
@@ -521,7 +523,7 @@ function shareArt() {
 }
 function profilePage() {
   const mine = favs(), got = have(), done = catalog.filter((s) => isDone(s, owned)).length, on = canSocial();
-  view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${esc(prof.name || 'My profile')}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Saved on this phone only'}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
+  view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${named(account.user()?.uid, esc(prof.name || 'My profile'))}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Saved on this phone only'}${badge(account.user()?.uid)}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><${account.available ? 'a href="#friends"' : 'div'}><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}${account.available ? ' <i aria-hidden="true">›</i>' : ''}</span></${account.available ? 'a' : 'div'}></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
     <div class="doors"><a class="roomlink" href="#room"><span class="view" aria-hidden="true">${myroom.look()}</span><b>My room</b><small>${myroom.about()}</small></a><a href="#share"><span class="view cards" aria-hidden="true">${shareArt()}</span><b>Share card</b><small>Make a picture to post or send</small></a></div>
@@ -532,7 +534,7 @@ function profilePage() {
 }
 function friendsPage() {
   if (!account.available) return profilePage();
-  const row = (x, right) => { const p = people.get(x.who); return `<li>${face(p || {})}<span><b>${esc(p?.name || (x.to && x.mine ? `@${x.to}` : 'Someone'))}</b><small>${p ? `${p.handle ? `@${esc(p.handle)}` : ''}${x.ok ? `, ${p.count} figure${p.count === 1 ? '' : 's'}` : ''}` : x.mine ? 'Waiting for them to say yes' : 'Profile not available'}</small></span>${right}</li>`; };
+  const row = (x, right) => { const p = people.get(x.who); return `<li>${face(p || {})}<span><b>${named(x.who, esc(p?.name || (x.to && x.mine ? `@${x.to}` : 'Someone')))}${badge(x.who)}</b><small>${p ? `${p.handle ? `@${esc(p.handle)}` : ''}${x.ok ? `, ${p.count} figure${p.count === 1 ? '' : 's'}` : ''}` : x.mine ? 'Waiting for them to say yes' : 'Profile not available'}</small></span>${right}</li>`; };
   const inbox = asks.filter((x) => !x.mine), out = asks.filter((x) => x.mine), on = canSocial();
   view.innerHTML = tabsFor('friends') + (on ? `<div class="note"><h2 style="margin-top:0">Friends</h2>
       ${inbox.length ? `<ul class="codes ppl">${inbox.map((x) => row(x, `<button class="btn" data-yes="${esc(x.id)}">Accept</button><button class="btn alt" data-no="${esc(x.id)}">Ignore</button>`)).join('')}</ul>` : ''}
@@ -569,7 +571,7 @@ function friendPage(uid) {
   // Always the official pictures here: your own photo would be of your figure, not theirs.
   const card = friendCard;
   const part = (title, l2, note, look = '') => `<h2>${title}</h2>${note ? `<p class="soft small">${note}</p>` : ''}<div class="shelf ${look}">${l2.map(card).join('')}${gaps(l2.length)}</div>`, first = esc(p.name.split(' ')[0]);
-  view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${esc(p.name)}</h1><p class="soft">@${esc(p.handle)}${p.bday ? `, birthday ${shortDate(`2024-${p.bday}`)}` : ''}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+  view.innerHTML = `<a class="back" href="#friends">‹ Friends</a><div class="top">${cover(p)}</div><div class="me">${face(p, 'big')}<div><h1>${named(uid, esc(p.name))}</h1><p class="soft">@${esc(p.handle)}${p.bday ? `, birthday ${shortDate(`2024-${p.bday}`)}` : ''}${badge(uid)}</p></div></div>${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
     <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
     <div class="row acts">${features.draw('act', p)}</div>
     ${known(p.favs).length ? `<h2>Favorites</h2><div class="shelf ${themed(p)}" id="theirfavs">${standing.map((id) => (id ? card(id) : '<span class="gap" aria-hidden="true"></span>')).join('')}${gaps(standing.length)}</div>` : '<p class="soft">No favorites picked yet.</p>'}
@@ -660,7 +662,7 @@ function editProfile(note = '') {
 
 // What the friend features may use from here.
 const setOf = new Map();
-Object.assign(fr.app, { figOf, seriesOf, people, esc, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */

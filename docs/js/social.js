@@ -1,6 +1,7 @@
 // Profiles and friends. Friends see a name, favorites and (if allowed) which figures someone has or wants.
 // Prices, notes and photos are never part of a profile. The database rules decide who can read what.
 import { store, doc, DOCS, read, user } from './sync.js';
+import config from './account-config.js';
 import { cleanPics, fromSpots, isBday, isAvatar, isBanner, isTheme, layOut, spotText } from './db.js';
 
 export const FAVS = 6;
@@ -68,4 +69,7 @@ export async function ask(handle, known) {
   return 'Request sent';
 }
 export const accept = (l) => commit([put(`links/${l.id}`, { ok: true }, { updateMask: { fieldPaths: ['ok'] }, currentDocument: { exists: true } })]);
+// The creator is known by account id, so nobody gets the color by picking the same name.
+export const creator = config.creator?.uid && okHandle(config.creator.handle) ? config.creator : null;
+export const isCreator = (uid) => !!creator && uid === creator.uid;
 export const unlink = (l, more = []) => commit([...more, `links/${l.id}`].map((p) => ({ delete: doc(p) })));
