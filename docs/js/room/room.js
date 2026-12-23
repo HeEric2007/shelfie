@@ -16,7 +16,9 @@ export async function load() { M.r ??= cleanRoom(await db.getKV('room', null)); 
 
 /* ---- keeping it ---- */
 let timer = null;
-async function keep() { M.r.updated = Date.now(); await db.setKV('room', M.r); clearTimeout(timer); timer = setTimeout(() => sync(true).catch(() => {}), 4000); }
+// With no signal it tries again by itself, waiting longer each time.
+const later = (ms, next = 2e4) => { clearTimeout(timer); timer = setTimeout(() => sync(true).catch(() => later(next, Math.min(next * 2, 6e5))), ms); };
+async function keep() { M.r.updated = Date.now(); await db.setKV('room', M.r); later(4000); }
 // The newest version wins, whichever device it came from.
 export async function sync(now) {
   if (!member() || !M.here || !now && Date.now() - M.at < 3e5 || view.edit && !now) return; await load();

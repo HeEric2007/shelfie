@@ -74,7 +74,7 @@ export async function send(to, change) {
 export async function traces(who) {
   const me = uid(), out = [];
   if (S.sent.has(who)) out.push(`mail/${who}_${me}`); if (S.inbox.has(who)) out.push(`mail/${me}_${who}`);
-  const c = await claims(who).catch(() => new Map()); for (const [fig, by] of c) if (by === me) out.push(`gifts/${who}/claims/${fig}`);
+  const c = await claims(who).catch((e) => { if (e.status === 403) return new Map(); throw e; }); for (const [fig, by] of c) if (by === me) out.push(`gifts/${who}/claims/${fig}`);
   return out;
 }
 let ask = 0;
