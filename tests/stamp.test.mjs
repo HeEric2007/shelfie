@@ -20,3 +20,15 @@ test('any change makes a new version, and no change keeps it', () => {
     writeFileSync(join(dir, 'app.css'), 'body{}'); assert.notEqual(run(), a);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+// Safari can keep using an old script after an update, unless its address changed.
+test('when published, every script is asked for by version', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'stamp-'));
+  try {
+    cpSync('docs', dir, { recursive: true, filter: (f) => !/\/img(\/|$)|\.(onnx|wasm)$/.test(f) }); execFileSync('node', ['tools/stamp.mjs', dir]);
+    const own = list(readFileSync('docs/sw.js', 'utf8')).filter((f) => /\.js$/.test(f)); let n = 0;
+    for (const f of ['index.html', ...own.filter((x) => /^js\//.test(x))]) for (const [, to, tag] of readFileSync(join(dir, f), 'utf8').matchAll(/(?:\bfrom |\bimport\(|\bnew URL\(|\b(?:src|href)=)['"]([\w./-]+\.js)(\?[0-9a-f]{12})?['"]/g)) {
+      if (!own.includes(new URL(to, `http://x/${f}`).pathname.slice(1))) continue; n += 1; assert.ok(tag, `${f} asks for ${to} without a version`);
+    }
+    assert.ok(n > 100);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
