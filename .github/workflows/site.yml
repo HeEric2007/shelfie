@@ -5,7 +5,8 @@ on:
     branches: [main]
   schedule:
     # Every six hours. eBay asks for recent data, and four runs stay under its daily limit.
-    - cron: '23 3,9,15,21 * * *'
+    # GitHub often starts these late or skips one, so it looks every hour. New prices are only fetched every 6 hours.
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -19,12 +20,34 @@ permissions:
   id-token: write
   actions: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+    steps:
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+          LIVE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/prices.json
+        run: |
+          go=yes
+          if [ "$EVENT" = schedule ]; then
+            at=$(curl -fsSL --max-time 20 "$LIVE_URL?t=$(date +%s)" | jq -r '.updated // empty' || true)
+            if [ -n "$at" ]; then
+              age=$(( $(date +%s) - $(date -d "$at" +%s) )); echo "Prices are $(( age / 60 )) minutes old."
+              if [ "$age" -lt 20700 ]; then go=no; fi
+            elif [ $(( 10#$(date -u +%H) % 6 )) -ne 3 ]; then go=no; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
   publish:
+    needs: due
+    if: needs.due.outputs.go == 'yes'
+    concurrency:
+      group: ${{ needs.due.outputs.go == 'yes' && 'pages' || format('skip-{0}', github.run_id) }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
