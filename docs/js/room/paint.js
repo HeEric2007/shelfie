@@ -7,16 +7,16 @@ export const FONTS = { round: ['Rounded', "ui-rounded,'SF Pro Rounded',Nunito,'A
 const GHOST = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="240" viewBox="-16.500 -30 91 122"><g fill="#8a8f9c"><circle cx="29" cy="25" r="23"/><path d="M10 92c-4-28 4-46 19-46s23 18 19 46z"/></g></svg>');
 const loaded = new Map();
 export const load = (src) => { if (!loaded.has(src)) loaded.set(src, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { loaded.delete(src); ok(null); }; i.src = src; })); return loaded.get(src); };
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
-function tile(g, i, x, y, w, h, size) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const th = (size * i.naturalHeight) / i.naturalWidth; for (let b = y; b < y + h; b += th) for (let a = x; a < x + w; a += size) g.drawImage(i, a, b, size + 0.8, th + 0.8); g.restore(); }
+export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
+export function tile(g, i, x, y, w, h, size) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const th = (size * i.naturalHeight) / i.naturalWidth; for (let b = y; b < y + h; b += th) for (let a = x; a < x + w; a += size) g.drawImage(i, a, b, size + 0.8, th + 0.8); g.restore(); }
 export function cover(g, i, x, y, w, h) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), a = w / k, b = h / k; g.drawImage(i, (i.naturalWidth - a) / 2, (i.naturalHeight - b) / 2, a, b, x, y, w, h); }
 const fit = (g, i, x, y, w, h, low) => { const k = Math.min(w / i.naturalWidth, h / i.naturalHeight), a = i.naturalWidth * k, b = i.naturalHeight * k; g.drawImage(i, x + (w - a) / 2, low ? y + h - b : y + (h - b) / 2, a, b); };
-const round = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+export const round = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 // Some official pictures come on a round backdrop, which would make a plain disc instead of a shadow.
 function disc(c) { const g = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height, d = g.getImageData(0, 0, w, h).data, on = (x, y) => d[(Math.round(y) * w + Math.round(x)) * 4 + 3] > 128; let a = w, b = 0, t = h, e = 0; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (on(x, y)) { a = Math.min(a, x); b = Math.max(b, x); t = Math.min(t, y); e = Math.max(e, y); } const X = (a + b) / 2, Y = (t + e) / 2, q = ((b - a) / 2) * 0.66; return Math.abs((b - a) / (e - t) - 1) < 0.08 && [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => on(X + i * q, Y + j * q)); }
 export const font = (key, px) => `${FONTS[key][2]} ${px}px ${FONTS[key][1]}`;
 // Breaks text over lines, and long words where they must.
-function wrap(g, text, width) {
+export function wrap(g, text, width) {
   const out = []; let line = '';
   for (let w of text.split(' ')) { if (g.measureText(line ? `${line} ${w}` : w).width <= width) { line = line ? `${line} ${w}` : w; continue; } if (line) out.push(line); line = ''; while (g.measureText(w).width > width && w.length > 1) { let n = w.length - 1; while (n > 1 && g.measureText(w.slice(0, n)).width > width) n--; out.push(w.slice(0, n)); w = w.slice(n); } line = w; }
   return line ? [...out, line] : out;

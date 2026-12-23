@@ -252,7 +252,7 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><label>Date acquired<input name="date" type="hidden" data-date value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<a class="btn alt wide" href="#booth/${fig.id}" style="margin-bottom:10px">Take a photo with it</a>` : ''}${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
   wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i);
   sheet.classList.remove('out');
   sheet.style.transform = '';
@@ -527,12 +527,19 @@ function shareArt() {
   const mine = [...favs(), ...items.map((i) => i.figId)].filter((id, i, l) => figOf.get(id)?.img && l.indexOf(id) === i).slice(0, 3), l = mine.length === 3 ? mine : catalog.filter((s) => s.brand === ui.cat).slice(0, 3).map((s) => s.figs[0].id);
   return l.map((id) => `<i>${pic(figOf.get(id).img)}</i>`).join('');
 }
+// The photo booth is only loaded when someone opens it.
+let booth = null;
+const boothArt = () => { const l = [...new Set([...favs(), ...items.map((i) => i.figId)])].filter((id) => figOf.get(id)?.img); return `<span class="ministrip">${[1, 7, 2].map((n, i) => `<i>${l[i] ? pic(fr.app.art(l[i])) : `<img src="img/stickers/s${n}.svg" alt="">`}</i>`).join('')}</span>`; };
+function openBooth(id) {
+  if (booth) return booth.page(view, id);
+  view.innerHTML = '<p>Loading…</p>'; import('./room/booth.js').then((m) => { booth = m; if (location.hash.startsWith('#booth')) render(true); }, () => { view.innerHTML = '<a class="back" href="#profile">‹ Profile</a><h1>Photo booth</h1><p class="soft">It could not be loaded. Check your connection, then try again.</p>'; });
+}
 function profilePage() {
   const mine = favs(), got = have(), done = catalog.filter((s) => isDone(s, owned)).length, on = canSocial();
   view.innerHTML = `${account.available ? tabsFor('profile') : ''}<div class="top">${cover(me())}<a class="gear" href="#settings" aria-label="Settings">${GEAR}</a></div><div class="me">${face(me(), 'big')}<div><h1>${named(account.user()?.uid, esc(prof.name || 'My profile'))}</h1><p class="soft">${on ? `@${esc(prof.handle)}` : 'Saved on this phone only'}${badge(account.user()?.uid)}</p></div></div>${prof.bio ? `<p class="bio">${esc(prof.bio)}</p>` : ''}
     <div class="tiles"><div><b>${got.count}</b><span>Figure${got.count === 1 ? '' : 's'}</span></div><div><b>${done}</b><span>Full set${done === 1 ? '' : 's'}</span></div><${account.available ? 'a href="#friends"' : 'div'}><b>${on ? friends?.length ?? '…' : 0}</b><span>Friend${friends?.length === 1 ? '' : 's'}${account.available ? ' <i aria-hidden="true">›</i>' : ''}</span></${account.available ? 'a' : 'div'}></div>
     <button class="btn alt wide" style="background:var(--card)" data-edit>Edit profile</button>
-    <div class="doors"><a class="roomlink" href="#room"><span class="view" aria-hidden="true">${myroom.look()}</span><b>My room</b><small>${myroom.about()}</small></a><a href="#share"><span class="view cards" aria-hidden="true">${shareArt()}</span><b>Share card</b><small>Make a picture to post or send</small></a></div>
+    <div class="doors"><a class="roomlink" href="#room"><span class="view" aria-hidden="true">${myroom.look()}</span><b>My room</b><small>${myroom.about()}</small></a><a href="#share"><span class="view cards" aria-hidden="true">${shareArt()}</span><b>Share card</b><small>Make a picture to post or send</small></a><a class="long" href="#booth"><span class="view" aria-hidden="true">${boothArt()}</span><span><b>Photo booth</b><small>Take a photo with your figures in it, or a strip of four with friends</small></span></a></div>
     <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
     ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
   wireFriends(); features.wire(view);
@@ -668,7 +675,9 @@ function editProfile(note = '') {
 
 // What the friend features may use from here.
 const setOf = new Map();
-Object.assign(fr.app, { figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+// Standing on its own, without the colored circle some official pictures come on.
+const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
+Object.assign(fr.app, { art, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
@@ -714,7 +723,7 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!await ask('Sign out?', account.user().member === false ? 'Your collection stays on this phone.' : 'Your collection stays in your account and is removed from this device.', 'Sign out')) return;
-    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
@@ -730,7 +739,7 @@ function eraseAccount() {
       more.push(`feeds/${account.user().uid}`, `rooms/${account.user().uid}`, ...[...wish].map((id) => `gifts/${account.user().uid}/claims/${id}`));
       if (prof.handle) await features.leaveRooms();
       await account.remove(f.elements.password.value, prof.handle, [...new Set(more)]);
-      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); nudged = false; syncError = ''; showSync(); dot(); close(); toast('Account deleted'); settings();
+      prof = { ...prof, handle: '' }; await db.setKV('profile', prof); await db.setKV('picsSent', 0); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); close(); toast('Account deleted'); settings();
     } catch (err) { if (!f.isConnected) return; b.disabled = false; b.textContent = 'Permanently delete account'; say(err.message); }
   };
 }
@@ -795,12 +804,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); } }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed', 'room', 'share'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign();
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'settings', 'help']; let at = 0;
+const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;

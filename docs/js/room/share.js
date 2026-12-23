@@ -7,6 +7,7 @@ import { pickSet } from '../friends/pickset.js';
 import { SHELVES, WALLS, img } from './look.js';
 import { mine, load as loadRoom } from './room.js';
 import { COLORS, FONTS, SIZES, card, room, stick } from './paint.js';
+import { canShare, keep, send } from './send.js';
 
 const LAYOUTS = { shelf: 'Shelf', cards: 'Cards', cut: 'Stickers' }, FRAMES = { '': 'None', white: 'Border', polaroid: 'Polaroid' }, INKS = { '': 'Auto', '#ffffff': 'White', '#3a2430': 'Dark', '#c4284f': 'Cherry', '#e8638c': 'Pink', '#2f7d4a': 'Green', '#2f6fb8': 'Blue', '#8a5bd1': 'Purple', '#e0912f': 'Amber' };
 const PLAIN = { size: 'story', back: 'c1', layout: 'shelf', shelf: 'white', frame: '', font: 'round', ink: '', names: false, mark: true, who: false, count: true, gone: true, many: 9 }, MOST = 24, STUCK = 12;
@@ -34,8 +35,8 @@ export async function page(el, id = '') {
   el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Share card</h1><div class="proof"><div class="paper"><canvas role="img" aria-label="Preview of your picture"></canvas><div class="over"></div></div></div><div id="stools"></div>
     <div class="row sharego"><button type="button" class="btn" data-send>Share</button><button type="button" class="btn alt" data-keep>Save picture</button></div>
     <div class="chips tabs2" role="group" aria-label="Change">${[['what', 'Show'], ['size', 'Size'], ['back', 'Background'], ['look', 'Style'], ['text', 'Words'], ['stick', 'Stickers']].map(([k, n]) => `<button type="button" data-stab="${k}">${n}</button>`).join('')}</div><div id="sopts"></div>`;
-  const can = (() => { try { return !!navigator.canShare?.({ files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } })(); $('[data-send]', el).hidden = !can; $('[data-keep]', el).classList.toggle('alt', can);
-  on(el, '[data-stab]', (b, d) => { C.tab = d.stab; options(); }); $('[data-send]', el).onclick = send; $('[data-keep]', el).onclick = keep; options(); draw();
+  const can = canShare(), blob = () => C.blob; $('[data-send]', el).hidden = !can; $('[data-keep]', el).classList.toggle('alt', can);
+  on(el, '[data-stab]', (b, d) => { C.tab = d.stab; options(); }); $('[data-send]', el).onclick = () => send(blob, C.name); $('[data-keep]', el).onclick = () => keep(blob, C.name); options(); draw();
 }
 /* ---- the preview ---- */
 let wait = null;
@@ -47,11 +48,6 @@ async function paint() {
   const show = $('.proof canvas'); if (!show) return; show.width = c.width / 2; show.height = c.height / 2; const g = show.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, show.width, show.height); $('.paper').style.setProperty('--ar', c.width / c.height); $('.paper').dataset.drawn = turn; C.name = o.title;
   if ($('.over')?.childElementCount !== C.stuck.length) over(); await stick(c.getContext('2d'), C.stuck, c.width); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)); if (turn === C.turn) C.blob = blob;
 }
-// iPhones only allow sharing right after a tap, so the file is ready beforehand.
-const ready = async () => { for (let i = 0; !C.blob && i < 80; i++) await new Promise((ok) => setTimeout(ok, 100)); if (!C.blob) throw new Error('The picture isn’t ready yet. Try again in a moment.'); return new File([C.blob], `${(C.name || 'shelfie').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shelfie'}.jpg`, { type: 'image/jpeg' }); };
-async function send() { try { await navigator.share({ files: [await ready()] }); } catch (e) { if (e.name === 'NotAllowedError') app.toast('Tap Share once more'); else if (e.name !== 'AbortError') app.toast(e.message); } }
-async function keep() { try { const f = await ready(), u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 3e4); app.toast('Picture saved'); } catch (e) { app.toast(e.message); } }
-
 /* ---- stickers on top ---- */
 const spot = (s) => `--x:${s.x / 10};--y:${s.y / 10};--w:${17 * s.size / 100};--r:${s.turn}deg`;
 function over() {

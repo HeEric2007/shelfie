@@ -119,7 +119,7 @@ function moving(el) {
   });
 }
 const SIGN = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const ICON = { small: SIGN('M6 12h12'), big: SIGN('M12 6v12M6 12h12'), left: SIGN('M5 5v5h5M5.500 10a7 7 0 1 1-.5 5'), right: SIGN('M19 5v5h-5M18.500 10a7 7 0 1 0 .5 5'), flip: SIGN('M12 4v16M9 8l-5 8h5zM15 8l5 8h-5z'), front: SIGN('M12 19V6M7 11l5-5 5 5M5 3h14'), back: SIGN('M12 5v13M7 13l5 5 5-5M5 21h14'), copy: SIGN('M9 9h11v11H9zM5 15H4V4h11v1') };
+export const ICON = { small: SIGN('M6 12h12'), big: SIGN('M12 6v12M6 12h12'), left: SIGN('M5 5v5h5M5.500 10a7 7 0 1 1-.5 5'), right: SIGN('M19 5v5h-5M18.500 10a7 7 0 1 0 .5 5'), flip: SIGN('M12 4v16M9 8l-5 8h5zM15 8l5 8h-5z'), front: SIGN('M12 19V6M7 11l5-5 5 5M5 3h14'), back: SIGN('M12 5v13M7 13l5 5 5-5M5 21h14'), copy: SIGN('M9 9h11v11H9zM5 15H4V4h11v1') };
 function tools() {
   const box = $('#rtools'); if (!box) return; const t = view.edit && M.r.things[view.pick]; document.querySelectorAll('.scene [data-at]').forEach((b) => b.classList.toggle('on', !!t && Number(b.dataset.at) === view.pick));
   if (!t) { box.innerHTML = ''; return; }

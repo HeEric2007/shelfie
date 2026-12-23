@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const list = (sw) => new Function(`return ${sw.match(/^const LIST = (.*);$/m)[1]}`)();
 test('every script the app loads is saved on the phone', () => {
   const have = list(readFileSync('docs/sw.js', 'utf8'));
-  for (const d of ['js', 'js/friends']) for (const f of readdirSync(`docs/${d}`).filter((x) => /^[^ ]+\.js$/.test(x))) assert.ok(have.includes(`${d}/${f}`), `${d}/${f} is missing from sw.js`);
+  for (const d of ['js', 'js/friends', 'js/room']) for (const f of readdirSync(`docs/${d}`).filter((x) => /^[^ ]+\.js$/.test(x))) assert.ok(have.includes(`${d}/${f}`), `${d}/${f} is missing from sw.js`);
 });
 test('the source copy is not stamped', () => assert.match(readFileSync('docs/sw.js', 'utf8'), /^const STAMP = null;$/m));
 test('any change makes a new version, and no change keeps it', () => {

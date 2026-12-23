@@ -69,6 +69,16 @@ Open **Profile**, then **Share card**, or tap **Share this set as a picture** on
 
 The picture is made on your phone. It never shows prices or notes, and your username is only on it if you turn that on.
 
+## Take a photo with your figures
+
+Open **Profile**, then **Photo booth**, or open a figure you own and tap **Take a photo with it**.
+
+- **Photo:** use the camera or choose a photo from your phone. If you add figures first, you'll see them in the camera while you line it up. **Strip of 3** and **Strip of 4** count down and take the photos one after another.
+- **Figures, Stickers, Words:** tap to add, then drag to place. Use two fingers to resize and tilt, or tap it for more buttons.
+- **Frame and Filter:** try a polaroid, a film strip, patterned paper, black and white and more.
+
+When it's ready, share or save it. With an account, you can also post it to your Feed. The photos stay on your phone unless you do one of those.
+
 ## Your profile and friends
 
 **Profile** shows your picture, banner, bio, how many figures you have, and up to six favorites. All of it works without an account, but then it's saved on your phone and only you can see it. Friends need an account, and creating one takes an [access code](#make-an-account).
