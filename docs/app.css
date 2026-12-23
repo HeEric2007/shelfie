@@ -232,7 +232,7 @@ button.setpic{border:0;padding:0;width:100%;cursor:pointer}.post .setpic.wide{ma
 
 /* birthdays, taste match, group shelf */
 .bday{box-shadow:inset 0 0 0 2px var(--fill)}
-.alike{display:flex;gap:16px;align-items:center}.alike p{margin:0}.alike small{display:block;color:var(--soft);font-size:14px;margin-top:2px}.taste .swap{margin:14px 0 0}
+.alike{display:flex;gap:16px;align-items:center}.alike p{margin:0}.alike small{display:block;color:var(--soft);font-size:14px;margin-top:2px}.taste .swap{margin:14px 0 0}.taste{margin-top:28px}
 .ring{flex:none;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--card) 79%,transparent 80%),conic-gradient(var(--fill) calc(var(--p)*1%),var(--field) 0)}.ring b{font-size:21px}
 .group{display:flex;align-items:center;gap:14px;text-decoration:none}.group>span:nth-child(2){flex:1;min-width:0}.group b,.group small{display:block}.group small{color:var(--soft);font-size:14px}.group i{font-style:normal;font-size:22px;color:var(--soft)}.group .face b{display:inline}
 .faces{display:flex}.faces .face{border:3px solid var(--card)}.faces .face+.face{margin-left:-18px}
