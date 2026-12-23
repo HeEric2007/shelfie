@@ -43,6 +43,8 @@ To use your own project instead:
 
 Leave both values in `account-config.js` empty to hide accounts.
 
+`creator` in the same file is the account that every member becomes friends with, once. Its name is shown in gold. `uid` is the **User UID** from **Authentication > Users**, and `handle` is that account's current username. If the username changes, change it here too, or nobody new is added. In a copy of this project, use your own account or take `creator` out, and update the line about it in [privacy.html](docs/privacy.html).
+
 ## Work on it
 
 ```

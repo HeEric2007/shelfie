@@ -500,7 +500,13 @@ function watchFriends() {
 // The creator's name, wherever it shows.
 const named = (uid, html) => (social.isCreator(uid) ? `<span class="maker">${html}</span>` : html), badge = (uid) => (social.isCreator(uid) ? '<span class="madeit">Creator</span>' : '');
 async function loadFriends() {
-  const l = await social.links();
+  let l = await social.links();
+  // The list can load twice at once, and then only one of them gets to write. Reading it again shows both the result.
+  const met = await social.meetCreator(l).catch(() => null); if (met !== false) l = await social.links();
+  if (met) toast(`You’re now friends with @${social.creator.handle}, who made Shelfie`);
+  // On the creator's own phone, everyone who asks is let in.
+  const waiting = social.isCreator(account.user().uid) ? l.filter((x) => !x.ok && !x.mine) : [];
+  if (waiting.length) { await Promise.all(waiting.map((x) => social.accept(x).catch(() => {}))); l = await social.links(); }
   await Promise.all(l.filter((x) => x.ok || !x.mine).map(async (x) => { const p = await person(x.who).catch(() => null); if (p) people.set(x.who, p); else people.delete(x.who); }));
   const name = (x) => people.get(x.who)?.name || '';
   asks = l.filter((x) => !x.ok); friends = l.filter((x) => x.ok).sort((a, b) => name(a).localeCompare(name(b)));
@@ -534,7 +540,7 @@ function profilePage() {
 }
 function friendsPage() {
   if (!account.available) return profilePage();
-  const row = (x, right) => { const p = people.get(x.who); return `<li>${face(p || {})}<span><b>${named(x.who, esc(p?.name || (x.to && x.mine ? `@${x.to}` : 'Someone')))}${badge(x.who)}</b><small>${p ? `${p.handle ? `@${esc(p.handle)}` : ''}${x.ok ? `, ${p.count} figure${p.count === 1 ? '' : 's'}` : ''}` : x.mine ? 'Waiting for them to say yes' : 'Profile not available'}</small></span>${right}</li>`; };
+  const row = (x, right) => { const p = people.get(x.who); return `<li>${face(p || {})}<span><b>${named(x.who, esc(p?.name || (x.to && x.mine ? `@${x.to}` : 'Someone')))}${badge(x.who)}</b><small>${p ? `${p.handle ? `@${esc(p.handle)}` : ''}${x.ok ? `, ${p.count} figure${p.count === 1 ? '' : 's'}` : ''}` : x.mine ? (social.isCreator(x.who) ? 'Adds you back automatically' : 'Waiting for them to say yes') : 'Profile not available'}</small></span>${right}</li>`; };
   const inbox = asks.filter((x) => !x.mine), out = asks.filter((x) => x.mine), on = canSocial();
   view.innerHTML = tabsFor('friends') + (on ? `<div class="note"><h2 style="margin-top:0">Friends</h2>
       ${inbox.length ? `<ul class="codes ppl">${inbox.map((x) => row(x, `<button class="btn" data-yes="${esc(x.id)}">Accept</button><button class="btn alt" data-no="${esc(x.id)}">Ignore</button>`)).join('')}</ul>` : ''}
@@ -670,14 +676,15 @@ const handleField = (v) => `<label>Username<input name="handle" maxlength="21" a
 let authMode = 'in', codeList = null;
 const showCode = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const codeField = '<label>Access code<input name="code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" placeholder="ABCD-2345"></label>';
+const hello = social.creator ? `<p class="small soft">You’ll start as friends with @${social.creator.handle}, who made Shelfie, so they can see your profile. You can remove them anytime.</p>` : '';
 function accountCard() {
   if (!account.available) return '';
   const u = account.user(), box = (inner) => `<div class="note"><h2 style="margin-top:0">Account${u ? '' : ' (optional)'}</h2>${inner}</div>`;
-  if (u && !u.member && u.member !== undefined) return box(`<p><b>${esc(u.email)}</b></p><p>This account needs an access code before it can save online. Ask whoever runs this Shelfie for one. Your collection is still saved on this phone.</p><form id="auth" novalidate>${codeField}<p class="err" id="autherr" role="alert"></p><button class="btn wide">Use code</button></form><button class="btn alt wide" id="leave" style="margin-top:10px">Sign out</button>`);
+  if (u && !u.member && u.member !== undefined) return box(`<p><b>${esc(u.email)}</b></p><p>This account needs an access code before it can save online. Ask whoever runs this Shelfie for one. Your collection is still saved on this phone.</p><form id="auth" novalidate>${codeField}${hello}<p class="err" id="autherr" role="alert"></p><button class="btn wide">Use code</button></form><button class="btn alt wide" id="leave" style="margin-top:10px">Sign out</button>`);
   if (u) return box(`<p><b>${esc(u.email)}</b></p><p class="soft small" id="syncstate" role="status">${esc(syncText())}</p><div class="row"><button class="btn alt" id="syncnow">Sync now</button><button class="btn alt" id="leave">Sign out</button></div><p style="margin:12px 0 0;text-align:center"><button class="link" id="erase">Delete account</button></p>`) + '<div id="codes"></div>';
   const up = authMode === 'up';
   return box(`<p>${up ? 'New accounts require an access code. Ask whoever runs this Shelfie for one.' : 'With an account, your collection is also stored online, so it’s safe if you lose this phone and available on your other devices. Creating one requires an access code.'}</p>
-    <form id="auth" novalidate>${up ? `${codeField}${handleField('')}` : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label>${up ? '<ul class="needs" id="needs"></ul><p class="small soft">By creating an account, you confirm you’re 13 or older, or have a parent’s permission, and that you’ve read the <a href="privacy.html">privacy notice</a>.</p>' : ''}<p class="err" id="autherr" role="alert"></p>
+    <form id="auth" novalidate>${up ? `${codeField}${handleField('')}` : ''}<label>Email<input name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Password<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}"></label>${up ? '<ul class="needs" id="needs"></ul><p class="small soft">By creating an account, you confirm you’re 13 or older, or have a parent’s permission, and that you’ve read the <a href="privacy.html">privacy notice</a>.</p>' + hello : ''}<p class="err" id="autherr" role="alert"></p>
     <button class="btn wide">${up ? 'Create account' : 'Sign in'}</button></form>
     <button class="btn alt wide" id="mode" style="margin-top:10px">${up ? 'I already have an account' : 'Create an account with a code'}</button>${up ? '' : '<p style="margin:12px 0 0;text-align:center"><button class="link" id="forgot">Forgot password</button></p>'}`);
 }

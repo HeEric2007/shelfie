@@ -2,7 +2,7 @@
 // Prices, notes and photos are never part of a profile. The database rules decide who can read what.
 import { store, doc, DOCS, read, user } from './sync.js';
 import config from './account-config.js';
-import { cleanPics, fromSpots, isBday, isAvatar, isBanner, isTheme, layOut, spotText } from './db.js';
+import { cleanPics, fromSpots, getKV, setKV, isBday, isAvatar, isBanner, isTheme, layOut, spotText } from './db.js';
 
 export const FAVS = 6;
 export const handleOf = (s) => String(s).trim().toLowerCase().replace(/^@/, '');
@@ -72,4 +72,19 @@ export const accept = (l) => commit([put(`links/${l.id}`, { ok: true }, { update
 // The creator is known by account id, so nobody gets the color by picking the same name.
 export const creator = config.creator?.uid && okHandle(config.creator.handle) ? config.creator : null;
 export const isCreator = (uid) => !!creator && uid === creator.uid;
+// Makes a member and the creator friends, once per account. The mark that it happened is saved like a deleted figure,
+// which every device already skips, so removing the creator later sticks.
+export async function meetCreator(known) {
+  const me = user().uid; if (!creator || me === creator.uid || await getKV('metCreator', '') === me) return false;
+  const mark = `users/${me}/items/met-creator`, l = known.find((x) => x.who === creator.uid); let fresh = false;
+  if (!await store(doc(mark))) {
+    const writes = [put(mark, { data: '', hist: '', updated: Date.now(), deleted: true })];
+    if (!l) {
+      const held = await store(doc(`handles/${creator.handle}`)); if (!held || read(held).uid !== creator.uid) return false; // that username belongs to someone else now
+      const people = pair(me, creator.uid); writes.push(put(`links/${people.join('_')}`, { people, by: me, to: creator.handle, ok: false }, { currentDocument: { exists: false } }));
+    } else if (!l.ok && !l.mine) writes.push(put(`links/${l.id}`, { ok: true }, { updateMask: { fieldPaths: ['ok'] }, currentDocument: { exists: true } }));
+    await commit(writes); fresh = !l?.ok;
+  }
+  await setKV('metCreator', me); return fresh;
+}
 export const unlink = (l, more = []) => commit([...more, `links/${l.id}`].map((p) => ({ delete: doc(p) })));

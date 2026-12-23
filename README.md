@@ -79,6 +79,8 @@ The picture is made on your phone. It never shows prices or notes, and your user
 
 To add a friend, you both need an account. In **Profile**, tap the **Friends** box, type their username and tap **Ask**. Once they say yes, you can see each other's profile, shelf and wishlist, and which figures you both have.
 
+New accounts start with one friend: **@er1che**, who made Shelfie, shown in gold with a **Creator** badge. You can remove them like anyone else, and they won't be added again.
+
 ### Things to do with friends
 
 - **Feed:** its own page in **Profile**. See what friends add and finish, then react, comment or send a sticker. **Share a photo** of a new find, or tap **Ask friends** to let them vote on which figure to get. You can delete your own posts and any comment under them, and **What I share** sets what gets posted by itself.
