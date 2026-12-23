@@ -75,13 +75,21 @@ export function cleanRoom(r) {
   const rows = whole(r?.rows, 1, MOST, 3); let pics = 0;
   const things = (Array.isArray(r?.things) ? r.things : []).filter((t) => t && has(okThing, t.k) && typeof t.v === 'string' && okThing[t.k](t.v) && (t.k !== 'pic' || ++pics <= PICS)).slice(0, THINGS)
     .map((t) => ({ k: t.k, v: t.v, x: whole(t.x, 0, 1000, 500), y: whole(t.y, 0, tall(rows), ROW - BASE), turn: whole(t.turn, -180, 180, 0), size: whole(t.size, 40, 300, 100), flip: t.flip === true, c: SIGNS[t.c] ? t.c : 0 }));
-  return { name: String(r?.name || '').replace(/\s+/g, ' ').slice(0, 30), wall: has(WALLS, r?.wall) ? r.wall : 'w1', floor: has(FLOORS, r?.floor) ? r.floor : 'f1', shelf: has(SHELVES, r?.shelf) ? r.shelf : 'white', lights: has(LIGHTS, r?.lights) ? r.lights : '', time: has(TIMES, r?.time) ? r.time : 'day', rows, free: r?.free === true, shown: r?.shown === true, things, updated: whole(r?.updated, 0, 9e15, 0) };
+  return { name: String(r?.name || '').replace(/\s+/g, ' ').slice(0, 30), wall: has(WALLS, r?.wall) ? r.wall : 'w1', floor: has(FLOORS, r?.floor) ? r.floor : 'f1', shelf: has(SHELVES, r?.shelf) ? r.shelf : 'white', lights: has(LIGHTS, r?.lights) ? r.lights : '', time: has(TIMES, r?.time) ? r.time : 'day', rows, free: r?.free === true, dark: r?.dark === true, shown: r?.shown === true, things, updated: whole(r?.updated, 0, 9e15, 0) };
 }
 // What stands on a shelf or the floor. Everything else can go anywhere.
 export const stands = (t) => t.k === 'fig' || t.k === 'dec' && !DECOR[t.v][5];
 export const wide = (t) => (({ fig: 18, dec: DECOR[t.v]?.[2], pack: 14, pic: 20, sign: 34 })[t.k] * t.size) / 100;
 export const high = (t) => (t.k === 'fig' ? 4 / 3 : t.k === 'dec' ? DECOR[t.v][3] : 1); // for its width; a sign and a photo decide for themselves
 export const light = (t) => (t.k === 'fig' ? (t.v.startsWith('sm-') ? '#c6ee7e' : '') : t.k === 'dec' ? DECOR[t.v][4] : t.k === 'sign' && !SIGNS[t.c][1] ? SIGNS[t.c][2] : '');
+// With the lights off, everything is nearly black except where something shines. Smiski glow like the real ones, and lamps, neon and
+// string lights stay on. A room of only Sonny Angels gets a small night light on the wall. Each is { x, y, w, c, a }: where, how wide, color, strength.
+export const DARK = '#2b3060', GLOW = '#8dff6a', NAP = { x: 500, w: 11 };
+export const napY = (r) => r.rows * ROW + FLOOR - 105;
+export function shining(r, known = () => true) {
+  const l = r.things.map((t, i) => ({ t, i, c: light(t) })).filter(({ t, c }) => c && (t.k !== 'fig' || known(t.v))).map(({ t, i, c }) => { const w = wide(t) * 10, fig = t.k === 'fig'; return { x: t.x, y: t.y - (stands(t) ? w * high(t) * (fig ? 0.42 : 0.62) : 0), w: fig ? w * 3 : Math.max(420, w * 3.6), c: fig ? GLOW : c, a: fig ? 0.62 : 0.95, i, fig }; });
+  if (!r.things.some((t) => t.k === 'fig' && t.v.startsWith('sm-') && known(t.v))) l.push({ x: NAP.x, y: napY(r) - 20, w: 1250, c: '#ffbf73', a: 0.9, nap: true }); return l;
+}
 // Where something lands when it is let go: the nearest shelf, or the spot on the floor.
 export function settle(t, rows, free) {
   const top = rows * ROW + FLOOR, end = tall(rows); if (!stands(t) || free) return Math.min(end, t.y);

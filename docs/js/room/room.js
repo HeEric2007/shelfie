@@ -5,7 +5,7 @@ import { user, store, doc, read } from '../sync.js';
 import { commit, put } from '../social.js';
 import { app, first, on, uid } from '../friends/core.js';
 import { PACK, makeSticker } from '../friends/sticker.js';
-import { BASE, DECOR, DEEP, FLOOR, FLOORS, GROUPS, LIGHTS, MOST, PICS, ROW, SHELVES, SIGNS, STARTS, THINGS, TIMES, UNDER, WALLS, cleanRoom, high, img, light, open, settle, stands, start, tall, wide } from './look.js';
+import { BASE, DARK, DECOR, DEEP, FLOOR, FLOORS, GROUPS, LIGHTS, MOST, NAP, PICS, ROW, SHELVES, SIGNS, STARTS, THINGS, TIMES, UNDER, WALLS, cleanRoom, high, img, light, napY, open, settle, shining, stands, start, tall, wide } from './look.js';
 
 const M = { r: null, at: 0, sent: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
 const $ = (s, r = document) => r.querySelector(s), sheet = () => $('#sheet'), whole = (n, lo, hi) => Math.round(Math.min(hi, Math.max(lo, n))), copy = (o) => JSON.parse(JSON.stringify(o));
@@ -33,16 +33,38 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && M.r
 /* ---- drawing ---- */
 const known = (r) => r.things.filter((t) => t.k !== 'fig' || app.figOf.has(t.v));
 const name = (t) => (t.k === 'fig' ? app.figOf.get(t.v).name : t.k === 'dec' ? DECOR[t.v][0] : t.k === 'pack' ? PACK[t.v] : t.k === 'sign' ? `Sign: ${t.v}` : 'Sticker');
-const inner = (t) => (t.k === 'fig' ? app.pic(app.figOf.get(t.v).img) : t.k === 'sign' ? `<span class="sign s${t.c}">${app.esc(t.v)}</span>` : `<img src="${t.k === 'dec' ? img(t.v) : t.k === 'pack' ? `img/stickers/${t.v}.svg` : app.esc(t.v)}" alt="" draggable="false">`);
+const inner = (t) => (t.k === 'fig' ? app.pic(app.art(t.v)) : t.k === 'sign' ? `<span class="sign s${t.c}">${app.esc(t.v)}</span>` : `<img src="${t.k === 'dec' ? img(t.v) : t.k === 'pack' ? `img/stickers/${t.v}.svg` : app.esc(t.v)}" alt="" draggable="false">`);
 const put2 = (el, t) => { for (const [k, v] of [['x', t.x / 10], ['y', t.y / 10], ['w', wide(t)], ['r', `${t.turn}deg`], ['f', t.flip ? -1 : 1]]) el.style.setProperty(`--${k}`, v); };
 const spot = (t) => `--x:${t.x / 10};--y:${t.y / 10};--w:${wide(t)};--r:${t.turn}deg;--f:${t.flip ? -1 : 1}`;
 const cls = (t) => `item of-${t.k}${stands(t) ? ' up' : ''}`;
 export function scene(r, tag = 'span') {
-  const [, a, b] = SHELVES[r.shelf], time = TIMES[r.time], h = tall(r.rows);
+  const [, a, b] = SHELVES[r.shelf], time = TIMES[r.time], h = tall(r.rows), dark = r.dark && !view.edit;
   const items = r.things.map((t, i) => (t.k === 'fig' && !app.figOf.has(t.v) ? '' : `<${tag}${tag === 'button' ? ' type="button"' : ''} class="${cls(t)}" data-at="${i}" style="${spot(t)}" ${tag === 'button' ? `aria-label="${app.esc(name(t))}"` : ''}>${inner(t)}</${tag}>`)).join('');
   // Lamps and neon shine on top of the evening shade. Smiski glow in the dark, like the real ones.
-  const glows = r.time === 'day' ? '' : r.things.filter((t) => light(t) && (t.k !== 'fig' || r.time === 'night' && app.figOf.has(t.v))).map((t) => { const w = wide(t), y = stands(t) ? t.y / 10 - w * high(t) * (t.k === 'fig' ? 0.45 : 0.62) : t.y / 10; return `<i class="shine${t.k === 'fig' ? ' soft2' : ''}" style="--x:${t.x / 10};--y:${y};--w:${t.k === 'fig' ? w * 1.35 : Math.max(26, w * 2.6)};--c:${light(t)}"></i>`; }).join('');
-  return `<div class="scene t-${r.time}" style="--h:${h / 10};--wall:url(${img(r.wall)});--floor:url(${img(r.floor)});--under:${UNDER[r.wall]};--under2:${UNDER[r.floor]};--a:${a};--b:${b}"><div class="ground" style="height:${DEEP / 10}cqw"></div>${Array.from({ length: r.rows }, (_, i) => `<div class="plank" style="top:${((i + 1) * ROW - BASE) / 10}cqw"></div>${r.lights ? `<div class="string" style="top:${((i + 1) * ROW + 7) / 10}cqw;background-image:url(${img(r.lights)})"></div>` : ''}`).join('')}${items}${time[1] ? `<div class="shade" style="background:${time[1]};opacity:${time[2]}"></div>` : ''}${glows}</div>`;
+  const glows = dark ? night(r) : r.time === 'day' ? '' : r.things.filter((t) => light(t) && (t.k !== 'fig' || r.time === 'night' && app.figOf.has(t.v))).map((t) => { const w = wide(t), y = stands(t) ? t.y / 10 - w * high(t) * (t.k === 'fig' ? 0.45 : 0.62) : t.y / 10; return `<i class="shine${t.k === 'fig' ? ' soft2' : ''}" style="--x:${t.x / 10};--y:${y};--w:${t.k === 'fig' ? w * 1.35 : Math.max(26, w * 2.6)};--c:${light(t)}"></i>`; }).join('');
+  return `<div class="scene t-${dark ? 'dark' : r.time}" style="--h:${h / 10};--wall:url(${img(r.wall)});--floor:url(${img(r.floor)});--under:${UNDER[r.wall]};--under2:${UNDER[r.floor]};--a:${a};--b:${b}"><div class="ground" style="height:${DEEP / 10}cqw"></div>${Array.from({ length: r.rows }, (_, i) => `<div class="plank" style="top:${((i + 1) * ROW - BASE) / 10}cqw"></div>${r.lights ? `<div class="string" style="top:${((i + 1) * ROW + 7) / 10}cqw;background-image:url(${img(r.lights)})"></div>` : ''}`).join('')}${items}${dark && !r.things.some((t) => t.k === 'fig' && t.v.startsWith('sm-') && app.figOf.has(t.v)) ? `<img class="nap" src="${img('nightlight')}" alt="" style="left:${NAP.x / 10}%;top:${napY(r) / 10}cqw;width:${NAP.w}cqw">` : ''}${time[1] ? `<div class="shade" style="background:${time[1]};opacity:${time[2]}"></div>` : ''}${glows}</div>`;
+}
+// Lights off. One layer holds the darkness with a soft pool of light around everything that shines, and on top of it each Smiski
+// is drawn once more in green, in its own shape. Things it holds stay dark, because the green only shows on what is pale.
+function night(r) {
+  const l = shining(r, (id) => app.figOf.has(id)), at = (o) => `--x:${o.x / 10};--y:${o.y / 10};--w:${o.w / 10};--c:${o.c};--o:${o.a}`;
+  const green = l.filter((o) => o.fig).map((o) => { const t = r.things[o.i], f = app.figOf.get(t.v); return f.img ? `<i class="item up glows" data-lit="${o.i}" style="${spot(t)}"><i style="--m:url('${app.esc(new URL(app.art(t.v), document.baseURI).href)}')"></i></i>` : ''; }).join('');
+  let n = 0; const zs = r.things.map((t, i) => { const f = t.k === 'fig' && !t.v.startsWith('sm-') && app.figOf.get(t.v); if (!f) return ''; const [x, y, s] = f.face || [0.5, 0.3, 0.8], w = wide(t); return `<i class="zzz${n++ < 14 ? ' moves' : ''}" data-zz="${i}" style="--x:${t.x / 10 + (t.flip ? -1 : 1) * w * (x - 0.5 + s * 0.3)};--y:${t.y / 10 - w * (4 / 3) * (1 - y) - w * s * 0.34};--w:${w};--d:${(i * 7) % 10 / -3}s">z<b>z</b><b>z</b></i>`; }).join('');
+  return `<div class="gloom" style="background-color:${DARK}">${r.lights ? Array.from({ length: r.rows }, (_, i) => `<i class="band" style="top:${((i + 1) * ROW - 70) / 10}cqw"></i>`).join('') : ''}${l.map((o) => `<i class="pool" ${o.fig ? `data-pool="${o.i}"` : ''} style="${at(o)}"></i>`).join('')}</div>${l.filter((o) => !o.fig).map((o) => `<i class="shine" style="${at({ ...o, w: o.w * 0.6 })}"></i>`).join('')}${green}${zs}`;
+}
+const BULB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15.5C6.8 14.3 6 12.5 6 10.5a6 6 0 0 1 12 0c0 2-.8 3.8-2.5 5z"/></svg>';
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// The room fades to dark, and back.
+async function lights(off) {
+  const box = $('.roombox'); if (!box || box.dataset.busy) return; box.dataset.busy = '1'; const done = async () => { M.r.dark = off; await keep(); box.innerHTML = scene(M.r, 'button'); quiet(box, M.r); };
+  try { if (off) { await done(); if (!calm.matches) { box.classList.add('dusk'); await new Promise((ok) => setTimeout(ok, 1500)); box.classList.remove('dusk'); } } else { if (!calm.matches) { box.classList.add('dawn'); await new Promise((ok) => setTimeout(ok, 650)); } await done(); box.classList.remove('dawn'); } } finally { delete box.dataset.busy; }
+}
+// What a tap on a figure does: it opens, or with the lights off a Smiski flares up and a Sonny Angel stirs.
+function quiet(box, r) {
+  const dark = r.dark && !view.edit; box.querySelectorAll('.of-fig').forEach((b) => {
+    const i = b.dataset.at, v = r.things[i].v; if (!dark) { b.dataset.fig = v; return; }
+    b.onclick = () => { const smiski = v.startsWith('sm-'), l = smiski ? [box.querySelector(`[data-lit="${i}"]>i`), box.querySelector(`[data-pool="${i}"]`)] : [b, box.querySelector(`[data-zz="${i}"]`)]; for (const e of l) { if (!e) continue; const c = smiski ? 'flare' : 'stir'; e.classList.remove(c); void e.offsetWidth; e.classList.add(c); setTimeout(() => e.classList.remove(c), 1400); } };
+  });
 }
 const count = (r) => { const n = known(r).filter((t) => t.k === 'fig').length; return `${n} figure${n === 1 ? '' : 's'}`; };
 const peek = (key) => { const r = { ...start(key, cleanRoom({ rows: 1 })), rows: 1 }; r.things = r.things.map((t) => ({ ...t, y: settle(t, 1, false) })); return scene(r); };
@@ -56,7 +78,7 @@ export function page(el, who) {
   if (!M.r) { el.innerHTML = '<p>Loading…</p>'; load().then(() => { if (location.hash === '#room') app.render(true); }); return; }
   if (view.who) Object.assign(view, { who: '', edit: false, pick: -1, undo: [] });
   const r = M.r; if (!r.updated && !r.things.length) return welcome(el);
-  el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><div class="roomhead"><div><h1>${app.esc(r.name || 'My room')}</h1><p class="soft small">${count(r)}${member() ? `. ${r.shown ? 'Friends can visit' : 'Only you can see it'}` : ''}</p></div></div>
+  el.innerHTML = `<a class="back" href="#profile">‹ Profile</a><div class="roomhead"><div><h1>${app.esc(r.name || 'My room')}</h1><p class="soft small">${count(r)}${member() ? `. ${r.shown ? 'Friends can visit' : 'Only you can see it'}` : ''}</p></div>${view.edit ? '' : `<button type="button" class="bulb" data-rdark aria-pressed="${r.dark}">${BULB}<span>${r.dark ? 'Lights on' : 'Lights off'}</span></button>`}</div>
     <div class="row roomacts">${view.edit ? '<button type="button" class="btn" data-rdone>Done</button><button type="button" class="btn alt" data-radd>Add</button><button type="button" class="btn alt" data-rstyle>Style</button><button type="button" class="btn alt" data-rundo aria-label="Undo">Undo</button>' : '<button type="button" class="btn" data-redit>Decorate</button><a class="btn alt" href="#share/room">Share picture</a>'}</div>
     ${view.edit ? '<p class="soft small" role="status">Drag anything to move it. Tap it for more.</p>' : ''}<div class="roombox ${view.edit ? 'editing' : ''}">${scene(r, 'button')}</div><div id="rtools"></div>
     ${view.edit || !member() || !M.here ? '' : `<label class="tick visit"><input type="checkbox" id="rshown" ${r.shown ? 'checked' : ''}><span><b>Let friends visit</b><small>They see the whole room, with every figure in it.</small></span></label>`}`;
@@ -64,7 +86,7 @@ export function page(el, who) {
   on(el, '[data-radd]', adding); on(el, '[data-rstyle]', styling);
   const undo = $('[data-rundo]', el); if (undo) { undo.disabled = !view.undo.length; undo.onclick = async () => { M.r = view.undo.pop(); view.pick = -1; await keep(); app.render(true); }; }
   const tick = $('#rshown', el); if (tick) tick.onchange = async () => { r.shown = tick.checked; await keep(); try { await sync(true); app.toast(r.shown ? 'Friends can visit your room' : 'Your room is private'); } catch (e) { app.toast(e.message); } app.render(true); };
-  if (view.edit) moving(el); else el.querySelectorAll('.of-fig').forEach((b) => { b.dataset.fig = r.things[b.dataset.at].v; });
+  if (view.edit) moving(el); else quiet($('.roombox', el), r); on(el, '[data-rdark]', async (b) => { const off = !M.r.dark; b.setAttribute('aria-pressed', off); $('span', b).textContent = off ? 'Lights on' : 'Lights off'; await lights(off); });
   if (Date.now() - M.at > 3e5) sync().catch(() => {});
 }
 function welcome(el) {
@@ -73,7 +95,7 @@ function welcome(el) {
 }
 async function visit(el, who) {
   const p = app.people.get(who), g = guests.get(who), back = `<a class="back" href="#friend/${app.esc(who)}">‹ ${p ? app.esc(first(who)) : 'Back'}</a>`; Object.assign(view, { who, edit: false, pick: -1, undo: [] });
-  if (g?.r) { el.innerHTML = `${back}<div class="roomhead"><div><h1>${app.esc(g.r.name || `${first(who)}’s room`)}</h1><p class="soft small">${count(g.r)}</p></div>${p ? app.face(p) : ''}</div><div class="roombox">${scene(g.r, 'button')}</div>`; el.querySelectorAll('.of-fig').forEach((b) => { b.dataset.fig = g.r.things[b.dataset.at].v; }); } else el.innerHTML = `${back}<p>${g?.no ? 'This room isn’t open for visits.' : 'Loading…'}</p>`;
+  if (g?.r) { el.innerHTML = `${back}<div class="roomhead"><div><h1>${app.esc(g.r.name || `${first(who)}’s room`)}</h1><p class="soft small">${count(g.r)}</p></div>${p ? app.face(p) : ''}</div><div class="roombox">${scene(g.r, 'button')}</div>`; quiet($('.roombox', el), g.r); } else el.innerHTML = `${back}<p>${g?.no ? 'This room isn’t open for visits.' : 'Loading…'}</p>`;
   if (g && Date.now() - g.t < 6e4 || !uid()) return;
   try { const d = await store(doc(`rooms/${who}`)), f = d && read(d); guests.set(who, f?.shown ? { r: cleanRoom(JSON.parse(f.data)), t: Date.now() } : { no: true, t: Date.now() }); } catch (e) { guests.set(who, { no: true, t: Date.now() }); if (e.status !== 403) app.toast(e.message); }
   if (location.hash === `#room/${who}` && !$('dialog[open]')) app.render(true);

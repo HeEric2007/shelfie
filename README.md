@@ -61,6 +61,8 @@ Open **Profile**, then **My room**. Pick a look to start from, then make it your
 - **Style** changes the wallpaper, floor, shelves, string lights and time of day. At night, the lamps light up.
 - Drag anything to move it. Tap it to resize, tilt, flip, copy or remove it. **Undo** takes back your last changes.
 
+Tap **Lights off** at the top of your room and your Smiski glow in the dark, like the real ones. Tap one to make it flare up. Lamps, neon and string lights stay on, and the Sonny Angels fall asleep. A room with only Sonny Angels gets a little night light. Friends who visit see your room the way you left it, and so does your share card.
+
 It works without an account. With one, your room follows you to your other devices, and you can let friends visit.
 
 ## Share a picture

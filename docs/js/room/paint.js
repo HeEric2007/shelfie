@@ -1,5 +1,5 @@
 // Draws share pictures on a canvas: a room, or figures on shelves, cards or as stickers. Everything happens on this phone.
-import { BASE, DECOR, DEEP, ROW, SHELVES, SIGNS, TIMES, UNDER, high, img, light, stands, tall, wide } from './look.js';
+import { BASE, DARK, DECOR, DEEP, NAP, ROW, SHELVES, SIGNS, TIMES, UNDER, high, img, light, napY, shining, stands, tall, wide } from './look.js';
 
 export const SIZES = { story: ['Story', 1080, 1920], post: ['Post', 1080, 1350], square: ['Square', 1080, 1080] };
 export const COLORS = { c1: ['Peach', '#ffd9c7', '#ff9fb2'], c2: ['Blush', '#fff0f4', '#ffc2d4'], c3: ['Mint', '#e6f9ec', '#9fdcc0'], c4: ['Sky', '#e4f2ff', '#a5c9ff'], c5: ['Lilac', '#f3eaff', '#c3a8f5'], c6: ['Butter', '#fff8dc', '#ffd97a'], c7: ['Sunset', '#ffb36b', '#e0609a'], c8: ['Dusk', '#6f63c9', '#2b2658'], c9: ['Forest', '#4f8a63', '#17301f'], c10: ['Night', '#232a55', '#0b0d1f'], c11: ['White', '#ffffff', '#f2eee9'], c12: ['Black', '#26242c', '#0d0c10'] };
@@ -23,7 +23,7 @@ export function wrap(g, text, width) {
 }
 
 /* ---- a room ---- */
-export async function room(r, picOf, W) {
+export async function room(r, picOf, W, faceOf = () => null) {
   const u = W / 1000, H = tall(r.rows) * u, c = canvas(W, H), g = c.getContext('2d'), L = 25 * u, wideShelf = W - 2 * L, pics = await Promise.all(r.things.map((t) => (t.k === 'sign' ? null : t.k === 'fig' ? picOf(t.v) ? load(picOf(t.v)).then((i) => i || load(GHOST)) : load(GHOST) : load(t.k === 'dec' ? img(t.v) : t.k === 'pack' ? `img/stickers/${t.v}.svg` : t.v))));
   const [wall, floor, string] = await Promise.all([load(img(r.wall)), load(img(r.floor)), r.lights ? load(img(r.lights)) : null]), [, a, b] = SHELVES[r.shelf], [, shade, deep] = TIMES[r.time];
   g.imageSmoothingQuality = 'high'; g.fillStyle = UNDER[r.wall]; g.fillRect(0, 0, W, H); if (wall) tile(g, wall, 0, 0, W, H, 200 * u);
@@ -31,18 +31,37 @@ export async function room(r, picOf, W) {
   const fade = g.createLinearGradient(0, top, 0, top + 50 * u); fade.addColorStop(0, '#0002'); fade.addColorStop(1, '#0000'); g.fillStyle = fade; g.fillRect(0, top, W, 50 * u); g.fillStyle = '#ffffffd9'; g.fillRect(0, top - 14 * u, W, 14 * u);
   const strings = () => { if (string) for (let n = 1; n <= r.rows; n++) { g.save(); g.beginPath(); const y = (n * ROW + 7) * u; g.rect(L, y, wideShelf, 108 * u); g.clip(); for (let x = L; x < W - L; x += 360 * u) g.drawImage(string, x, y, 360 * u, 108 * u); g.restore(); } };
   for (let n = 1; n <= r.rows; n++) { const y = (n * ROW - BASE) * u; g.save(); g.shadowColor = '#0004'; g.shadowBlur = 26 * u; g.shadowOffsetY = 14 * u; g.fillStyle = b; round(g, L, y + 4 * u, wideShelf, 29 * u, 5 * u); g.fill(); g.restore(); g.fillStyle = a; round(g, L, y, wideShelf, 22 * u, 5 * u); g.fill(); }
-  if (!shade) strings();
+  if (!shade || r.dark) strings();
   r.things.forEach((t, n) => {
     const w = wide(t) * 10 * u, i = pics[n]; if (!i && t.k !== 'sign') return; g.save(); g.translate(t.x * u, t.y * u); g.rotate((t.turn * Math.PI) / 180);
     if (t.k === 'sign') sign(g, t, w); else { const h = t.k === 'fig' ? (w * 4) / 3 : (w * i.naturalHeight) / i.naturalWidth; g.scale(t.flip ? -1 : 1, 1); if (t.k !== 'dec') { g.shadowColor = '#0004'; g.shadowBlur = 8 * u; g.shadowOffsetY = 4 * u; } if (t.k === 'fig') fit(g, i, -w / 2, -h, w, h); else g.drawImage(i, -w / 2, stands(t) ? -h : -h / 2, w, h); }
     g.restore();
   });
-  if (shade) {
+  if (r.dark) await night(g, r, W, H, u, pics, strings, faceOf); else if (shade) {
     g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = deep; g.fillStyle = shade; g.fillRect(0, 0, W, H); g.restore(); strings();
     g.save(); g.globalCompositeOperation = 'screen'; for (const t of r.things) { const col = light(t), own = t.k === 'fig'; if (!col || own && r.time !== 'night') continue; const w = wide(t) * 10 * u, q = (own ? w * 1.35 : Math.max(260 * u, w * 2.6)) / 2, x = t.x * u, y = t.y * u - (stands(t) ? w * high(t) * (own ? 0.45 : 0.62) : 0), s = g.createRadialGradient(x, y, 0, x, y, q); s.addColorStop(0, col); s.addColorStop(1, `${col}00`); g.globalAlpha = own ? 0.5 : 0.6; g.fillStyle = s; g.fillRect(x - q, y - q, 2 * q, 2 * q); } g.restore();
   }
   return c;
 }
+// The same darkness as in the room itself: one layer of it with pools of light, then the Smiski again in green.
+const see = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+const mix = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k + 255 * (1 - k)).toString(16).padStart(2, '0')).join('');
+async function night(g, r, W, H, u, pics, strings, faceOf) {
+  const l = shining(r), dark = canvas(W, H), d = dark.getContext('2d'); d.fillStyle = DARK; d.fillRect(0, 0, W, H);
+  const pool = (z, x, y, q, stops, a) => { const s = z.createRadialGradient(x, y, 0, x, y, q); for (const [at, c] of stops) s.addColorStop(at, c); z.globalAlpha = a; z.fillStyle = s; z.fillRect(x - q, y - q, 2 * q, 2 * q); z.globalAlpha = 1; };
+  if (r.lights) for (let n = 1; n <= r.rows; n++) { const y = (n * ROW - 70) * u, s = d.createLinearGradient(0, y, 0, y + 260 * u); s.addColorStop(0, '#ffdca000'); s.addColorStop(0.45, '#ffdca0b0'); s.addColorStop(1, '#ffdca000'); d.fillStyle = s; d.fillRect(0, y, W, 260 * u); }
+  for (const o of l) pool(d, o.x * u, o.y * u, (o.w * u) / 2, [[0, mix(o.c, 0.7)], [0.45, see(o.c, 0.45)], [1, see(o.c, 0)]], o.a);
+  const nap = l.find((o) => o.nap) && await load(img('nightlight')); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(dark, 0, 0); g.restore(); strings();
+  if (nap) { const w = NAP.w * 10 * u, h = (w * nap.naturalHeight) / nap.naturalWidth; g.drawImage(nap, NAP.x * u - w / 2, napY(r) * u - h / 2, w, h); }
+  g.save(); g.globalCompositeOperation = 'screen'; for (const o of l) if (!o.fig) pool(g, o.x * u, o.y * u, o.w * 0.3 * u, [[0, o.c], [1, see(o.c, 0)]], 0.6); g.restore();
+  r.things.forEach((t, i) => {
+    if (t.k !== 'fig' || !pics[i]) return; const w = wide(t) * 10 * u, h = (w * 4) / 3; g.save(); g.translate(t.x * u, t.y * u);
+    if (t.v.startsWith('sm-')) { if (!picOfReal(pics[i])) { g.restore(); return; } g.rotate((t.turn * Math.PI) / 180); g.scale(t.flip ? -1 : 1, 1); const c = canvas(w, h), z = c.getContext('2d'); z.imageSmoothingQuality = 'high'; fit(z, pics[i], 0, 0, c.width, c.height); const s = z.createLinearGradient(0, 0, 0, c.height); s.addColorStop(0, '#b9ff83'); s.addColorStop(1, '#8cf55f'); z.globalCompositeOperation = 'multiply'; z.fillStyle = s; z.fillRect(0, 0, c.width, c.height); z.globalCompositeOperation = 'destination-in'; fit(z, pics[i], 0, 0, c.width, c.height); g.shadowColor = '#63ff4acc'; g.shadowBlur = 34 * u; g.drawImage(c, -w / 2, -h, w, h); g.shadowBlur = 10 * u; g.shadowColor = '#a8ff7d'; g.drawImage(c, -w / 2, -h, w, h); }
+    else { const [x, y, q] = faceOf(t.v) || [0.5, 0.3, 0.8]; g.fillStyle = '#cfd6ff'; g.globalAlpha = 0.75; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; let a = (t.flip ? -1 : 1) * w * (x - 0.5 + q * 0.3), b = -h * (1 - y) - w * q * 0.34; for (const k of [1, 0.76, 0.56]) { g.font = `800 ${w * 0.2 * k}px ${FONTS.round[1]}`; g.fillText('z', a, b); a += w * 0.1 * k; b -= w * 0.09; } }
+    g.restore();
+  });
+}
+const picOfReal = (i) => !i.src.startsWith('data:image/svg'); // not the outline that stands in for a missing picture
 function sign(g, t, w) {
   const px = w * 0.17, [, back, ink] = SIGNS[t.c]; g.font = `750 ${px}px ${FONTS.bold[1]}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const l = wrap(g, t.v, w - px * 1.4), h = l.length * px * 1.15 + px * 1.1;
   if (back) { g.save(); g.shadowColor = '#0003'; g.shadowBlur = px * 0.3; g.shadowOffsetY = px * 0.1; g.fillStyle = back; round(g, -w / 2, -h / 2, w, h, px * (t.c === 1 ? 0.1 : 0.4)); g.fill(); g.restore(); if (t.c !== 1) { g.strokeStyle = t.c ? '#a87848' : '#a87443'; g.lineWidth = px * 0.17; round(g, -w / 2 + px * 0.09, -h / 2 + px * 0.09, w - px * 0.18, h - px * 0.18, px * 0.32); g.stroke(); } }

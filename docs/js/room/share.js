@@ -14,7 +14,7 @@ const PLAIN = { size: 'story', back: 'c1', layout: 'shelf', shelf: 'white', fram
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), C = { o: null, what: '', title: null, sub: null, picks: [], stuck: [], on: -1, tab: 'what', photo: '', blob: null, turn: 0, name: '' };
 const $ = (s, r = document) => r.querySelector(s);
 const clean = (s) => { const o = { ...PLAIN }; for (const [k, all] of [['size', SIZES], ['layout', LAYOUTS], ['shelf', SHELVES], ['frame', FRAMES], ['font', FONTS], ['ink', INKS]]) if (has(all, s?.[k])) o[k] = s[k]; if (has(COLORS, s?.back) || has(WALLS, s?.back) || db.isBanner(s?.back)) o.back = s.back; for (const k of ['names', 'mark', 'who', 'count', 'gone']) if (typeof s?.[k] === 'boolean') o[k] = s[k]; if ([6, 9, 12, 20].includes(s?.many)) o.many = s.many; return o; };
-const figs = (ids) => ids.filter((id) => app.figOf.has(id)).map((id) => ({ src: app.figOf.get(id).img || '', name: app.figOf.get(id).name }));
+const figs = (ids) => ids.filter((id) => app.figOf.has(id)).map((id) => ({ src: app.art(id), name: app.figOf.get(id).name }));
 const newest = () => [...new Set([...app.items].sort((a, b) => b.added - a.added).map((i) => i.figId))].filter((id) => app.figOf.has(id));
 const whose = () => { const n = (app.prof.name || '').split(' ')[0]; return n ? `${n}’s` : 'My'; };
 // What goes on the picture, and the words that fit it until someone types their own.
@@ -25,7 +25,7 @@ function subject() {
   if (w === 'new') { const l = all.slice(0, C.o.many); return { title: 'New on my shelf', sub: `${l.length} newest find${l.length === 1 ? '' : 's'}`, list: figs(l) }; }
   if (w === 'pick') return { title: `${whose()} collection`, sub: `${C.picks.length} of ${all.length} figures`, list: figs(C.picks) };
   const s = app.setOf(w.slice(4)), n = s.figs.filter((f) => app.owned(f.id)).length, done = app.isDone(s, app.owned);
-  return { title: s.name, sub: done ? 'Set complete!' : `${n} of ${s.figs.length} found`, list: s.figs.filter((f) => C.o.gone || app.owned(f.id)).map((f) => ({ src: f.img || '', name: f.name, gone: !app.owned(f.id) })), set: s };
+  return { title: s.name, sub: done ? 'Set complete!' : `${n} of ${s.figs.length} found`, list: s.figs.filter((f) => C.o.gone || app.owned(f.id)).map((f) => ({ src: app.art(f.id), name: f.name, gone: !app.owned(f.id) })), set: s };
 }
 const real = (w) => (['room', 'favs', 'new', 'pick'].includes(w) || w.startsWith('set-') && app.setOf(w.slice(4)) ? w : '');
 export async function page(el, id = '') {
@@ -44,7 +44,7 @@ const style = async () => { await db.setKV('cardStyle', C.o); draw(); };
 function draw() { clearTimeout(wait); wait = setTimeout(() => paint().catch((e) => { console.error(e); app.toast('That picture could not be made'); }), 60); C.blob = null; }
 async function paint() {
   const turn = ++C.turn, x = subject(), o = { ...C.o, title: C.title ?? x.title, sub: C.o.count ? C.sub ?? x.sub : '', foot: C.o.who && app.prof.handle ? `@${app.prof.handle}` : '' };
-  const scene = x.room ? await room(mine(), (id) => app.figOf.get(id)?.img || '', 1000) : null, c = await card(o, { list: x.list, scene, photo: C.photo }); if (turn !== C.turn) return;
+  const scene = x.room ? await room(mine(), app.art, 1000, (id) => app.figOf.get(id)?.face) : null, c = await card(o, { list: x.list, scene, photo: C.photo }); if (turn !== C.turn) return;
   const show = $('.proof canvas'); if (!show) return; show.width = c.width / 2; show.height = c.height / 2; const g = show.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, show.width, show.height); $('.paper').style.setProperty('--ar', c.width / c.height); $('.paper').dataset.drawn = turn; C.name = o.title;
   if ($('.over')?.childElementCount !== C.stuck.length) over(); await stick(c.getContext('2d'), C.stuck, c.width); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)); if (turn === C.turn) C.blob = blob;
 }
