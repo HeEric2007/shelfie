@@ -7,6 +7,7 @@ export const FONTS = { round: ['Rounded', "ui-rounded,'SF Pro Rounded',Nunito,'A
 const GHOST = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="240" viewBox="-16.500 -30 91 122"><g fill="#8a8f9c"><circle cx="29" cy="25" r="23"/><path d="M10 92c-4-28 4-46 19-46s23 18 19 46z"/></g></svg>');
 const loaded = new Map();
 export const load = (src) => { if (!loaded.has(src)) loaded.set(src, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { loaded.delete(src); ok(null); }; i.src = src; })); return loaded.get(src); };
+export const forget = (src) => loaded.delete(src); // for a photo that is no longer used, so it doesn't stay in memory
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return c; };
 export function tile(g, i, x, y, w, h, size) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const th = (size * i.naturalHeight) / i.naturalWidth; for (let b = y; b < y + h; b += th) for (let a = x; a < x + w; a += size) g.drawImage(i, a, b, size + 0.8, th + 0.8); g.restore(); }
 export function cover(g, i, x, y, w, h) { const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), a = w / k, b = h / k; g.drawImage(i, (i.naturalWidth - a) / 2, (i.naturalHeight - b) / 2, a, b, x, y, w, h); }

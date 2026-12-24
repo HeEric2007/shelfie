@@ -26,7 +26,7 @@ export function wire(root) {
 export async function sync() {
   const now = [...app.wish], was = await db.getKV('wishSent', []), gone = was.filter((id) => !app.wish.has(id)).slice(0, 100);
   if (gone.length) await commit(gone.map((id) => ({ delete: doc(`gifts/${uid()}/claims/${id}`) })));
-  if (gone.length || now.length !== was.length) await db.setKV('wishSent', now);
+  if (gone.length || now.length !== was.length) await db.setKV('wishSent', [...now, ...was.filter((id) => !app.wish.has(id) && !gone.includes(id))]);
   // Someone who is no longer a friend shouldn't stay marked as being bought for.
   const mine = await db.getKV('claimed', []), over = mine.filter((p) => !(app.friends || []).some((l) => p.startsWith(`gifts/${l.who}/`)));
   if (over.length && app.friends) { await commit(over.map((p) => ({ delete: doc(p) }))); await db.setKV('claimed', mine.filter((p) => !over.includes(p))); }

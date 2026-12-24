@@ -74,7 +74,7 @@ const okThing = { fig: (v) => /^s[am]-[a-z0-9-]{1,120}$/.test(v), dec: (v) => ha
 export function cleanRoom(r) {
   const rows = whole(r?.rows, 1, MOST, 3); let pics = 0;
   const things = (Array.isArray(r?.things) ? r.things : []).filter((t) => t && has(okThing, t.k) && typeof t.v === 'string' && okThing[t.k](t.v) && (t.k !== 'pic' || ++pics <= PICS)).slice(0, THINGS)
-    .map((t) => ({ k: t.k, v: t.v, x: whole(t.x, 0, 1000, 500), y: whole(t.y, 0, tall(rows), ROW - BASE), turn: whole(t.turn, -180, 180, 0), size: whole(t.size, 40, 300, 100), flip: t.flip === true, c: SIGNS[t.c] ? t.c : 0 }));
+    .map((t) => ({ k: t.k, v: t.v, x: whole(t.x, 0, 1000, 500), y: whole(t.y, 0, tall(rows), ROW - BASE), turn: whole(t.turn, -180, 180, 0), size: whole(t.size, 40, 300, 100), flip: t.flip === true, c: Number.isInteger(t.c) && SIGNS[t.c] ? t.c : 0 }));
   return { name: String(r?.name || '').replace(/\s+/g, ' ').slice(0, 30), wall: has(WALLS, r?.wall) ? r.wall : 'w1', floor: has(FLOORS, r?.floor) ? r.floor : 'f1', shelf: has(SHELVES, r?.shelf) ? r.shelf : 'white', lights: has(LIGHTS, r?.lights) ? r.lights : '', time: has(TIMES, r?.time) ? r.time : 'day', rows, free: r?.free === true, dark: r?.dark === true, shown: r?.shown === true, things, updated: whole(r?.updated, 0, 9e15, 0) };
 }
 // What stands on a shelf or the floor. Everything else can go anywhere.
