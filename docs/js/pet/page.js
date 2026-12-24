@@ -1,0 +1,30 @@
+// The pet's own page: friendship, clothes, its place, tricks, visits and its diary. It is only loaded when someone opens it.
+import { app, on } from '../friends/core.js';
+import * as pet from './state.js';
+import { PLACES, SLOTS, SNACKS, TOYS, TRICKS, WEAR, fits, opens, ready } from './wear.js';
+import { draw as scene, clock, dress, mine, move, speaker } from './scene.js';
+
+const TABS = { diary: 'Diary' };
+const lock = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const pick = (data, on2, art, name, small, open = true) => `<button type="button" class="pickme${open ? '' : ' shut'}" ${data} aria-pressed="${on2}"${open ? '' : ` aria-label="${app.esc(name)}, locked. ${app.esc(small)}"`}><span>${art}${open ? '' : lock}</span><b>${name}</b><small>${small}</small></button>`;
+const when = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+
+const PARTS = {
+  diary() {
+    const name = (e) => app.esc(pet.callName(e.v)), T = { met: (e) => `${name(e)} moved in.`, lvl: (e) => `${name(e)} and you reached level ${e.x}: ${pet.title(Number(e.x)) || ''}.`, fav: (e) => `Found out ${name(e)}’s favorite snack: ${app.esc(e.x)}.`, set: (e) => `Finished ${app.esc(e.x)} together.`, found: (e) => `Found ${name(e)} hiding.`, visit: (e) => `${name(e)} visited ${app.esc(e.x)}.`, guest: (e) => `${app.esc(e.x)}’s pet came over.`, day: (e) => `${e.x} days with ${name(e)}!` }, l = pet.now().log;
+    return `<ul class="diary">${l.map((e) => `<li><b>${T[e.k](e)}</b><small>${when(e.t)}</small></li>`).join('')}</ul>${l.length ? '' : '<p class="soft">Moments you share show up here.</p>'}`;
+  },
+};
+
+export function draw(view, tab) {
+  if (!pet.is()) { view.innerHTML = '<a class="back" href="#home">‹ Home</a><h1>Your pet</h1><p>One of your figures can live on your home page. Give it snacks, dress it up and become friends.</p><button type="button" class="btn wide" data-petpick>Pick a pet</button>'; return; }
+  const now = Object.hasOwn(TABS, tab) ? tab : 'diary', s = pet.steps(), n = pet.now(), fav = pet.bond().k ? SNACKS[pet.favorite()] : '';
+  view.innerHTML = `<a class="back" href="#home">‹ Home</a><div class="pethead"><h1>${app.esc(pet.callName())}</h1><button type="button" class="btn alt" data-petpick>Change</button></div><div class="petstage">${scene(mine(), n)}</div>
+    <div class="note bondcard"><p><b>Level ${s.n}, ${s.title}</b><span>${s.left ? `${s.left} to go` : 'Top level'}</span></p><span class="along"><i style="width:${Math.max(3, s.part * 100)}%"></i></span><small class="soft">${pet.days()} day${pet.days() === 1 ? '' : 's'} together. ${fav ? `Loves ${fav.toLowerCase()}.` : 'You haven’t found its favorite snack yet.'} Say hi and give it snacks to grow closer.</small></div>
+    <div class="seg ptabs" role="group" aria-label="Pet">${Object.entries(TABS).map(([k, t]) => `<button type="button" data-ptab="${k}" aria-pressed="${k === now}">${t}</button>`).join('')}</div><div id="petpart">${PARTS[now]()}</div>`;
+  const box = view.querySelector('.pet'), fig = box.querySelector('.as-me'), say = speaker(box), again = () => { const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, now); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); }; dress(box);
+  box.querySelectorAll('.petfig').forEach((b) => { b.onclick = () => { move(b, clock().asleep ? 'snore' : 'hop'); if (b === fig) pet.hello()?.then?.(again).catch(() => {}); }; });
+  view.querySelectorAll('[data-ptab]').forEach((b) => { b.onclick = () => { history.replaceState(null, '', `#pet/${b.dataset.ptab}`); const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, b.dataset.ptab); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); view.querySelector(`[data-ptab=${b.dataset.ptab}]`).focus({ preventScroll: true }); }; });
+  // Puts the change on right away, and keeps the keyboard where it was.
+  const act = (sel, key, f) => on(view, sel, async (b, d) => { if (b.classList.contains('shut')) { app.toast(b.querySelector('small').textContent.startsWith('Level') ? `Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}` : `To unlock it: ${b.querySelector('small').textContent}`); return; } await f(d[key]); again(); view.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true }); });
+}

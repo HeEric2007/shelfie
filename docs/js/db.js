@@ -72,7 +72,7 @@ export async function restore(b) {
   if (use) await setKV('pics', { ...old, v });
   await setKV('profile', { ...p, name: p.name || was.name, bio: p.bio || was.bio, avatar: p.avatar || was.avatar, banner: p.banner || was.banner, bday: p.bday || was.bday, theme: p.theme || was.theme, ...(p.favs.length ? {} : { favs: was.favs, slots: was.slots }), ...(use && { pics: v }), updated: v });
   const room = cleanRoom(b.room), now = cleanRoom(await getKV('room', null)); if (room.updated && !now.updated) await setKV('room', { ...room, shown: false, updated: v });
-  if (b.pet && !(await getKV('pet', null))?.v) await setKV('pet', b.pet); // cleaned when it is read
+  if (b.pet && !(await getKV('pet', null))?.v) await setKV('pet', { ...b.pet, open: false, out: null }); // cleaned when it is read. Visits need a new yes
   await setKV('history', joinHistory(b.history, await getKV('history', [])));
   const fh = await getKV('figHist', {}); for (const i of items) fh[i.id] = joinHistory(b.figHist?.[i.id], fh[i.id]);
   await setKV('figHist', fh);

@@ -4,12 +4,12 @@ import * as db from '../db.js';
 import { user, store, doc, read } from '../sync.js';
 import { commit, put } from '../social.js';
 import { app, first, on, uid } from '../friends/core.js';
-import * as pet from '../pet.js';
+import * as pet from '../pet/state.js';
 import { PACK, makeSticker } from '../friends/sticker.js';
 import { controls, grip, pinch, reveal, ungrip } from './handle.js';
 import { BASE, DARK, DECOR, DEEP, FLOOR, FLOORS, GROUPS, LIGHTS, MOST, NAP, PICS, ROW, SHELVES, SIGNS, STARTS, THINGS, TIMES, UNDER, WALLS, cleanRoom, high, img, light, napY, open, settle, shining, stands, start, tall, wide } from './look.js';
 
-const M = { r: null, at: 0, sent: 0, pet: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
+const M = { r: null, at: 0, sent: 0, here: true }, view = { edit: false, pick: -1, undo: [], who: '' }, guests = new Map(); // here: false while the database doesn't have rooms yet
 const $ = (s, r = document) => r.querySelector(s), sheet = () => $('#sheet'), whole = (n, lo, hi) => Math.round(Math.min(hi, Math.max(lo, n))), copy = (o) => JSON.parse(JSON.stringify(o));
 const member = () => !!(uid() && user()?.member && app.prof.handle);
 export const mine = () => M.r && { ...M.r, things: known(M.r) };
@@ -20,8 +20,6 @@ export async function load() { M.r ??= cleanRoom(await db.getKV('room', null)); 
 let timer = null;
 // With no signal it tries again by itself, waiting longer each time.
 const later = (ms, next = 2e4) => { clearTimeout(timer); timer = setTimeout(() => sync(true).catch(() => later(next, Math.min(next * 2, 6e5))), ms); };
-// The pet travels along with the room. What is online is read again first, so a newer room isn't replaced by an older one.
-pet.onsave(() => { M.at = 0; later(3000); });
 async function keep() { M.r.updated = Date.now(); await db.setKV('room', M.r); later(4000); }
 // A figure that left my collection leaves the room too: right away here, or once everything is synced if it left on another device.
 export async function tidy() { await load(); const l = known(M.r); if (view.edit || !app.items.length || l.length === M.r.things.length) return; M.r.things = l; await keep(); }
@@ -34,12 +32,12 @@ export async function left(figId) {
 export async function sync(now) {
   if (!member() || !M.here || !now && Date.now() - M.at < 3e5 || view.edit && !now) return; await load();
   try {
-    if (!now || !M.at) { const d = await store(doc(`rooms/${uid()}`)), f = d && read(d); M.at = Date.now(); M.sent = f ? Number(f.updated) || 0 : 0; let r = null; if (f) try { r = JSON.parse(f.data); } catch { /* unreadable, so mine stays */ } M.pet = Number(r?.pet?.at) || 0; if (r?.pet && await pet.meet(r.pet) && ['', '#', '#home'].includes(location.hash) && !$('dialog[open]')) app.render(true); if (r && M.sent > M.r.updated && !view.edit) { { M.r = cleanRoom({ ...r, shown: f.shown === true, updated: M.sent }); await db.setKV('room', M.r); if (location.hash === '#room' && !$('dialog[open]')) app.render(true); } } }
-    if (M.r.updated > M.sent || pet.now().at > M.pet) { const { shown, updated, ...r } = M.r, mine = pet.now(); await commit([put(`rooms/${uid()}`, { data: JSON.stringify({ ...r, ...(mine.at ? { pet: mine } : {}) }), shown, updated })]); M.sent = updated; M.pet = mine.at; }
+    if (!now || !M.at) { const d = await store(doc(`rooms/${uid()}`)), f = d && read(d); M.at = Date.now(); M.sent = f ? Number(f.updated) || 0 : 0; let r = null; if (f) try { r = JSON.parse(f.data); } catch { /* unreadable, so mine stays */ } if (r?.pet && await pet.meet(r.pet) && ['', '#', '#home'].includes(location.hash) && !$('dialog[open]')) app.render(true); /* the pet used to be kept with the room */ if (r && M.sent > M.r.updated && !view.edit) { { M.r = cleanRoom({ ...r, shown: f.shown === true, updated: M.sent }); await db.setKV('room', M.r); if (location.hash === '#room' && !$('dialog[open]')) app.render(true); } } }
+    if (M.r.updated > M.sent) { const { shown, updated, ...r } = M.r; await commit([put(`rooms/${uid()}`, { data: JSON.stringify(r), shown, updated })]); M.sent = updated; }
   } catch (e) { if (e.status !== 403) throw e; M.here = false; }
 }
-export const reset = () => { clearTimeout(timer); Object.assign(M, { r: null, at: 0, sent: 0, pet: 0, here: true }); Object.assign(view, { edit: false, pick: -1, undo: [], who: '' }); guests.clear(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && M.r && (M.at && M.r.updated > M.sent || pet.now().at > M.pet)) sync(true).catch(() => {}); });
+export const reset = () => { clearTimeout(timer); Object.assign(M, { r: null, at: 0, sent: 0, here: true }); Object.assign(view, { edit: false, pick: -1, undo: [], who: '' }); guests.clear(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && M.r && M.at && M.r.updated > M.sent) sync(true).catch(() => {}); });
 
 /* ---- drawing ---- */
 // In my own room only figures I still have are shown. A visitor sees whatever the friend put up.

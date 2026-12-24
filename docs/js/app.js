@@ -10,7 +10,7 @@ import { ask } from './pop.js';
 import { pull } from './pull.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
-import * as pet from './pet.js';
+import * as pet from './pet/index.js';
 import * as sharing from './room/share.js';
 import * as features from './friends/index.js';
 import { ebayUrl, plain, searchText, costOf, totalOf, valueOf } from './pricing.js';
@@ -121,9 +121,9 @@ addEventListener('resize', inkAlign);
 function home() {
   const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
   const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
-  const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, mine2 = pet.is(), petKey = mine2 ? `${mine2} ${pet.now().at} ${new Date().getHours()}` : '';
+  const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, mine2 = pet.is(), petKey = esc(pet.key());
   view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
-    <div class="stage3d"><div id="mascot" data-pet="${petKey}" style="position:absolute;inset:0">${mine2 ? pet.scene() : ''}</div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button class="petname" data-petpick ${mine2 ? `aria-label="${esc(pet.label())}, your pet. Change"` : ''}>${esc(pet.label())}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
+    <div class="stage3d"><div id="mascot" data-pet="${petKey}" style="position:absolute;inset:0">${mine2 ? pet.scene() : ''}</div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button class="petname" ${mine2 ? `data-go="pet" aria-label="${esc(pet.label())}, your pet. Open its page"` : 'data-petpick'}>${esc(pet.label())}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
     <div class="go"><button class="pill" data-lights><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOut() ? 'Lights on' : 'Lights off'}</button></div></section>`;
   roll($('.nums b'), ui.cat, total);
@@ -314,7 +314,7 @@ async function runSync() {
   syncs++; showSync();
   try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (needsCode && $('#syncstate')) settings(); }
   syncs--; showSync();
-  if (!syncError) { await myroom.tidy(); await runSocial(); }
+  if (!syncError) { await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
@@ -728,7 +728,7 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!await ask('Sign out?', account.user().member === false ? 'Your collection stays on this phone.' : 'Your collection stays in your account and is removed from this device.', 'Sign out')) return;
-    try { await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { if (account.user()?.member) { await pet.sync(true); await myroom.sync(true); } await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); pet.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
@@ -810,12 +810,12 @@ document.addEventListener('click', (e) => {
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
   setTheme();
-  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view), room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }[tab] || home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  inkAlign();
+  ({ home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view), pet: () => { pet.page(view, id).catch((e) => toast(`Could not open this page. ${e.message}`)); }, room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }[tab] || home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab === 'pet' ? 'home' : ['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  inkAlign(); pet.peek(view, id ? '' : tab);
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help', 'versions']; let at = 0;
+const ORDER = ['home', 'pet', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help', 'versions']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;

@@ -62,7 +62,13 @@ Tap **Pick a pet** on the home page, or open a figure you own and tap **Make it 
 - Tap it and it hops and says hi. Hippers peek up over the hill.
 - The sky follows the time of day. At night it sleeps in a nightcap, and a Smiski glows.
 - It wears a party hat on your birthday and a Santa hat in December, and it celebrates when you add a figure or finish a set.
-- Tap its name to rename it, choose another figure, or go back to the 3D one.
+- Tap its name to open its own page. From there you can rename it, choose another figure, or go back to the 3D one.
+
+There's more to do as you get to know each other:
+
+- **Snacks:** tap the cookie, then drag a snack to your pet or just tap one. Every pet has a favorite for you to find.
+- **Friendship:** saying hi, giving snacks and adding figures bring you closer. There are 10 levels, and they only go up. Your pet never gets sad or hungry while you're away.
+- **Diary:** remembers the day it moved in, new levels, finished sets and visits.
 
 ## Decorate your room
 
@@ -126,7 +132,6 @@ New accounts start with one friend: **@er1che**, who made Shelfie, shown in gold
 - **Finish a set together:** on a shared shelf, tap **Pick a set**. Everyone who joins in shares which figures they have from that set, so you can see who has which one and what's still missing. It updates as you find more, and you can stop any time.
 - **Group shelf:** see what you and your friends have together, who has what, and which figures nobody has found yet.
 - **Birthdays:** add yours in **Edit profile** and friends get a reminder two weeks before. It's only a month and day, never a year.
-- **Badges:** earn them as your shelf grows. These work without an account.
 - **Notes:** leave a ready-made note, like "Cutest shelf ever".
 
 A red dot on **Profile** means something new is waiting. Shelfie doesn't send notifications.
