@@ -33,7 +33,7 @@ export async function dress(root) {
 }
 
 /* ---- on the home page ---- */
-export const label = () => (pet.is() ? pet.callName() : 'Pick a pet');
+export const label = () => pet.callName();
 export const key = () => { const v = pet.is(), n = pet.now(), out = pet.away(), g = visit.guest(); return v ? [v, pet.bond().n, pet.bond().w, pet.pal(), n.place, n.toy, new Date().getHours(), !!out, g?.from || '', !!seek.hiding()].join(' ') : ''; };
 export function scene() {
   const out = pet.away(), hiding = seek.hiding(), g = visit.guest(), n = pet.now(), who = mine();

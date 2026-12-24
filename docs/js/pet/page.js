@@ -36,7 +36,7 @@ const PARTS = {
 const sheet = () => `<h3>What’s next</h3><ul class="diary">${Array.from({ length: 9 }, (_, i) => i + 2).filter((n) => n > pet.level()).slice(0, 3).map((n) => `<li><b>Level ${n}: ${pet.title(n)}</b><small>${opens(n).map((s) => s[0].toUpperCase() + s.slice(1)).join('. ') || 'You’re closer than ever'}</small></li>`).join('') || '<li><b>You’ve reached the top level.</b></li>'}</ul>`;
 
 export function draw(view, tab) {
-  if (!pet.is()) { view.innerHTML = '<a class="back" href="#home">‹ Home</a><h1>Your pet</h1><p>One of your figures can live on your home page. Give it snacks, dress it up and become friends.</p><button type="button" class="btn wide" data-petpick>Pick a pet</button>'; return; }
+  pet.settle();
   const now = Object.hasOwn(TABS, tab) ? tab : 'wear', s = pet.steps(), n = pet.now(), fav = pet.bond().k ? SNACKS[pet.favorite()] : '';
   view.innerHTML = `<a class="back" href="#home">‹ Home</a><div class="pethead"><h1>${app.esc(pet.callName())}</h1><button type="button" class="btn alt" data-petpick>Change</button></div><div class="petstage"${['wear', 'place', 'tricks'].includes(now) ? ' data-stays' : ''}><div>${scene(mine(), n)}</div></div>
     <div class="note bondcard"><p><b>Level ${s.n}, ${s.title}</b><span>${s.left ? `${s.left} to go` : 'Top level'}</span></p><span class="along"><i style="width:${Math.max(3, s.part * 100)}%"></i></span><small class="soft">${pet.days()} day${pet.days() === 1 ? '' : 's'} together. ${fav ? `Loves ${fav.toLowerCase()}.` : 'You haven’t found its favorite snack yet.'} Say hi and give it snacks to grow closer.</small></div>

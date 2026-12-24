@@ -18,6 +18,8 @@ export const PLACES = { '': ['Open sky', 1], meadow: ['Meadow', 1], beach: ['Bea
 // Taken from the room decorations: name, level, width compared to the circle.
 export const TOYS = { d39: ['Cushion', 1, 0.2], d32: ['Teddy', 1, 0.17], d1: ['Plant', 2, 0.17], d10: ['Mushroom lamp', 3, 0.17], d40: ['Goldfish', 5, 0.18], d33: ['Radio', 6, 0.2], d31: ['Sleeping cat', 8, 0.24], d38: ['Trophy', 10, 0.15] };
 export const TRICKS = { wiggle: ['Wiggle', 2], spin: ['Spin', 3], jump: ['Big jump', 4], dance: ['Dance', 5], flip: ['Backflip', 6], moon: ['Moonwalk', 8], shine: ['Sparkle', 10] };
+// Anyone can have one of these, also with an empty shelf. The first Smiski or Sonny Angel moves in by itself.
+export const STARTERS = { 'sm-series-1--sitting': 'Moss', 'sm-cheer-series--cheering': 'Pip', 'sm-yoga-series--lotus-pose': 'Fern', 'sa-animal-series-1--rabbit': 'Mochi', 'sa-animal-series-1--panda': 'Bao', 'sa-fruit-series--strawberry': 'Berry' };
 export const SNACKS = { s1: 'Strawberry', s2: 'Cookie', s3: 'Donut', s4: 'Rice ball', s5: 'Boba', s6: 'Carrot' };
 // What a pet can bring to a friend.
 export const NOTES = { n1: 'Hi from us!', n2: 'We miss you!', n3: 'Nice new figure!', n4: 'Happy birthday!', n5: 'Let’s hang out soon!', n6: 'Good luck today!' };

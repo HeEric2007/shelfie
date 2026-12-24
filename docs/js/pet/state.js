@@ -4,7 +4,7 @@ import * as db from '../db.js';
 import { app, uid } from '../friends/core.js';
 import { user, store, doc, read } from '../sync.js';
 import { commit, put } from '../social.js';
-import { PLACES, SNACKS, TOYS, TRICKS, isWear } from './wear.js';
+import { PLACES, SNACKS, STARTERS, TOYS, TRICKS, isWear } from './wear.js';
 
 export const NAME = 16, DAY = 864e5, AWAY = 4 * 36e5, FULL = 5;
 const LEVELS = [0, 10, 30, 60, 100, 150, 210, 280, 360, 450], TITLES = ['New friends', 'Warming up', 'Pals', 'Good friends', 'Close friends', 'Great friends', 'Best friends', 'Partners', 'Inseparable', 'Family'];
@@ -18,35 +18,40 @@ export function clean(p) {
   for (const [id, b] of Object.entries(p?.bonds && typeof p.bonds === 'object' ? p.bonds : {}).slice(0, BONDS)) if (isFig(id)) bonds[id] = cleanBond(b);
   if (v) bonds[v] ??= cleanBond({ s: p.since, n: p.name }); // from before friendship was counted
   const o = p?.out;
-  return { v, at: time(p?.at), bonds, pal: isFig(p?.pal) && p.pal !== v ? p.pal : '', place: Object.hasOwn(PLACES, p?.place) ? p.place : '', toy: Object.hasOwn(TOYS, p?.toy) ? p.toy : '', hide: p?.hide !== false, open: p?.open === true,
+  return { v, auto: p?.auto === true, at: time(p?.at), bonds, pal: isFig(p?.pal) && p.pal !== v ? p.pal : '', place: Object.hasOwn(PLACES, p?.place) ? p.place : '', toy: Object.hasOwn(TOYS, p?.toy) ? p.toy : '', hide: p?.hide !== false, open: p?.open === true,
     treats: num(p?.treats), seen: num(p?.seen), guests: num(p?.guests), day: { d: /^\d{4}-\d\d-\d\d$/.test(p?.day?.d) ? p.day.d : '', hi: p?.day?.hi === true, eat: num(p?.day?.eat, 999) },
     log: (Array.isArray(p?.log) ? p.log : []).filter((e) => KINDS.includes(e?.k)).map((e) => ({ t: time(e.t), k: e.k, v: isFig(e.v) ? e.v : '', x: tidyName(e.x, 60) })).sort((a, b) => b.t - a.t).slice(0, LOG),
     out: typeof o?.to === 'string' && /^[A-Za-z0-9]{1,128}$/.test(o.to) ? { to: o.to, name: tidyName(o.name, 30), t: time(o.t), home: o.home === true } : null };
 }
 let me = clean(null);
-export const load = async () => { me = clean(await db.getKV('pet', null)); };
+export const load = async () => { me = clean(await db.getKV('pet', null)); settle(); };
 export const now = () => me;
 export const reset = () => { me = clean(null); K.at = K.sent = 0; clearTimeout(K.timer); };
 
 // What two devices know, put together. The newest choice wins; friendship, counts and the diary only add up.
 export function join(a, b) {
-  const [n, o] = a.at >= b.at ? [a, b] : [b, a], bonds = {};
+  const rank = (p) => (p.v ? 2 - p.auto : 0), [n, o] = (rank(a) - rank(b) || a.at - b.at) >= 0 ? [a, b] : [b, a], bonds = {}; // a pet someone picked beats one that moved in by itself
   for (const id of new Set([...Object.keys(n.bonds), ...Object.keys(o.bonds)])) { const x = n.bonds[id], y = o.bonds[id]; bonds[id] = x && y ? { ...x, p: Math.max(x.p, y.p), s: Math.min(x.s || y.s, y.s || x.s), k: x.k || y.k } : x || y; }
   const log = new Map([...n.log, ...o.log].map((e) => [`${e.k} ${e.v} ${e.x} ${['found', 'visit', 'guest'].includes(e.k) ? e.t : ''}`, e]));
   return clean({ ...n, bonds, log: [...log.values()], treats: Math.max(n.treats, o.treats), seen: Math.max(n.seen, o.seen), guests: Math.max(n.guests, o.guests), day: n.day.d === o.day.d ? { d: n.day.d, hi: n.day.hi || o.day.hi, eat: Math.max(n.day.eat, o.day.eat) } : n.day.d > o.day.d ? n.day : o.day });
+}
+// Everyone has a pet. Without one, or when the figure left the collection, a starter moves in until another is picked.
+export function settle() {
+  if (is() || !app.figOf?.size) return; const v = Object.keys(STARTERS).find((id) => id.startsWith(app.cat === 'sonny' ? 'sa-' : 'sm-') && app.figOf.get(id)?.img); if (!v) return;
+  me = clean({ ...me, v, auto: true, pal: me.pal === v ? '' : me.pal, bonds: { ...me.bonds, [v]: me.bonds[v] || { s: Date.now(), n: STARTERS[v] } } }); db.setKV('pet', me).catch(() => {});
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export async function meet(p) {
   const other = clean(p); if (!other.at) return false;
   const next = join(me, other); if (same(next, me)) return false;
   const looks = next.v !== me.v || next.at !== me.at && !same([next.pal, next.place, next.toy, next.bonds[next.v]?.w], [me.pal, me.place, me.toy, me.bonds[me.v]?.w]);
-  me = next; await db.setKV('pet', me); return looks;
+  me = next; await db.setKV('pet', me); settle(); return looks;
 }
 // slow: small things, like a treat, wait a little and travel together.
 export async function save(o, slow) { me = clean({ ...me, ...o, at: Math.max(Date.now(), me.at + 1) }); await db.setKV('pet', me); later(slow ? 2e4 : 3e3); }
 
 /* ---- who it is ---- */
-export const is = () => (me.v && app.figOf.get(me.v)?.img && app.owned(me.v) ? me.v : '');
+export const is = () => (me.v && app.figOf.get(me.v)?.img && (app.owned(me.v) || Object.hasOwn(STARTERS, me.v)) ? me.v : '');
 export const pal = () => (me.pal && me.pal !== me.v && app.figOf.get(me.pal)?.img && app.owned(me.pal) ? me.pal : '');
 export const bond = (v = me.v) => me.bonds[v] || cleanBond(null);
 export const callName = (v = me.v) => bond(v).n || app.figOf.get(v)?.name || 'Your pet';
@@ -62,9 +67,8 @@ export const away = () => (me.out && !me.out.home && Date.now() - me.out.t < AWA
 export const stats = () => ({ treats: me.treats, seen: me.seen, guests: me.guests, level: top(), days: Math.max(me.v ? days() : 0, ...me.log.filter((e) => e.k === 'day').map((e) => Number(e.x) || 0)) });
 export async function choose(v, name) {
   const first = !me.bonds[v], b = { ...bond(v), s: bond(v).s || Date.now(), n: tidyName(name) }, bonds = { [v]: b, ...Object.fromEntries(Object.entries(me.bonds).filter(([id]) => id !== v).slice(0, BONDS - 1)) };
-  await save({ v, bonds, pal: me.pal === v ? '' : me.pal, log: first ? [{ t: Date.now(), k: 'met', v }, ...me.log] : me.log });
+  await save({ v, auto: false, bonds, pal: me.pal === v ? '' : me.pal, log: first ? [{ t: Date.now(), k: 'met', v }, ...me.log] : me.log });
 }
-export const none = () => save({ v: '' });
 export const wear = (slot, k) => { const w = [...bond().w], i = 'hfn'.indexOf(slot); w[i] = w[i] === k ? '' : k; return save({ bonds: { ...me.bonds, [me.v]: { ...bond(), w } } }); };
 export const note = (k, x = '', v = me.v) => ({ t: Date.now(), k, v, x });
 
