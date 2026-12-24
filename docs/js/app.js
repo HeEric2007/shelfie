@@ -312,7 +312,7 @@ $('#sync').onclick = async () => { $('#sync').disabled = true; await runSync(); 
 async function runSync() {
   if (!account.user()) return;
   syncs++; showSync();
-  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (needsCode && $('#syncstate')) settings(); }
+  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (!account.user()) syncError = ''; if (needsCode && $('#syncstate')) settings(); }
   syncs--; showSync();
   if (!syncError) { await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();

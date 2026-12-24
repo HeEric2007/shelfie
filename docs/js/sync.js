@@ -15,6 +15,8 @@ const WORDS = {
 let me = null, token = null, until = 0;
 const fail = (code) => Object.assign(new Error(WORDS[code]), { code });
 export const user = () => me;
+// Adds something to the saved sign-in, unless that person signed out while we waited for an answer.
+const keep = async (uid, more) => { if (!me || me.uid !== uid) throw new Error('You signed out.'); me = { ...me, ...more }; await db.setKV('account', me); };
 export const load = async () => { me = available ? await db.getKV('account', null) : null; return me; };
 
 async function call(url, body, form) {
@@ -48,10 +50,10 @@ const forget = async () => { me = null; token = null; until = 0; await db.setKV(
 export const doc = (path) => `${DOCS}/${path}`;
 // Marks the code as used and this person as a member in one step. The database rules check both.
 export async function claim(code) {
-  code = tidy(code); if (!/^[A-Z2-9]{8}$/.test(code)) throw fail('BAD_CODE');
+  code = tidy(code); if (!/^[A-Z2-9]{8}$/.test(code)) throw fail('BAD_CODE'); const { uid } = me;
   const writes = [{ update: { name: doc(`codes/${code}`), fields: { uid: { stringValue: me.uid } } }, updateMask: { fieldPaths: ['uid'] }, currentDocument: { exists: true } }, { update: { name: doc(`members/${me.uid}`), fields: { code: { stringValue: code } } }, currentDocument: { exists: false } }];
   try { await store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes }) }); } catch (e) { throw [400, 403, 404, 409].includes(e.status) ? fail('BAD_CODE') : e; }
-  me = { ...me, member: true }; await db.setKV('account', me);
+  await keep(uid, { member: true });
 }
 /* Only the owner's account can do these. For everyone else the database refuses, and the app shows nothing. */
 export async function codes() {
@@ -68,12 +70,16 @@ export async function newCode(name) {
 // Also takes down their profile and frees their username.
 export const revoke = ({ code, uid, handle }) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [...(uid ? [{ delete: doc(`members/${uid}`) }, { delete: doc(`profiles/${uid}`) }] : []), ...(handle ? [{ delete: doc(`handles/${handle}`) }] : []), { delete: doc(`codes/${code}`) }] }) }).then((r) => { if (uid) for (const k of ['pics', 'feeds', 'walls', 'rooms', 'pets']) store(doc(`${k}/${uid}`), { method: 'DELETE' }).catch(() => {}); return r; });
 export const reset = (email) => call(`${AUTH}:sendOobCode`, { requestType: 'PASSWORD_RESET', email }).catch((e) => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
-async function bearer() {
-  if (Date.now() < until) return token;
+// Several requests often start at once. They share one renewal instead of each asking for their own.
+let renewing = null;
+const bearer = async () => { if (Date.now() < until) return token; if (!me) throw new Error('Please sign in again.'); return (renewing ??= renew(me).finally(() => { renewing = null; })); };
+async function renew({ uid, refresh }) {
   try {
-    const j = await call(TOKEN, { grant_type: 'refresh_token', refresh_token: me.refresh }, true);
+    const j = await call(TOKEN, { grant_type: 'refresh_token', refresh_token: refresh }, true);
+    if (me?.uid !== uid) throw new Error('You signed out.');
+    if (Date.now() < until) return token; // signed in again meanwhile
     token = j.id_token; until = Date.now() + (j.expires_in - 120) * 1000;
-    if (j.refresh_token !== me.refresh) { me = { ...me, refresh: j.refresh_token }; await db.setKV('account', me); }
+    if (j.refresh_token !== refresh) await keep(uid, { refresh: j.refresh_token });
     return token;
   } catch (e) { if (/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(e.code)) throw new Error('Please sign in again.'); throw e; }
 }
@@ -108,12 +114,12 @@ let running = null, again = false;
 export function sync() {
   if (!me || leaving) return Promise.resolve(false);
   if (running) { again = true; return running; }
-  running = (async () => {
+  const { uid } = me; running = (async () => {
     try {
-      if (!me.member) { const member = !!(await store(doc(`members/${me.uid}`))); me = { ...me, member }; await db.setKV('account', me); if (!member) throw fail('NEEDS_CODE'); }
+      if (!me.member) { const member = !!(await store(doc(`members/${me.uid}`))); await keep(uid, { member }); if (!member) throw fail('NEEDS_CODE'); }
       let c = false; do { again = false; c = (await once()) || c; } while (again); return c;
     } catch (e) {
-      if (e.status === 403 && me) { me = { ...me, member: false }; await db.setKV('account', me); throw fail('NEEDS_CODE'); } // access was taken away
+      if (e.status === 403 && me?.uid === uid) { await keep(uid, { member: false }); throw fail('NEEDS_CODE'); } // access was taken away
       throw e;
     } finally { running = null; }
   })();
@@ -121,8 +127,8 @@ export function sync() {
 }
 async function once() {
   // Read before anything else, so a change made meanwhile is always noticed next time.
-  const mark = await localMark(), stateDoc = await store(`${home()}/meta/state`), state = stateDoc ? read(stateDoc) : {};
-  if (state.rev && state.rev === me.rev && mark === me.mark) { me = { ...me, synced: Date.now() }; await db.setKV('account', me); return false; }
+  const { uid } = me, mark = await localMark(), stateDoc = await store(`${home()}/meta/state`), state = stateDoc ? read(stateDoc) : {};
+  if (state.rev && state.rev === me.rev && mark === me.mark) { await keep(uid, { synced: Date.now() }); return false; }
   const remote = new Map(); let page = '';
   do {
     const r = await store(`${home()}/items?pageSize=300${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
@@ -166,7 +172,7 @@ async function once() {
   if ((await db.getKV('wishAt', 0)) === wishAt) { await db.setKV('wishlist', list); await db.setKV('wishAt', at); }
   for (const i of await db.all()) if (i.photoAt && (await db.photo(i.id)) === null) { const d = await store(`${home()}/photos/${i.id}`), p = d && read(d).data; if (db.isPic(p)) await db.put(i, p); }
   // Only a pass that found nothing to do proves both sides match, so only that one lets the next sync skip.
-  const same = !up.length && !changed; me = { ...me, synced: Date.now(), rev: same ? state.rev : '', mark: same ? mark : '' }; await db.setKV('account', me);
+  const same = !up.length && !changed; await keep(uid, { synced: Date.now(), rev: same ? state.rev : '', mark: same ? mark : '' });
   return changed;
 }
 // Deletes everything this account has stored online, then the sign-in itself. What is on this device stays.
