@@ -5,7 +5,7 @@ import { PLACES, SLOTS, SNACKS, TOYS, TRICKS, WEAR, fits, opens, ready } from '.
 import { draw as scene, clock, dress, mine, move, speaker } from './scene.js';
 import { all as badges } from '../friends/badge.js';
 
-const TABS = { wear: 'Clothes', diary: 'Diary' };
+const TABS = { wear: 'Clothes', place: 'Place', diary: 'Diary' };
 const lock = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const pick = (data, on2, art, name, small, open = true) => `<button type="button" class="pickme${open ? '' : ' shut'}" ${data} aria-pressed="${on2}"${open ? '' : ` aria-label="${app.esc(name)}, locked. ${app.esc(small)}"`}><span>${art}${open ? '' : lock}</span><b>${name}</b><small>${small}</small></button>`;
 const when = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
@@ -14,6 +14,10 @@ const PARTS = {
   wear() {
     const w = pet.bond().w, got = new Map(badges().map((b) => [b.icon, b]));
     return `<p class="soft small">Badges unlock new clothes. Tap something again to take it off.</p>${Object.entries(SLOTS).map(([slot, title], i) => `<h3>${title}</h3>${fits(pet.is(), slot) ? '' : `<p class="soft small">These don’t show on ${app.esc(pet.callName())}, because of how it’s posed.</p>`}<div class="picks">${Object.entries(WEAR).filter(([, x]) => x[1] === slot).sort(([, a], [, b]) => (!b[5] || got.get(b[5])?.ok || 0) - (!a[5] || got.get(a[5])?.ok || 0)).map(([k, x]) => { const b = got.get(x[5]), open = !b || b.ok || w[i] === k; return pick(`data-wearit="${k}"`, w[i] === k, `<img src="img/pet/${k}.svg" alt="" loading="lazy">`, x[0], w[i] === k ? 'Wearing it' : open ? b ? b.name : 'Yours' : `${b.how}${b.need > 1 ? ` (${b.n}/${b.need})` : ''}`, open); }).join('')}</div>`).join('')}`;
+  },
+  place() {
+    const n = pet.now(), top = pet.top(), need = (l) => `Level ${l}`;
+    return `<h3>Where it lives</h3><div class="picks">${Object.entries(PLACES).map(([k, [name, l]]) => pick(`data-place="${k}"`, n.place === k, `<i class="mini sky-noon">${k ? `<img src="img/pet/p-${k}.svg" alt="" loading="lazy">` : ''}</i>`, name, l > top ? need(l) : n.place === k ? 'Living here' : 'Yours', l <= top)).join('')}</div><h3>Something of its own</h3><div class="picks">${Object.entries(TOYS).map(([k, [name, l]]) => pick(`data-toy="${k}"`, n.toy === k, `<img src="img/room/${k}.svg" alt="" loading="lazy">`, name, l > top ? need(l) : n.toy === k ? 'Out now' : 'Yours', l <= top)).join('')}</div>`;
   },
   diary() {
     const name = (e) => app.esc(pet.callName(e.v)), T = { met: (e) => `${name(e)} moved in.`, lvl: (e) => `${name(e)} and you reached level ${e.x}: ${pet.title(Number(e.x)) || ''}.`, fav: (e) => `Found out ${name(e)}’s favorite snack: ${app.esc(e.x)}.`, set: (e) => `Finished ${app.esc(e.x)} together.`, found: (e) => `Found ${name(e)} hiding.`, visit: (e) => `${name(e)} visited ${app.esc(e.x)}.`, guest: (e) => `${app.esc(e.x)}’s pet came over.`, day: (e) => `${e.x} days with ${name(e)}!` }, l = pet.now().log;
@@ -33,6 +37,7 @@ export function draw(view, tab) {
   // Puts the change on right away, and keeps the keyboard where it was.
   const act = (sel, key, f) => on(view, sel, async (b, d) => { if (b.classList.contains('shut')) { app.toast(b.querySelector('small').textContent.startsWith('Level') ? `Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}` : `To unlock it: ${b.querySelector('small').textContent}`); return; } await f(d[key]); again(); view.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true }); });
   act('[data-wearit]', 'wearit', async (k) => { await pet.wear(WEAR[k][1], k); });
+  act('[data-place]', 'place', (k) => pet.save({ place: k })); act('[data-toy]', 'toy', (k) => pet.save({ toy: n.toy === k ? '' : k }));
   if (now === 'wear' && !fitted) ready().then(() => { fitted = true; if (view.contains(box) && !fits(pet.is(), 'h')) again(); });
 }
 let fitted = false;
