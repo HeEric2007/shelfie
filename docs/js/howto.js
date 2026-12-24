@@ -10,11 +10,24 @@ const SHOWS = {
       [50.2, 'See what it’s worth', 'Collection adds up your shelf, using eBay asking prices as a guide.'],
       [55.6, 'Make your profile yours', 'Tap Edit profile for a picture, banner and shelf style. Hold a favorite and drag it to any spot.'],
       [65, 'Add friends', 'Ask whoever runs this Shelfie for an access code, then create your account. After that you can trade, plan gifts and see what friends find.'],
-      [81, 'More to play with', 'Rooms, the photo booth and pets. The What’s new video shows them all.'],
+      [81, 'More to play with', 'Rooms, the photo booth and pets. The videos in Version history show them all.'],
     ],
   },
   new: {
-    name: 'What’s new', file: 'video/whats-new.mp4?v=1', words: 'video/whats-new.vtt', poster: 'img/whats-new.webp?v=1', secs: 89, said: 'What’s new in Shelfie, 1 minute 29 seconds', parts: [
+    name: 'What’s new', file: 'video/whats-new-1-1.mp4?v=1', words: 'video/whats-new-1-1.vtt', poster: 'img/whats-new-1-1.webp?v=1', secs: 57, said: 'What’s new in Shelfie, 57 seconds', parts: [
+      [4.2, 'Snacks', 'Tap the cookie on the home page, then tap a snack or drag it to your pet. Every pet has a favorite.'],
+      [11.3, 'Friendship', 'Saying hi and giving snacks bring you closer. There are 10 levels, and they never go down.'],
+      [15.6, 'Clothes and badges', 'Tap your pet’s name on the home page, then Clothes. Badges unlock more to wear.'],
+      [21.3, 'Places and toys', 'Under Place. New ones open up as you get closer.'],
+      [25.5, 'Tricks', 'Your pet learns them as you get closer, and shows them when you tap it.'],
+      [29.1, 'A best friend', 'Also under Place. A second figure moves in, and the two of them talk.'],
+      [33.5, 'Hide and seek', 'Some days your pet hides on another tab. You can turn this off on its page.'],
+      [38.8, 'Visits', 'Send your pet to a friend, or give theirs a snack. This needs an account, and it’s off until you turn it on.'],
+      [48.2, 'Diary', 'Your best moments together, on your pet’s page.'],
+    ],
+  },
+  first: {
+    name: 'What came in 1.0', file: 'video/whats-new.mp4?v=1', words: 'video/whats-new.vtt', poster: 'img/whats-new.webp?v=1', secs: 89, said: 'What came in Shelfie 1.0, 1 minute 29 seconds', parts: [
       [4.3, 'Decorate your room', 'Profile, then My room. Drag anything to move it. Tap it, then pull its corner or use the sliders to resize and tilt it.'],
       [19, 'Visit a friend’s room', 'If they let friends in, there’s a Visit room button on their profile.'],
       [22.4, 'Turn the lights off', 'At the top of your room. Your Smiski glow, and your Sonny Angels fall asleep.'],
@@ -27,13 +40,14 @@ const SHOWS = {
     ],
   },
 };
-// Every version, newest first. For a new one, add it at the top, update the video above and raise NEWS: everyone is then told about it once.
+// Every version, newest first. For a new one, add it at the top, add its video above and raise NEWS: everyone is then told about it once.
 export const VERSIONS = [
-  { name: '1.0', date: 'December 23, 2026', text: 'Rooms, a photo booth, pets and more.', also: ['A guestbook on every profile', 'Gift swaps, where friends draw names', 'A figure of the day to vote on', 'Sets you can finish together with a friend', 'Favorites you can drag to any spot', 'Save to Photos for your pictures', 'An updated tutorial, under How to'] },
+  { name: '1.1', date: 'December 23, 2026', show: SHOWS.new, text: 'Pets can do a lot more now.', also: ['Nine new badges', 'A picture of your pet that stays in view while you dress it', 'Smaller price histories that match on all your devices', 'Scans keep going if one photo fails', 'Less battery use on the home page', 'Small fixes all over the app'] },
+  { name: '1.0', date: 'December 23, 2026', show: SHOWS.first, text: 'Rooms, a photo booth, pets and more.', also: ['A guestbook on every profile', 'Gift swaps, where friends draw names', 'A figure of the day to vote on', 'Sets you can finish together with a friend', 'Favorites you can drag to any spot', 'Save to Photos for your pictures', 'An updated tutorial, under How to'] },
   { name: '0.9', date: 'December 22, 2026', text: 'Accounts, friends and a better scanner.', also: ['Profiles with a picture, banner and favorites', 'Friends, trades and gift plans', 'A Feed with photos, polls and comments', 'Shared shelves', 'Badges, birthday reminders and taste match', 'More accurate scans, and sharper figure pictures', 'Automatic price estimates from eBay', 'Dark mode, and pull down to refresh'] },
   { name: '0.5', date: 'December 21, 2026', text: 'The very first Shelfie.', also: ['Your collection, with every Smiski and Sonny Angel set', 'Scanning a figure with a photo', 'What your shelf is worth, with a graph'] },
 ];
-export const NEWS = 1;
+export const NEWS = 2;
 // No <track> in here: with one, iPhones on iOS 27 refuse to play the video at all. The words are shown under it instead.
 const video = ({ file, poster, secs: n, said }, hash) => `${tv(`<video class="how" playsinline preload="none" poster="${poster}" aria-label="${said}"><source src="${file}" type="video/mp4"></video>`, n)}<div data-novideo role="alert" hidden><p class="err">The video could not play here.</p><a class="btn wide" data-safari href="x-safari-https://${location.host}${location.pathname}#${hash}" hidden>Watch it in Safari</a><p class="soft small" data-why style="overflow-wrap:anywhere"></p></div><p class="soft small" data-getting role="status" style="text-align:center" hidden>Getting the video…</p>`;
 const secs = (t) => t.split(':').reduce((a, n) => a * 60 + +n, 0);
@@ -78,11 +92,12 @@ export function page(view) {
   view.innerHTML = `<a class="back" href="#settings">‹ Settings</a><h1>How to</h1>${video(SHOWS.how, 'help')}${steps(SHOWS.how)}<a class="note group how-card" href="#versions" style="margin-top:20px"><span class="play" aria-hidden="true"></span><span><b>What’s new</b><small>See what’s in version ${VERSIONS[0].name}</small></span><i aria-hidden="true">›</i></a>`;
   wire(view, SHOWS.how);
 }
-// The version history: the newest version with its video, then the ones before it.
-export function versions(view) {
-  const [now, ...before] = VERSIONS, list = (v) => `<ul>${v.also.map((s) => `<li>${s}</li>`).join('')}</ul>`;
-  view.innerHTML = `<a class="back" href="#settings">‹ Settings</a><h1>Version history</h1><div class="ver"><h2>Version ${now.name}</h2><small>${now.date}</small></div>${video(SHOWS.new, 'versions')}${steps(SHOWS.new)}<div class="note log"><h2>Also in ${now.name}</h2>${list(now)}</div>${before.map((v) => `<div class="note log"><div class="ver"><h2>Version ${v.name}</h2><small>${v.date}</small></div><p>${v.text}</p>${list(v)}</div>`).join('')}`;
-  wire(view, SHOWS.new);
+// The version history: the newest version with its video, then the ones before it. An older version that has a video gets its own page.
+export function versions(view, name) {
+  const now = VERSIONS.find((v) => v.name === name && v.show) || VERSIONS[0], past = now !== VERSIONS[0], hash = past ? `versions/${now.name}` : 'versions';
+  const list = (v) => `<ul>${v.also.map((s) => `<li>${s}</li>`).join('')}</ul>`, head = (v) => `<div class="ver"><h2>Version ${v.name}</h2><small>${v.date}</small></div>`;
+  view.innerHTML = `<a class="back" href="#${past ? 'versions' : 'settings'}">‹ ${past ? 'Version history' : 'Settings'}</a><h1>${past ? `Version ${now.name}` : 'Version history'}</h1>${past ? '' : head(now)}${video(now.show, hash)}${steps(now.show)}<div class="note log"><h2>Also in ${now.name}</h2>${list(now)}</div>${past ? '' : VERSIONS.slice(1).map((v) => `<div class="note log">${head(v)}<p>${v.text}</p>${list(v)}${v.show ? `<a class="btn alt wide" href="#versions/${v.name}" style="margin-top:12px">Watch the ${v.name} video</a>` : ''}</div>`).join('')}`;
+  wire(view, now.show);
 }
 const offer = (panel, sheet, show, title, text, hash, yes, no, where) => { panel(title, `<p>${text}</p>${video(show, hash)}<div class="save"><button type="button" class="btn wide" data-watch>${yes}</button><button type="button" class="btn alt wide" data-close style="margin-top:8px">${no}</button></div><p class="soft small" style="text-align:center;margin:4px 0 0">It’s always in Settings, under ${where}.</p>`); wire(sheet, show); };
 export const welcome = (panel, sheet) => offer(panel, sheet, SHOWS.how, 'New to Shelfie?', 'Watch this quick tutorial. It’s a minute and a half.', 'help', 'Watch the tutorial', 'Skip', 'How to');
