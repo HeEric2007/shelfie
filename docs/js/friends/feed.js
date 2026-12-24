@@ -26,8 +26,9 @@ export const kinds = {
   poll: (p, who, mine) => ({ text: mine ? 'asked your friends' : 'wants your opinion', body: `<p class="words2">${app.esc(p.x)}</p>${poll(p, who, mine)}` }),
 };
 const SHARE = { add: 'New figures', set: 'Finished sets', wish: 'Wishlist finds', fav: 'New favorites', badge: 'Badges', look: 'Shelf style changes' };
+const KNOWN = 2; // raised when badges are added, so having earned one long ago isn't announced as news
 let off = new Set(), badges = null, seen = 0, from = '', openTalk = '', drafts = new Map();
-export async function start() { off = new Set(await db.getKV('feedOff', [])); seen = await db.getKV('feedSeen', 0); badges = await db.getKV('badgesHad', null); }
+export async function start() { off = new Set(await db.getKV('feedOff', [])); seen = await db.getKV('feedSeen', 0); badges = await db.getKV('badgesHad', null); if (await db.getKV('badgesKnown', 0) !== KNOWN) { badges = null; await db.setKV('badgesKnown', KNOWN); } }
 export const tell = async (o) => { if (!off.has(o.k)) await post(o); };
 export const gotWish = (id) => tell({ id: `w-${app.today()}-${id.slice(-24).replace(/^-+/, '')}`, k: 'wish', f: [id], n: 1 });
 export async function changed(was, now) {

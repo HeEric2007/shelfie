@@ -70,6 +70,10 @@ There's more to do as you get to know each other:
 - **Friendship:** saying hi, giving snacks and adding figures bring you closer. There are 10 levels, and they only go up. Your pet never gets sad or hungry while you're away.
 - **Diary:** remembers the day it moved in, new levels, finished sets and visits.
 
+## Badges
+
+You earn badges as your collection grows and by looking after a pet. They're on your profile. Most work without an account. Badges for your pet only show on your own profile.
+
 ## Decorate your room
 
 Open **Profile**, then **My room**. Pick a look to start from, then make it yours:
