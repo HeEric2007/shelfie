@@ -11,7 +11,7 @@ export const clock = () => { const d = new Date(), h = d.getHours(); return { h,
 const peeks = (v) => app.seriesOf.get(v)?.name.toLowerCase().includes('hipper');
 // Special days dress it by themselves. In December it only gets the Santa hat if you didn't pick a hat.
 const outfit = ([h, f, n], c, mine) => [n, c.asleep ? '' : f, c.asleep ? 'nightcap' : mine && app.prof.bday === c.day ? 'party' : h || (c.month === 12 ? 'santa' : '')];
-const cloud = '<svg viewBox="0 0 60 26" aria-hidden="true"><path d="M12 25a9 9 0 0 1 1-18 13 13 0 0 1 24-2 10 10 0 0 1 12 8 6.5 6.5 0 0 1-1 12z" fill="#fff"/></svg>';
+const cloud = '<svg viewBox="0 -5 60 31" aria-hidden="true"><path d="M12 25a9 9 0 0 1 1-18 13 13 0 0 1 24-2 10 10 0 0 1 12 8 6.5 6.5 0 0 1-1 12z" fill="#fff"/></svg>';
 
 /* ---- drawing ---- */
 // One figure: { v, name, look, role: 'me' | 'pal' | 'guest' }.
