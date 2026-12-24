@@ -3,7 +3,12 @@
 
 // name, where it goes (h head, f face, n neck), width compared to that part, the point in the picture that lands on it, and the badge that unlocks it.
 export const WEAR = {
-  santa: ['Santa hat', 'h', 1.04, 0.46, 0.74, ''],
+  cap: ['Red cap', 'h', 1.06, 0.47, 0.8, ''], bow: ['Big bow', 'h', 0.78, 0.5, 0.72, 'first'], beanie: ['Beanie', 'h', 1.08, 0.5, 0.84, 'shelf10'], straw: ['Straw hat', 'h', 1.6, 0.5, 0.76, 'village'],
+  crown: ['Crown', 'h', 0.8, 0.5, 0.86, 'city'], wizard: ['Wizard hat', 'h', 1.32, 0.5, 0.88, 'secret'], tophat: ['Top hat', 'h', 1.02, 0.5, 0.86, 'set10'], flower: ['Flower crown', 'h', 1.1, 0.5, 0.66, 'hipper'],
+  star: ['Star headband', 'h', 0.94, 0.5, 0.84, 'glow'], halo: ['Halo', 'h', 0.76, 0.5, 1.5, 'choir'], safari: ['Safari hat', 'h', 1.52, 0.5, 0.78, 'tour'], ears: ['Cat ears', 'h', 1, 0.5, 0.78, 'animals'],
+  santa: ['Santa hat', 'h', 1.04, 0.46, 0.74, 'holiday'], chef: ['Chef hat', 'h', 0.96, 0.5, 0.88, 'treat'],
+  round: ['Round glasses', 'f', 2, 0.5, 0.51, ''], stars: ['Star glasses', 'f', 2, 0.5, 0.51, 'set5'], hearts: ['Heart glasses', 'f', 2, 0.5, 0.46, 'bestie'], shades: ['Sunglasses', 'f', 2, 0.5, 0.42, 'seeker'],
+  scarf: ['Scarf', 'n', 1.5, 0.5, 0.2, ''], bowtie: ['Bow tie', 'n', 0.86, 0.5, 0.4, 'both'], medal: ['Medal', 'n', 0.8, 0.5, 0.04, 'set1'], bell: ['Bell collar', 'n', 1.2, 0.5, 0.18, 'shelf25'], pearls: ['Pearls', 'n', 1.2, 0.5, 0.1, 'month'], cape: ['Cape', 'n', 3.5, 0.5, 0.03, 'host'],
 };
 export const SLOTS = { h: 'Hats', f: 'Glasses', n: 'Neck' };
 // These come and go by themselves.

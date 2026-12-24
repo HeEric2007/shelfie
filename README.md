@@ -68,11 +68,12 @@ There's more to do as you get to know each other:
 
 - **Snacks:** tap the cookie, then drag a snack to your pet or just tap one. Every pet has a favorite for you to find.
 - **Friendship:** saying hi, giving snacks and adding figures bring you closer. There are 10 levels, and they only go up. Your pet never gets sad or hungry while you're away.
+- **Clothes:** hats, glasses and things for around the neck. Three are yours from the start, and [badges](#badges) unlock the other 21.
 - **Diary:** remembers the day it moved in, new levels, finished sets and visits.
 
 ## Badges
 
-You earn badges as your collection grows and by looking after a pet. They're on your profile. Most work without an account. Badges for your pet only show on your own profile.
+You earn badges as your collection grows and by looking after a pet. They're on your profile, and tapping a locked piece of clothing on your pet's page shows what unlocks it. Most work without an account. Badges for your pet only show on your own profile.
 
 ## Decorate your room
 
