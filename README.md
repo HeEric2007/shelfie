@@ -82,6 +82,10 @@ Open the figure and tap **Sold or traded**. Only you can see any of this.
 
 This only keeps a record. Shelfie doesn't handle money or shipping, and nothing changes on a friend's shelf.
 
+## Show what you want most
+
+Open a figure on your **Wishlist** and tap **Mark as most wanted**. You can mark up to five. They come first on your wishlist and in store mode, and friends looking for a gift see them first too.
+
 ## Watch a price
 
 Put a figure on your **Wishlist**, then open it and type the price you'd like under **Tell me at or under**. When its eBay estimate gets there, Shelfie shows it on the home page the next time you open the app, with a link to the listings.

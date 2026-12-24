@@ -3,6 +3,7 @@ import * as db from './db.js';
 import { ebayUrl, plain, searchText, valueOf } from './pricing.js';
 import { blind, odds } from './odds.js';
 import * as pulls from './pulls.js';
+import * as wanted from './wanted.js';
 import { app, on, first, friendList } from './friends/core.js';
 
 const CALL = { yes: 'Worth it', maybe: 'Toss-up', no: 'Nah' }, prices = new Map(); let brand = '', find = '';
@@ -40,12 +41,12 @@ function says(s) {
   return `<div class="note shop ${o.call}"><p class="verdict">${CALL[o.call]}</p>${o.left.length ? `<p><b>${pct(o.chance)}</b> chance of a new one</p><span class="along" aria-hidden="true"><i style="width:${o.chance * 100}%"></i></span>` : ''}${l.length > 1 ? `<ul>${l.map((x) => `<li>${x}</li>`).join('')}</ul>` : `<p style="margin-top:8px">${l[0]}</p>`}</div>`;
 }
 function one(view, s) {
-  const { left } = odds(s, look(s)), secret = s.figs.filter((f) => f.secret && !app.owned(f.id)), miss = [...left.filter((f) => app.wish.has(f.id)), ...left.filter((f) => !app.wish.has(f.id)), ...secret], got = s.figs.filter((f) => app.owned(f.id)), retail = app.prices?.retail?.[s.id];
+  const { left } = odds(s, look(s)), secret = s.figs.filter((f) => f.secret && !app.owned(f.id)), miss = [...left.filter((f) => wanted.is(f.id)), ...left.filter((f) => app.wish.has(f.id) && !wanted.is(f.id)), ...left.filter((f) => !app.wish.has(f.id)), ...secret], got = s.figs.filter((f) => app.owned(f.id)), retail = app.prices?.retail?.[s.id];
   const pals = friendList().map((l) => ({ u: l.who, f: s.figs.filter((f) => (app.people.get(l.who)?.wish || []).includes(f.id)) })).filter((x) => x.f.length);
-  const shelf = (l) => `<div class="shelf">${l.map((f) => `<button type="button" class="fig" data-fig="${f.id}"><span class="pic">${app.pic(f.img)}</span>${app.owned(f.id)?.qty > 1 ? `<span class="tag">×${app.owned(f.id).qty}</span>` : ''}<b>${app.esc(f.name)}</b>${app.wish.has(f.id) ? '<small>On your wishlist</small>' : ''}</button>`).join('')}${app.gaps(l.length)}</div>`;
+  const shelf = (l) => `<div class="shelf">${l.map((f) => `<button type="button" class="fig" data-fig="${f.id}"><span class="pic">${app.pic(f.img)}</span>${app.owned(f.id)?.qty > 1 ? `<span class="tag">×${app.owned(f.id).qty}</span>` : ''}<b>${app.esc(f.name)}</b>${wanted.note(f.id) || (app.wish.has(f.id) ? '<small>On your wishlist</small>' : '')}</button>`).join('')}${app.gaps(l.length)}</div>`;
   view.innerHTML = `<a class="back" href="#store">‹ At the store</a>${s.pic ? `<div class="setpic wide" style="aspect-ratio:16/5"><img src="${app.setPic(s)}" alt=""></div>` : ''}<h1>${app.esc(s.name)}</h1><div id="shopsays" aria-live="polite">${says(s)}</div>
     ${blind(s) ? `<label>Price in the store ($)<input id="shopp" type="text" inputmode="decimal" autocomplete="off" placeholder="${retail ? `Usually ${retail.toFixed(2)}` : 'Per box'}" value="${app.esc(prices.get(s.id) || '')}"></label>` : ''}<button type="button" class="btn wide" id="shopgot">I bought one</button>
-    ${pals.length ? `<h2>Friends want these</h2><div class="note">${pals.map((x) => `<p><b>${app.esc(first(x.u))}</b> wants ${x.f.map((f) => app.esc(f.name)).join(', ')}</p>`).join('')}</div>` : ''}
+    ${pals.length ? `<h2>Friends want these</h2><div class="note">${pals.map((x) => `<p><b>${app.esc(first(x.u))}</b> wants ${x.f.map((f) => `${app.esc(f.name)}${app.people.get(x.u).top?.includes(f.id) ? ' (most wanted)' : ''}`).join(', ')}</p>`).join('')}</div>` : ''}
     ${miss.length ? `<h2>You’re missing</h2>${shelf(miss)}` : ''}${got.length ? `<h2>You have</h2>${shelf(got)}` : ''}
     ${blind(s) ? '<p class="soft small" style="margin-top:22px">Odds count every regular figure as equally likely. Secrets are much rarer, so they aren’t counted.</p>' : ''}`;
   const p = view.querySelector('#shopp'); if (p) p.oninput = () => { prices.set(s.id, p.value); view.querySelector('#shopsays').innerHTML = says(s); };

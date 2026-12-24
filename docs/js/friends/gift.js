@@ -7,7 +7,7 @@ import { doc } from '../sync.js';
 const LABEL = { free: 'I’m getting this', mine: 'You’re on it', taken: 'Taken' };
 const state = (who, id) => { const by = S.claims.get(who)?.get(id); return !by ? 'free' : by === uid() ? 'mine' : 'taken'; };
 const button = (who, id) => { const s = state(who, id); return `<button type="button" class="claim" data-claim="${id}" data-for="${app.esc(who)}" data-is="${s}" aria-pressed="${s === 'mine'}">${LABEL[s]}</button>`; };
-export const friend = (p, { want }) => (want.length ? `<h2>On their wishlist</h2><p class="soft small">Buying one as a gift? Claim it so other friends don’t get the same. ${app.esc(first(p.uid))} can’t see this.</p><div class="shelf gifts">${want.map((id) => `<div class="cell">${app.card(id)}${button(p.uid, id)}</div>`).join('')}${app.gaps(want.length)}</div>` : '');
+export const friend = (p, { want }) => (want.length ? `<h2>On their wishlist</h2><p class="soft small">Buying one as a gift? Claim it so other friends don’t get the same. ${app.esc(first(p.uid))} can’t see this.</p><div class="shelf gifts">${want.map((id) => `<div class="cell">${app.card(id)}${(p.top || []).includes(id) ? '<small class="most">Most wanted</small>' : ''}${button(p.uid, id)}</div>`).join('')}${app.gaps(want.length)}</div>` : '');
 // Changes the buttons in place, so a tap is never lost while the list loads.
 const draw = (root, who) => root.querySelectorAll('[data-claim]').forEach((b) => { if (b.dataset.for !== who) return; const s = state(who, b.dataset.claim); b.dataset.is = s; b.textContent = LABEL[s]; b.setAttribute('aria-pressed', s === 'mine'); });
 function hook(root) {

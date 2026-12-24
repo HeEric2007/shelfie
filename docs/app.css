@@ -402,5 +402,8 @@ dialog.ask{margin:auto;width:min(calc(100% - 40px),380px);padding:24px 20px 20px
 /* tags */
 .field #tagbox{margin-top:8px}.tagrow{display:flex;gap:8px;margin:8px 0 14px}.tagrow input{flex:1;min-width:0;margin:0}.tagrow .btn{flex:none}#tagbox button{background:var(--field)}#tagbox [aria-pressed=true]{background:var(--cherry)}.chips button{max-width:100%;overflow-wrap:anywhere}
 
+/* wanted most */
+.fig .most,.cell .most{color:var(--cherry);font-weight:700}.gifts .cell>.most{display:block;margin:0 0 6px;font-size:13px;text-align:center}
+
 /* at the store */
 .shop{padding:18px 18px 16px}.shop p{margin:0}.verdict{font-size:32px;font-weight:750;letter-spacing:-.02em;line-height:1.15}.shop.yes .verdict{color:var(--cherry)}.shop.no .verdict{color:var(--soft)}.shop .along{background:var(--field);margin:9px 0 4px}.shop ul{margin:10px 0 0;padding-left:19px}.shop li{margin-top:6px}

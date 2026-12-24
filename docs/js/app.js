@@ -16,6 +16,7 @@ import * as sold from './sold.js';
 import * as store from './store.js';
 import * as pulls from './pulls.js';
 import * as tags from './tags.js';
+import * as wanted from './wanted.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -219,8 +220,8 @@ function seriesPage(id) {
   $('.shelf', view).insertAdjacentHTML('afterend', `${s.figs.some((f) => owned(f.id)) ? `<a class="btn alt wide" href="#share/set-${s.id}" style="margin-top:22px">Share this set as a picture</a>` : ''}`); features.wire(view);
 }
 function wishlist() {
-  const l = [...wish].filter((id) => figOf.has(id));
-  view.innerHTML = `<h1>My collection</h1>${ownWish()}${l.length ? `<div class="shelf">${l.map((id) => { const v = valueOf({ figId: id }, prices); return figCard(figOf.get(id)) + `<small>${v ? usd(v.each) : esc(seriesOf.get(id).name)}</small>${watch.note(id) ? `<small>${watch.note(id)}</small>` : ''}</button>`; }).join('')}</div>` : `<div class="empty">${GHOST}<p><b>Nothing wished for</b></p><p class="soft">Open any figure and tap Add to wishlist.</p><a class="btn" href="#sets">Browse sets</a></div>`}`;
+  const l = wanted.first([...wish].filter((id) => figOf.has(id)));
+  view.innerHTML = `<h1>My collection</h1>${ownWish()}${l.length ? `<div class="shelf">${l.map((id) => { const v = valueOf({ figId: id }, prices); return figCard(figOf.get(id)) + `${wanted.note(id)}<small>${v ? usd(v.each) : esc(seriesOf.get(id).name)}</small>${watch.note(id) ? `<small>${watch.note(id)}</small>` : ''}</button>`; }).join('')}</div>` : `<div class="empty">${GHOST}<p><b>Nothing wished for</b></p><p class="soft">Open any figure and tap Add to wishlist.</p><a class="btn" href="#sets">Browse sets</a></div>`}`;
 }
 
 /* ---------- Figure sheet ---------- */
@@ -267,8 +268,8 @@ async function openSheet({ item, figId, photo, custom }) {
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     ${tags.field()}
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}${fig ? `<button type="button" class="btn alt wide" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<div class="row" style="margin-top:10px"><button type="button" class="btn alt" id="leftit">Sold or traded</button><button type="button" class="btn alt" id="del">Remove</button></div>' : ''}${fig ? `<div id="watchbox">${watch.sheet(fig.id)}</div>` : ''}<div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
-  wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i); if (fig) watch.wire(sheet, fig.id);
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}${fig ? `<button type="button" class="btn alt wide" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<div class="row" style="margin-top:10px"><button type="button" class="btn alt" id="leftit">Sold or traded</button><button type="button" class="btn alt" id="del">Remove</button></div>' : ''}${fig ? `<div id="watchbox">${wanted.sheet(fig.id)}${watch.sheet(fig.id)}</div>` : ''}<div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
+  wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i); if (fig) { wanted.wire(sheet, fig.id); watch.wire(sheet, fig.id); }
   sheet.classList.remove('out');
   sheet.style.transform = '';
   if (!sheet.open) sheet.showModal();
@@ -300,7 +301,7 @@ async function openSheet({ item, figId, photo, custom }) {
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
-  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); $('#watchbox').innerHTML = watch.sheet(fig.id); watch.wire(sheet, fig.id); render(true); });
+  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); $('#watchbox').innerHTML = wanted.sheet(fig.id) + watch.sheet(fig.id); wanted.wire(sheet, fig.id); watch.wire(sheet, fig.id); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await take(i); close(); toast('Removed'); render(true); });
   $('#leftit')?.addEventListener('click', () => sold.open(i));
 }
@@ -328,7 +329,7 @@ async function bring(list, photo) {
   if (ids.length) { await fr.added(ids.filter((id) => !wished.includes(id)), done.map((s) => s.id)); if (wished.length) await features.gotWish(wished); pet.cheer({ fig: ids.includes(pet.is()) ? pet.is() : ids[0], fig2: figOf.get(ids[0]).name, set: done[0]?.name || '', n: ids.length }); }
   await track(); push(); return done;
 }
-const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); await watch.tidy(); };
+const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); await watch.tidy(); await wanted.tidy(); };
 let pushTimer, syncError = '';
 const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(sendNow, 1500); } };
 const sendNow = (now) => { clearTimeout(pushTimer); pushTimer = null; return runSync(now); };
@@ -491,7 +492,7 @@ const people = new Map();
 let myPics = db.cleanPics(null);
 const isDone = (s, has) => { const f = s.figs.filter((x) => !x.secret); return f.length > 0 && f.every((x) => has(x.id)); };
 // What friends may see: which catalog figures are on the shelf and wishlist. Nothing about prices, notes or photos.
-const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: [...wish].filter((id) => figOf.has(id)).sort(), count: items.reduce((n, i) => n + i.qty, 0) });
+const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: wanted.first([...wish].filter((id) => figOf.has(id)).sort()), top: wanted.list().length, count: items.reduce((n, i) => n + i.qty, 0) });
 const favs = () => prof.favs.filter((id) => owned(id));
 const favSpots = () => db.layOut(prof, (id) => owned(id));
 // Whatever stays keeps its spot. New ones go on the spot that was tapped, or the first free one.
