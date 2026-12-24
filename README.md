@@ -72,6 +72,7 @@ There's more to do as you get to know each other:
 - **Place:** a meadow, a beach, a rooftop, even the moon, plus something of its own to keep next to it. New ones open with friendship.
 - **Tricks:** it learns to spin, dance, do a backflip and more.
 - **Best friend:** let a second figure move in. They talk to each other and nap together.
+- **Hide and seek:** some days it hides on another tab. Find it and tap it, or call it home. You can turn this off.
 - **Diary:** remembers the day it moved in, new levels, finished sets and visits.
 
 ## Badges

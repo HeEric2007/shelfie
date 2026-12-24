@@ -34,7 +34,8 @@ export function draw(view, tab) {
   const now = Object.hasOwn(TABS, tab) ? tab : 'wear', s = pet.steps(), n = pet.now(), fav = pet.bond().k ? SNACKS[pet.favorite()] : '';
   view.innerHTML = `<a class="back" href="#home">‹ Home</a><div class="pethead"><h1>${app.esc(pet.callName())}</h1><button type="button" class="btn alt" data-petpick>Change</button></div><div class="petstage">${scene(mine(), n)}</div>
     <div class="note bondcard"><p><b>Level ${s.n}, ${s.title}</b><span>${s.left ? `${s.left} to go` : 'Top level'}</span></p><span class="along"><i style="width:${Math.max(3, s.part * 100)}%"></i></span><small class="soft">${pet.days()} day${pet.days() === 1 ? '' : 's'} together. ${fav ? `Loves ${fav.toLowerCase()}.` : 'You haven’t found its favorite snack yet.'} Say hi and give it snacks to grow closer.</small></div>
-    <div class="seg ptabs" role="group" aria-label="Pet">${Object.entries(TABS).map(([k, t]) => `<button type="button" data-ptab="${k}" aria-pressed="${k === now}">${t}</button>`).join('')}</div><div id="petpart">${PARTS[now]()}</div>`;
+    <div class="seg ptabs" role="group" aria-label="Pet">${Object.entries(TABS).map(([k, t]) => `<button type="button" data-ptab="${k}" aria-pressed="${k === now}">${t}</button>`).join('')}</div><div id="petpart">${PARTS[now]()}</div>
+    ${now === 'diary' ? '' : `<label class="tick note" style="margin-top:22px"><input type="checkbox" data-hide ${n.hide ? 'checked' : ''}><span>Hide and seek<small>Some days it hides on another tab for you to find.</small></span></label>`}`;
   const box = view.querySelector('.pet'), fig = box.querySelector('.as-me'), say = speaker(box), again = () => { const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, now); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); }; dress(box);
   box.querySelectorAll('.petfig').forEach((b) => { b.onclick = () => { move(b, clock().asleep ? 'snore' : 'hop'); if (b === fig) pet.hello()?.then?.(again).catch(() => {}); }; });
   view.querySelectorAll('[data-ptab]').forEach((b) => { b.onclick = () => { history.replaceState(null, '', `#pet/${b.dataset.ptab}`); const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, b.dataset.ptab); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); view.querySelector(`[data-ptab=${b.dataset.ptab}]`).focus({ preventScroll: true }); }; });
@@ -43,6 +44,7 @@ export function draw(view, tab) {
   act('[data-wearit]', 'wearit', async (k) => { await pet.wear(WEAR[k][1], k); });
   act('[data-place]', 'place', (k) => pet.save({ place: k })); act('[data-toy]', 'toy', (k) => pet.save({ toy: n.toy === k ? '' : k }));
   view.querySelectorAll('[data-trick]').forEach((b) => { b.onclick = () => { const k = b.dataset.trick; if (b.classList.contains('shut')) return app.toast(`Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}`); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); move(fig, k); say({ wiggle: 'Wiggle wiggle!', spin: 'Wheee!', jump: 'So high!', dance: 'Dance with me!', flip: 'Ta-da!', moon: 'Smooth…', shine: 'Shiny!' }[k], 2200, fig); }; });
+  on(view, '[data-hide]', async () => { await pet.save({ hide: !n.hide }); again(); });
   on(view, '[data-nopal]', async () => { await pet.save({ pal: '' }); again(); });
   on(view, '[data-pal]', () => palPicker(again));
   if (now === 'wear' && !fitted) ready().then(() => { fitted = true; if (view.contains(box) && !fits(pet.is(), 'h')) again(); });

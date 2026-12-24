@@ -133,4 +133,17 @@ export function wire(root) {
     if (!news || !fig) return; const n = news; news = null; setTimeout(() => { if (!box.isConnected) return; say(n.set ? `We finished ${n.set}!` : n.fig === pet.is() ? 'That’s me!' : `Welcome home, ${n.fig2}!`, 5000, fig); move(fig, 'cheer'); if (n.set) app.burst(true); }, 700);
   });
 }
-export const seek = { hiding: () => '', peek() {}, async start() {}, async end() {} };
+
+/* ---- hide and seek ---- */
+// On some days it hides on another tab. It never hides at night, on the first day or while it is away, and it comes back when called.
+export const seek = {
+  s: { d: '', tab: '', done: false }, tabs: ['collection', 'sets', 'profile'],
+  hiding() { const v = pet.is(), t = app.today(); if (!v || !pet.now().hide || pet.away() || clock().asleep || clock().h < 8 || pet.days() < 2) return ''; if (this.s.d !== t) { let h = 0; for (const c of t + v) h = (h * 33 + c.charCodeAt(0)) >>> 0; h ^= h >>> 13; this.s = { d: t, tab: h % 4 === 0 ? this.tabs[(h >>> 8) % 3] : '', done: false }; } return this.s.done ? '' : this.s.tab; },
+  async start() { const s = await db.getKV('petSeek', null); if (typeof s?.d === 'string' && (s.tab === '' || this.tabs.includes(s.tab))) this.s = { d: s.d, tab: s.tab, done: s.done === true }; },
+  async end(won) { this.s = { ...this.s, done: true }; await db.setKV('petSeek', this.s); if (won) await pet.found(); },
+  // Peeks in from the side of the page it is hiding on.
+  peek(view, tab) {
+    if (!tab || this.hiding() !== tab) return; const b = document.createElement('button'), v = pet.is(); b.type = 'button'; b.className = 'peekaboo'; b.setAttribute('aria-label', `You found ${pet.callName()}! Tap to bring it home`); b.innerHTML = `<img src="${app.esc(app.art(v))}" alt="" draggable="false">`; view.append(b);
+    b.onclick = async () => { b.disabled = true; await this.end(true); app.toast(`You found ${pet.callName()}!`); app.burst?.(); if (!calm.matches) await b.animate([{ transform: 'none' }, { transform: 'translate(-90px,-30px) rotate(-14deg) scale(1.15)', offset: 0.4 }, { transform: 'translate(-90px,60px) scale(.4)', opacity: 0 }], { duration: 900, easing: 'ease-in-out' }).finished.catch(() => {}); b.remove(); };
+  },
+};
