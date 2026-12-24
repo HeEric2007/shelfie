@@ -38,18 +38,18 @@ const sheet = () => `<h3>What’s next</h3><ul class="diary">${Array.from({ leng
 export function draw(view, tab) {
   if (!pet.is()) { view.innerHTML = '<a class="back" href="#home">‹ Home</a><h1>Your pet</h1><p>One of your figures can live on your home page. Give it snacks, dress it up and become friends.</p><button type="button" class="btn wide" data-petpick>Pick a pet</button>'; return; }
   const now = Object.hasOwn(TABS, tab) ? tab : 'wear', s = pet.steps(), n = pet.now(), fav = pet.bond().k ? SNACKS[pet.favorite()] : '';
-  view.innerHTML = `<a class="back" href="#home">‹ Home</a><div class="pethead"><h1>${app.esc(pet.callName())}</h1><button type="button" class="btn alt" data-petpick>Change</button></div><div class="petstage">${scene(mine(), n)}</div>
+  view.innerHTML = `<a class="back" href="#home">‹ Home</a><div class="pethead"><h1>${app.esc(pet.callName())}</h1><button type="button" class="btn alt" data-petpick>Change</button></div><div class="petstage"${['wear', 'place', 'tricks'].includes(now) ? ' data-stays' : ''}><div>${scene(mine(), n)}</div></div>
     <div class="note bondcard"><p><b>Level ${s.n}, ${s.title}</b><span>${s.left ? `${s.left} to go` : 'Top level'}</span></p><span class="along"><i style="width:${Math.max(3, s.part * 100)}%"></i></span><small class="soft">${pet.days()} day${pet.days() === 1 ? '' : 's'} together. ${fav ? `Loves ${fav.toLowerCase()}.` : 'You haven’t found its favorite snack yet.'} Say hi and give it snacks to grow closer.</small></div>
     <div class="seg ptabs" role="group" aria-label="Pet">${Object.entries(TABS).map(([k, t]) => `<button type="button" data-ptab="${k}" aria-pressed="${k === now}">${t}</button>`).join('')}</div><div id="petpart">${PARTS[now]()}</div>
     ${now === 'diary' ? '' : `<label class="tick note" style="margin-top:22px"><input type="checkbox" data-hide ${n.hide ? 'checked' : ''}><span>Hide and seek<small>Some days it hides on another tab for you to find.</small></span></label>`}`;
-  const box = view.querySelector('.pet'), fig = box.querySelector('.as-me'), say = speaker(box), again = () => { const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, now); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); }; dress(box);
+  const box = view.querySelector('.pet'), fig = box.querySelector('.as-me'), say = speaker(box), again = () => { const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, now); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); stay(); }; dress(box); stay();
   box.querySelectorAll('.petfig').forEach((b) => { b.onclick = () => { move(b, clock().asleep ? 'snore' : 'hop'); if (b === fig) pet.hello()?.then?.(again).catch(() => {}); }; });
-  view.querySelectorAll('[data-ptab]').forEach((b) => { b.onclick = () => { history.replaceState(null, '', `#pet/${b.dataset.ptab}`); const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, b.dataset.ptab); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); view.querySelector(`[data-ptab=${b.dataset.ptab}]`).focus({ preventScroll: true }); }; });
+  view.querySelectorAll('[data-ptab]').forEach((b) => { b.onclick = () => { history.replaceState(null, '', `#pet/${b.dataset.ptab}`); const y = scrollY, t = view.querySelector('.ptabs').scrollLeft; draw(view, b.dataset.ptab); view.querySelector('.ptabs').scrollLeft = t; scrollTo(0, y); stay(); view.querySelector(`[data-ptab=${b.dataset.ptab}]`).focus({ preventScroll: true }); }; });
   // Puts the change on right away, and keeps the keyboard where it was.
   const act = (sel, key, f) => on(view, sel, async (b, d) => { if (b.classList.contains('shut')) { app.toast(b.querySelector('small').textContent.startsWith('Level') ? `Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}` : `To unlock it: ${b.querySelector('small').textContent}`); return; } await f(d[key]); again(); view.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true }); });
   act('[data-wearit]', 'wearit', async (k) => { await pet.wear(WEAR[k][1], k); });
   act('[data-place]', 'place', (k) => pet.save({ place: k })); act('[data-toy]', 'toy', (k) => pet.save({ toy: n.toy === k ? '' : k }));
-  view.querySelectorAll('[data-trick]').forEach((b) => { b.onclick = () => { const k = b.dataset.trick; if (b.classList.contains('shut')) return app.toast(`Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}`); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); move(fig, k); say({ wiggle: 'Wiggle wiggle!', spin: 'Wheee!', jump: 'So high!', dance: 'Dance with me!', flip: 'Ta-da!', moon: 'Smooth…', shine: 'Shiny!' }[k], 2200, fig); }; });
+  view.querySelectorAll('[data-trick]').forEach((b) => { b.onclick = () => { const k = b.dataset.trick; if (b.classList.contains('shut')) return app.toast(`Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}`); move(fig, k); say({ wiggle: 'Wiggle wiggle!', spin: 'Wheee!', jump: 'So high!', dance: 'Dance with me!', flip: 'Ta-da!', moon: 'Smooth…', shine: 'Shiny!' }[k], 2200, fig); }; });
   on(view, '[data-hide]', async () => { await pet.save({ hide: !n.hide }); again(); });
   on(view, '[data-open]', async () => { try { await visit.setOpen(!n.open); } catch (e) { await pet.save({ open: n.open }); throw e.status === 403 ? new Error('Visits aren’t available right now.') : e; } again(); });
   on(view, '[data-home2]', async () => { await visit.callHome(); again(); });
@@ -63,6 +63,12 @@ export function draw(view, tab) {
   }).catch(() => { const el = view.querySelector('#mates'); if (el) el.innerHTML = '<p class="soft small">Could not look right now. Try again in a moment.</p>'; });
 }
 let fitted = false;
+// While you scroll through clothes, places or tricks, a small copy of the picture stays in the corner, so you see every change.
+function stay(e) {
+  const s = document.querySelector('#view > [data-stays]'); if (!s) return; const was = s.classList.contains('mini'), mini = s.getBoundingClientRect().bottom < 280; s.classList.toggle('mini', mini);
+  if (e && mini && !was && !matchMedia('(prefers-reduced-motion: reduce)').matches) s.firstElementChild.animate([{ scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+addEventListener('scroll', stay, { passive: true });
 // Right after the app opens, friends may still be on their way.
 async function friendsReady(view) { for (let i = 0; !S.loadedAt && i < 50 && view.querySelector('#mates'); i++) await new Promise((ok) => setTimeout(ok, 300)); if (!S.loadedAt) throw new Error('No friends yet'); }
 function palPicker(done) {
