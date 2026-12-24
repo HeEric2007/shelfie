@@ -13,6 +13,7 @@ import * as moves from './movers.js';
 import * as records from './records.js';
 import * as watch from './watch.js';
 import * as sold from './sold.js';
+import * as store from './store.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -189,7 +190,7 @@ function setsSoFar() {
   return `<div class="sofar"><p><b>${got}</b> of ${figs.length} figures<span>${done} full set${done === 1 ? '' : 's'}</span></p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / figs.length) * 100) : 0}%"></i></span></div>`;
 }
 function setsPage() {
-  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}${setsSoFar()}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
+  view.innerHTML = `<h1>Sets</h1>${seg('cat', [['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.cat)}${setsSoFar()}${store.entry()}<div class="find"><label><span class="sr">Search figures</span><input id="q" type="search" placeholder="Search" value="${esc(ui.q)}"></label><button type="button" class="btn alt" id="order"></button></div><div id="list"></div>`;
   $('#q').oninput = (e) => { ui.q = e.target.value; fill(); };
   // The catalog is in release order, oldest first.
   $('#order').onclick = async () => { ui.newest = !ui.newest; fill(); entrance(); await db.setKV('newestSets', ui.newest); };
@@ -210,7 +211,7 @@ function setsPage() {
 }
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
-  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><span class="along setbar" aria-hidden="true"><i style="width:${(s.figs.filter((f) => owned(f.id)).length / s.figs.length) * 100}%"></i></span>${several.button(s)}<div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><span class="along setbar" aria-hidden="true"><i style="width:${(s.figs.filter((f) => owned(f.id)).length / s.figs.length) * 100}%"></i></span>${several.button(s)}${store.button(s)}<div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
   $('.shelf', view).insertAdjacentHTML('afterend', `${s.figs.some((f) => owned(f.id)) ? `<a class="btn alt wide" href="#share/set-${s.id}" style="margin-top:22px">Share this set as a picture</a>` : ''}`); features.wire(view);
 }
 function wishlist() {
@@ -301,6 +302,8 @@ async function openSheet({ item, figId, photo, custom }) {
 const price = (text) => { const t = String(text ?? '').replace(/[$,\s]/g, ''), v = +t; return !t ? null : Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN; };
 // Saves one entry that is already on the shelf.
 async function change(next, photo) { await db.put(next, photo); items = [...items.filter((x) => x.id !== next.id), next]; await track(); push(); }
+// One more of something already on the shelf. The two together cost what they cost.
+const another = (i, paid) => change({ ...i, qty: Math.min(99, i.qty + 1), paid: i.paid == null || paid === null ? i.paid : Math.round(((i.paid * i.qty + paid) / (i.qty + 1)) * 100) / 100, updated: Date.now() });
 // Takes figures off the shelf. When none of an entry is left, its photo and notes go too.
 async function take(i, q = i.qty) {
   if (q < i.qty) { const left = i.qty - q; return change({ ...i, qty: left, trade: !!i.trade && left > 1, updated: Date.now() }); } // the extra is gone, so it isn't offered anymore
@@ -718,7 +721,7 @@ const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
 const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
-Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, take, back, lookup, spotted, nameOf, shortDate, histOf: (id) => figHist[id] || [], editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, another, doubled: features.double, take, back, lookup, spotted, nameOf, shortDate, histOf: (id) => figHist[id] || [], editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, prices: () => prices, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
@@ -846,12 +849,12 @@ document.addEventListener('click', (e) => {
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
-  const pages = { home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view, id), pet: () => { pet.page(view, id).catch((e) => toast(`Could not open this page. ${e.message}`)); }, room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }; (Object.hasOwn(pages, tab) ? pages[tab] : home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab === 'pet' ? 'home' : ['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const pages = { home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), store: () => store.page(view, id), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view, id), pet: () => { pet.page(view, id).catch((e) => toast(`Could not open this page. ${e.message}`)); }, room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }; (Object.hasOwn(pages, tab) ? pages[tab] : home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab === 'pet' ? 'home' : tab === 'store' ? 'sets' : ['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign(); pet.peek(view, id ? '' : tab);
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'pet', 'collection', 'scan', 'sets', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help', 'versions']; let at = 0;
+const ORDER = ['home', 'pet', 'collection', 'scan', 'sets', 'store', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help', 'versions']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;

@@ -58,6 +58,16 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Prices update about every six hours.** From the Home Screen app, pull down from the top of a page to refresh it.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
+## Is this box worth it?
+
+Standing in front of a shelf of blind boxes? Open **Sets**, tap **I'm at the store** and pick the set you're looking at.
+
+- **Worth it, toss-up or nah:** Shelfie works out your chance of a new figure from what you already have. Type the price on the shelf to count that in too, when there are enough eBay prices to compare it with.
+- **What you're missing** is listed right there, with your wishlist first, and so are friends who want something from that set.
+- **Bought one?** Tap **I bought one**, open the box and tap the figure inside. A new one joins your shelf, and one you had becomes a duplicate.
+
+The odds count every regular figure as equally likely and leave out secrets, which are much rarer. Sets that aren't blind boxes don't show odds.
+
 ## Sold or traded one?
 
 Open the figure and tap **Sold or traded**. Only you can see any of this.

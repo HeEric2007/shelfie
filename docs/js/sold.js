@@ -66,7 +66,7 @@ async function sell(i, q, p, d) {
 async function trade(i, id, extra, d, shot) {
   const have = app.owned(id), cost = i.paid == null ? null : cents(i.paid + (extra || 0)), now = Date.now(), entry = db.fresh({ figId: id, brand: app.seriesOf.get(id).brand, paid: cost, date: d, updated: now, ...(shot && { thumb: shot.thumb, photoAt: now }) });
   await leave(i, 1, { k: 'trade', p: extra, d, x: { f: id, i: have ? have.id : entry.id, was: have ? have.paid : null, more: !!have } });
-  if (have) await app.change({ ...have, qty: Math.min(99, have.qty + 1), paid: have.paid == null || cost === null ? have.paid : cents((have.paid * have.qty + cost) / (have.qty + 1)), updated: now }); // the two together cost what they cost
+  if (have) await app.another(have, cost);
   else app.burst((await app.bring([entry], shot?.full)).length > 0);
   return `Traded for ${app.figOf.get(id).name}`;
 }
