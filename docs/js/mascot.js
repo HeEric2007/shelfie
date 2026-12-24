@@ -164,15 +164,17 @@ function init() {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = null; });
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : host?.isConnected && go()));
   new ResizeObserver(size).observe(el);
+  // Scrolled out of sight, it rests.
+  new IntersectionObserver((l) => { seen = l.at(-1).isIntersecting; if (seen && host?.isConnected) go(); }).observe(el);
 }
-let sized = '', skip = false;
+let sized = '', skip = false, seen = true;
 function size() {
   const w = host?.clientWidth, h = host?.clientHeight; if (!w || !h) return;
   const key = `${w}x${h}x${devicePixelRatio}`; if (key === sized) return; sized = key; // resizing wipes the picture
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(w, h, false); cam.aspect = w / h; cam.position.z = 7.4 * Math.max(1, 0.72 / cam.aspect); cam.updateProjectionMatrix();
 }
 function frame(t) {
-  raf = 0; if (!cur || !host?.isConnected) return;
+  raf = 0; if (!cur || !seen || !host?.isConnected) return;
   // Standing still needs half the frames, which saves battery.
   const busy = down || next || hop.y > 0 || Math.abs(spin.v) > 0.01 || Math.abs(pop.x - 1) > 0.01 || Math.abs(aim.x - now.x) + Math.abs(aim.y - now.y) > 0.02 || Math.abs(dark - darkTo) > 0.01; skip = !busy && !skip; if (skip && t > blinkAt + 170 === t > blinkAt) return go();
   const dt = Math.min(0.04, (t - last) / 1000 || 0.016); last = t;
@@ -212,6 +214,6 @@ export async function show(el, which, lightsOff) {
   if (!models[which]) await make(which);
   if (want !== which || host !== el) return; // switched again meanwhile
   if (!cur) { next = which; swap(); } else if (which !== cur) { next = which; pop.to = 0; spin.v = 0.22; } else { next = null; pop.to = 1; }
-  if (R.domElement.parentNode !== el) el.append(R.domElement); size(); cancelAnimationFrame(raf); skip = true; frame(performance.now()); // draws now, so there is never an empty moment
+  if (R.domElement.parentNode !== el) el.append(R.domElement); size(); cancelAnimationFrame(raf); skip = seen = true; frame(performance.now()); // draws now, so there is never an empty moment
   setTimeout(() => make(which === 'sonny' ? 'smiski' : 'sonny').catch(() => {}), 1500); // so the first switch is instant
 }
