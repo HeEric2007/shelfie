@@ -9,6 +9,7 @@ import { picks } from './pick.js';
 import { ask } from './pop.js';
 import { pull } from './pull.js';
 import * as several from './several.js';
+import * as moves from './movers.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -23,7 +24,7 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const BRAND = { smiski: 'Smiski', sonny: 'Sonny Angel' };
 const GHOST = '<svg class="ghost" viewBox="0 0 58 92" aria-hidden="true"><circle cx="29" cy="25" r="23"/><path d="M10 92c-4-28 4-46 19-46s23 18 19 46z"/></svg>';
 
-let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'smiski', q: '', tab: 'owned', find: '', only: '' }, figHist = {};
+let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'smiski', q: '', tab: 'owned', find: '', only: '', span: 7 }, figHist = {};
 const seriesOf = new Map(), figOf = new Map();
 const owned = (figId) => items.find((i) => i.figId === figId);
 const nameOf = (i) => figOf.get(i.figId)?.name || i.name || 'Unnamed figure';
@@ -138,6 +139,7 @@ function collection() {
     <div class="tiles"><div><b>${count}</b><span>Figure${count === 1 ? '' : 's'}</span></div><div><b>${cost.paid == null ? 'Not set' : usd(cost.paid)}</b><span>Total cost</span></div><div><b>${cost.gain == null ? 'Not set' : `${cost.gain < 0 ? '−' : '+'}${usd(Math.abs(cost.gain))}`}</b><span>Gain or loss</span></div></div>
     ${cost.known < count ? `<p class="small soft">${cost.known ? `Total cost covers ${cost.known} of ${count} figures.` : 'Open a figure to add its purchase price.'}</p>` : ''}
     ${due ? '<div class="note"><p><b>Time for a backup.</b> You’re not signed in, so your collection is stored only on this device. <a href="#settings"><b>Back up now</b></a></p></div>' : ''}
+    ${moves.draw(moves.movers(items, figHist, prices, today(), ui.span), ui.span, { esc, usd, nameOf, picOf: cardPic, seg })}
     ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
     <div class="find mine"><label><span class="sr">Search your collection</span><input id="mineq" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search" value="${esc(ui.find)}"></label><label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label></div>
     ${groups.length ? `<div class="chips" role="group" aria-label="Show only" style="margin-bottom:12px">${groups.map(([k, name, n]) => `<button type="button" data-only="${k}" aria-pressed="${ui.only === k}">${name} (${n})</button>`).join('')}</div>` : ''}<p class="soft small" id="howmany" role="status" hidden></p><div id="mylist"></div>`);
@@ -813,6 +815,7 @@ document.addEventListener('click', (e) => {
   else if (d.several) several.open(setOf.get(d.several));
   else if (d.brand) { ui.brand = d.brand; collection(); }
   else if (d.tab) { ui.tab = d.tab; collection(); }
+  else if (d.span) { ui.span = Number(d.span); collection(); }
   else if (d.auth) { authMode = d.auth; location.hash = '#settings'; }
   else if (d.go) location.hash = `#${d.go}`;
   else if (d.cat) { setCat(d.cat); render(true); }
