@@ -58,6 +58,12 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Prices update about every six hours.** From the Home Screen app, pull down from the top of a page to refresh it.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
+## Watch a price
+
+Put a figure on your **Wishlist**, then open it and type the price you'd like under **Tell me at or under**. When its eBay estimate gets there, Shelfie shows it on the home page the next time you open the app, with a link to the listings.
+
+It works for figures that have an eBay price of their own, which is most of them. Prices are checked about every six hours, so a very quick deal can slip by. Nobody else can see what you're watching.
+
 ## Your pet
 
 Everyone starts with a pet on the home page, even with an empty shelf. To switch, tap its name, then **Change**, and pick another starter or any figure you own. You can also open a figure and tap **Make it my pet**.

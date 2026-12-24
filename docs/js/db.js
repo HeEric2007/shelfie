@@ -26,7 +26,7 @@ export const setKV = (k, v) => tx('kv', 'readwrite', (t) => { t.objectStore('kv'
 export async function dump() {
   const items = await all(), photos = {};
   for (const i of items) { const p = await photo(i.id); if (p) photos[i.id] = p; }
-  return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}), profile: { ...cleanProfile(await getKV('profile', null)), handle: '' }, pics: cleanPics(await getKV('pics', null)), room: cleanRoom(await getKV('room', null)), pet: await getKV('pet', null) };
+  return { app: 'shelfie', version: 1, saved: new Date().toISOString(), items, photos, wishlist: await getKV('wishlist', []), history: await getKV('history', []), figHist: await getKV('figHist', {}), profile: { ...cleanProfile(await getKV('profile', null)), handle: '' }, pics: cleanPics(await getKV('pics', null)), room: cleanRoom(await getKV('room', null)), pet: await getKV('pet', null), records: await getKV('records', null) };
 }
 export const wipe = () => tx(['items', 'photos', 'kv'], 'readwrite', (t) => { for (const n of ['items', 'photos', 'kv']) t.objectStore(n).clear(); });
 export const wishes = (l) => (Array.isArray(l) ? l : []).filter(isFig);

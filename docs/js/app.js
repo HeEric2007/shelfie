@@ -10,6 +10,8 @@ import { ask } from './pop.js';
 import { pull } from './pull.js';
 import * as several from './several.js';
 import * as moves from './movers.js';
+import * as records from './records.js';
+import * as watch from './watch.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -117,11 +119,11 @@ function inkAlign() {
 addEventListener('resize', inkAlign);
 function home() {
   pet.settle(); const all = catalog.flatMap((x) => x.figs), got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(items, prices);
-  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">shelf</span></h1><p>${got ? `${got} of ${all.length} figures found` : `${all.length} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
+  view.innerHTML = `${installNote()}${watch.card()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">shelf</span></h1><p>${got ? `${got} of ${all.length} figures found` : `${all.length} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
     <div class="stage3d"><div id="mascot" data-pet="${esc(pet.key())}" style="position:absolute;inset:0">${pet.scene()}</div><div class="arrows"><button class="petname" data-go="pet" aria-label="${esc(pet.label())}, your pet. Open its page">${esc(pet.label())}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
     <div class="go"><button class="pill" data-customize><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 1.900-.800 1.900-1.700 0-1.300-1-1.600-1-2.700 0-.900.700-1.600 1.800-1.600h2.100a3.700 3.700 0 0 0 3.700-3.800c0-4.100-3.800-7.200-8.500-7.200zM7.500 12v.010M9.700 8.200v.010M14.300 8.200v.010"/></svg></i>Customize</button></div></section>`;
-  roll($('.nums b'), 'home', total); figureShown = pet.wire($('#mascot'));
+  watch.wireCard(view); roll($('.nums b'), 'home', total); figureShown = pet.wire($('#mascot'));
 }
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
@@ -211,7 +213,7 @@ function seriesPage(id) {
 }
 function wishlist() {
   const l = [...wish].filter((id) => figOf.has(id));
-  view.innerHTML = `<h1>My collection</h1>${ownWish()}${l.length ? `<div class="shelf">${l.map((id) => { const v = valueOf({ figId: id }, prices); return figCard(figOf.get(id)) + `<small>${v ? usd(v.each) : esc(seriesOf.get(id).name)}</small></button>`; }).join('')}</div>` : `<div class="empty">${GHOST}<p><b>Nothing wished for</b></p><p class="soft">Open any figure and tap Add to wishlist.</p><a class="btn" href="#sets">Browse sets</a></div>`}`;
+  view.innerHTML = `<h1>My collection</h1>${ownWish()}${l.length ? `<div class="shelf">${l.map((id) => { const v = valueOf({ figId: id }, prices); return figCard(figOf.get(id)) + `<small>${v ? usd(v.each) : esc(seriesOf.get(id).name)}</small>${watch.note(id) ? `<small>${watch.note(id)}</small>` : ''}</button>`; }).join('')}</div>` : `<div class="empty">${GHOST}<p><b>Nothing wished for</b></p><p class="soft">Open any figure and tap Add to wishlist.</p><a class="btn" href="#sets">Browse sets</a></div>`}`;
 }
 
 /* ---------- Figure sheet ---------- */
@@ -257,8 +259,8 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><label>Date acquired<input name="date" type="hidden" data-date value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div><div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
-  wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i);
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div>${fig ? `<div id="watchbox">${watch.sheet(fig.id)}</div>` : ''}<div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
+  wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i); if (fig) watch.wire(sheet, fig.id);
   sheet.classList.remove('out');
   sheet.style.transform = '';
   if (!sheet.open) sheet.showModal();
@@ -289,7 +291,7 @@ async function openSheet({ item, figId, photo, custom }) {
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
-  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
+  $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); $('#watchbox').innerHTML = watch.sheet(fig.id); watch.wire(sheet, fig.id); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); await myroom.left(i.figId); push(); close(); toast('Removed'); render(true); });
 }
 // An amount someone typed. Empty is null, and anything that isn't a price is NaN.
@@ -306,7 +308,7 @@ async function bring(list, photo) {
   if (ids.length) { await fr.added(ids.filter((id) => !wished.includes(id)), done.map((s) => s.id)); if (wished.length) await features.gotWish(wished); pet.cheer({ fig: ids.includes(pet.is()) ? pet.is() : ids[0], fig2: figOf.get(ids[0]).name, set: done[0]?.name || '', n: ids.length }); }
   await track(); push(); return done;
 }
-const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
+const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); await watch.tidy(); };
 let pushTimer, syncError = '';
 const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(sendNow, 1500); } };
 const sendNow = () => { clearTimeout(pushTimer); pushTimer = null; return runSync(); };
@@ -326,7 +328,7 @@ async function runSync() {
   syncs++; showSync();
   try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (quiet() && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (!account.user()) syncError = ''; if (needsCode && $('#syncstate')) settings(); }
   syncs--; showSync();
-  if (!syncError) { await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
+  if (!syncError) { if (await records.sync().catch(() => false) && quiet() && /^#?(home|collection)?$/.test(location.hash)) render(true); await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
@@ -340,7 +342,7 @@ function redraw() { const keep = $('.home') && $('#mascot'); render(true); holdS
 let pricedAt = Date.now();
 async function freshPrices() {
   const r = await fetch('data/prices.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('No prices');
-  const p = await r.json(), is = p.updated !== prices?.updated; pricedAt = Date.now(); if (is) { prices = p; if (items.length) await track(); } return is;
+  const p = await r.json(), is = p.updated !== prices?.updated; pricedAt = Date.now(); if (is) { prices = p; if (items.length) await track(); await watch.check(); } return is;
 }
 async function refresh() {
   fr.S.loadedAt = 0; navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
@@ -696,8 +698,8 @@ const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
 const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
-Object.assign(fr.app, { money: price, bring, change, editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
-Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
+Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, prices: () => prices, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
 const handleField = (v) => `<label>Username<input name="handle" maxlength="21" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="like amanda_22" value="${esc(v)}"></label>`;
@@ -742,7 +744,7 @@ function wireAccount() {
   $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
   $('#leave')?.addEventListener('click', async () => {
     if (!await ask('Sign out?', account.user().member === false ? 'Your collection stays on this phone.' : 'Your collection stays in your account and is removed from this device.', 'Sign out')) return;
-    try { if (account.user()?.member) { await pet.sync(true); await myroom.sync(true); } await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); pet.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
+    try { if (account.user()?.member) { await pet.sync(true); await myroom.sync(true); await records.sync(true); } await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); pet.reset(); records.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }
   });
   if ($('#erase')) $('#erase').onclick = eraseAccount;
   if (account.user()?.member) codesCard();
@@ -801,7 +803,7 @@ function settings() {
       ui.backup = Date.now(); await db.setKV('backup', ui.backup); toast('Backup made'); settings();
     } catch (e) { if (e.name !== 'AbortError') toast(`Backup failed: ${e.message}`); }
   };
-  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const n = await db.restore(JSON.parse(await f.text())); await loadMine(); await track(); push(); myroom.reset(); await myroom.load(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
+  $('#in').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const b = JSON.parse(await f.text()), n = await db.restore(b); await records.restore(b.records); await loadMine(); await track(); push(); myroom.reset(); await myroom.load(); toast(`Restored ${n} figure${n === 1 ? '' : 's'}`); settings(); } catch (err) { toast(err instanceof SyntaxError ? 'That file is not a Shelfie backup.' : err.message); } };
 }
 
 /* ---------- Start ---------- */
@@ -839,7 +841,7 @@ function go() {
 const met = new Set(); // pages opened since the app started
 async function loadMine() {
   items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); ui.newest = await db.getKV('newestSets', false); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
-  await pet.load();
+  await pet.load(); await records.load();
   if (look.fresh) paintTop(look.set(ui.cat === 'sonny' ? { t: 'rose', m: look.now.m === 'light' ? 'light' : 'dim' } : {})); // from when the colors followed the figure on the home page
 }
 // The opening animation stays up for at least 3 seconds, and until the home figure is ready.
@@ -876,7 +878,7 @@ async function boot() {
     for (const s of catalog) setOf.set(s.id, s);
     for (const s of catalog) for (const f of s.figs) { if (f.img) f.img = `img/figs/${f.id}.webp${f.v ? `?${f.v}` : ''}`; seriesOf.set(f.id, s); figOf.set(f.id, f); }
     await account.load(); await loadMine(); await fr.start(); await features.start(); await myroom.load();
-    if (items.length) await track();
+    if (items.length) await track(); await watch.check();
     render(); runSync();
     // Leaving the app right after a change sends it straight away, instead of the next time it's opened.
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { runSync(); greet(); if (Date.now() - pricedAt > 36e5) freshPrices().then((is) => { if (is && quiet()) redraw(); }).catch(() => {}); } else if (pushTimer) sendNow(); }); addEventListener('online', runSync);
