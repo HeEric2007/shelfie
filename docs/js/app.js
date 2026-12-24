@@ -23,7 +23,7 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const BRAND = { smiski: 'Smiski', sonny: 'Sonny Angel' };
 const GHOST = '<svg class="ghost" viewBox="0 0 58 92" aria-hidden="true"><circle cx="29" cy="25" r="23"/><path d="M10 92c-4-28 4-46 19-46s23 18 19 46z"/></svg>';
 
-let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'smiski', q: '', tab: 'owned' }, figHist = {};
+let catalog = [], prices = null, items = [], wish = new Set(), history = [], ui = { brand: 'all', sort: 'new', cat: 'smiski', q: '', tab: 'owned', find: '', only: '' }, figHist = {};
 const seriesOf = new Map(), figOf = new Map();
 const owned = (figId) => items.find((i) => i.figId === figId);
 const nameOf = (i) => figOf.get(i.figId)?.name || i.name || 'Unnamed figure';
@@ -130,9 +130,7 @@ const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist']], ui.
 function collection() {
   if (ui.tab === 'wish') return wishlist();
   const { total, priced, count, retail } = totalOf(items, prices), cost = costOf(items, prices);
-  let list = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
-  const worth = (i) => valueOf(i, prices)?.each ?? -1;
-  list.sort({ new: (a, b) => b.added - a.added, value: (a, b) => worth(b) - worth(a), name: (a, b) => nameOf(a).localeCompare(nameOf(b)) }[ui.sort]);
+  const groups = Object.entries(ONLY).map(([k, [name, is]]) => [k, name, items.filter(is).length]).filter(([, , n]) => n); if (!groups.some(([k]) => k === ui.only)) ui.only = '';
   const due = !account.user() && items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
   view.innerHTML = `${installNote()}<h1>My collection</h1>${ownWish()}` + (!items.length
     ? `<div class="empty">${GHOST}<p><b>No figures yet</b></p><p class="soft">Scan one, or tick off the ones you own in Sets.</p><div class="row"><a class="btn" href="#scan">Scan a figure</a><a class="btn alt" href="#sets">Browse sets</a></div></div>`
@@ -141,11 +139,23 @@ function collection() {
     ${cost.known < count ? `<p class="small soft">${cost.known ? `Total cost covers ${cost.known} of ${count} figures.` : 'Open a figure to add its purchase price.'}</p>` : ''}
     ${due ? '<div class="note"><p><b>Time for a backup.</b> You’re not signed in, so your collection is stored only on this device. <a href="#settings"><b>Back up now</b></a></p></div>' : ''}
     ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
-    <label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label>
-    <div class="shelf ${themed(prof)}">${list.map((i) => { const v = valueOf(i, prices), s = seriesOf.get(i.figId); return `<div class="cell"><button class="fig" data-item="${esc(i.id)}"><span class="pic">${cardPic(i)}</span>${i.qty > 1 || i.trade ? `<span class="tag">${i.qty > 1 ? `×${i.qty}` : ''}${i.trade ? '<span aria-hidden="true"> ⇄</span><span class="sr"> up for trade</span>' : ''}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>${s ? `<a class="inset" href="#sets/${s.id}" aria-label="Open set: ${esc(s.name)}">${esc(s.name)}</a>` : ''}</div>`; }).join('')}${gaps(list.length)}</div>${list.length ? '' : '<p class="soft">None of these yet.</p>'}`);
-  roll($('.big', view), 'all', total);
-  if ($('#sort')) { $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; collection(); }; }
-  wirePlots(view);
+    <div class="find mine"><label><span class="sr">Search your collection</span><input id="mineq" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search" value="${esc(ui.find)}"></label><label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label></div>
+    ${groups.length ? `<div class="chips" role="group" aria-label="Show only" style="margin-bottom:12px">${groups.map(([k, name, n]) => `<button type="button" data-only="${k}" aria-pressed="${ui.only === k}">${name} (${n})</button>`).join('')}</div>` : ''}<p class="soft small" id="howmany" role="status" hidden></p><div id="mylist"></div>`);
+  roll($('.big', view), 'all', total); wirePlots(view); if (!items.length) return;
+  $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; fillMine(); };
+  $('#mineq').oninput = (e) => { ui.find = e.target.value; fillMine(); }; $('#mineq').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
+  view.querySelectorAll('[data-only]').forEach((b) => { b.onclick = () => { ui.only = ui.only === b.dataset.only ? '' : b.dataset.only; view.querySelectorAll('[data-only]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.only === ui.only)); fillMine(); }; });
+  fillMine();
+}
+const ONLY = { double: ['Duplicates', (i) => i.qty > 1], trade: ['Up for trade', (i) => !!i.trade] };
+// The shelf under the search box. Every word has to be in the figure's name, its set, its brand or its notes.
+function fillMine() {
+  const words = plain(ui.find).split(' ').filter(Boolean), says = (i) => plain(`${nameOf(i)} ${seriesOf.get(i.figId)?.name || ''} ${BRAND[brandOf(i)]} ${i.note}`), all = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
+  const list = all.filter((i) => (!ui.only || ONLY[ui.only][1](i)) && (!words.length || words.every((w) => says(i).includes(w)))), worth = (i) => valueOf(i, prices)?.each ?? -1;
+  list.sort({ new: (a, b) => b.added - a.added, value: (a, b) => worth(b) - worth(a), name: (a, b) => nameOf(a).localeCompare(nameOf(b)) }[ui.sort]);
+  const n = $('#howmany'); n.hidden = !(words.length && list.length); n.textContent = `${list.length} of ${all.length}`;
+  $('#mylist').classList.toggle('few', words.length > 0); // keeps the search box where it is while the shelf gets shorter
+  $('#mylist').innerHTML = `<div class="shelf ${themed(prof)}">${list.map((i) => { const v = valueOf(i, prices), s = seriesOf.get(i.figId); return `<div class="cell"><button class="fig" data-item="${esc(i.id)}"><span class="pic">${cardPic(i)}</span>${i.qty > 1 || i.trade ? `<span class="tag">${i.qty > 1 ? `×${i.qty}` : ''}${i.trade ? '<span aria-hidden="true"> ⇄</span><span class="sr"> up for trade</span>' : ''}</span>` : ''}<b>${esc(nameOf(i))}</b><small>${v ? usd(v.each) : 'No price yet'}</small></button>${s ? `<a class="inset" href="#sets/${s.id}" aria-label="Open set: ${esc(s.name)}">${esc(s.name)}</a>` : ''}</div>`; }).join('')}${gaps(list.length)}</div>${list.length ? '' : words.length ? `<p class="soft">Nothing on your shelf matches “${esc(ui.find.trim())}”. To look through every figure there is, use the search in <a href="#sets">Sets</a>.</p>` : '<p class="soft">None of these yet.</p>'}`;
 }
 
 /* ---------- Series and wishlist ---------- */

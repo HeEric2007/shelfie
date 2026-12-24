@@ -49,7 +49,7 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 ## See what it's worth
 
-**Collection** shows your total value, total cost, and gain or loss. Tap a figure to see its own price graph.
+**Collection** shows your total value, total cost, and gain or loss. Tap a figure to see its own price graph. To find one, type its name, its set or a word from your notes in the **Search** box, or tap **Duplicates** or **Up for trade** when you have any.
 
 - **Prices are a guide.** They're estimated from the lower end of eBay asking prices when available, because cheaper listings tend to sell first. Otherwise they're the official store's price for a new box, which isn't a resale value. The app tells you which one you're looking at.
 - **To see what one really sold for,** open the figure and tap **Sold listings on eBay**. You can enter what you find as a **Custom value**, which replaces the automatic price.
