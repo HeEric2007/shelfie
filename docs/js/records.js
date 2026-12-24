@@ -10,7 +10,7 @@ const OLD = 200 * 864e5, MOST = 1500, FIT = 480000;
 const KINDS = {
   watch: [isFig, (e) => (cash(e.p) === null ? null : { p: cash(e.p), s: cash(e.s) })], // p: tell me at this price. s: the price it was at when the message was closed
   sold: [isId, (e) => (['sold', 'trade'].includes(e.k) ? { k: e.k, d: isDay(e.d) ? e.d : '', q: many(e.q), p: cash(e.p), paid: cash(e.paid), f: isFig(e.f) ? e.f : null, n: text(e.n, 80), b: e.b === 'sonny' ? 'sonny' : 'smiski',
-    i: isId(e.i) ? e.i : '', all: e.all === true, note: text(e.note, 500), got: isDay(e.got) ? e.got : '', at: time(e.at), v: cash(e.v), x: e.k === 'trade' && e.x && isFig(e.x.f) ? { f: e.x.f, i: isId(e.x.i) ? e.x.i : '', was: cash(e.x.was), more: e.x.more === true } : null } : null)],
+    i: isId(e.i) ? e.i : '', all: e.all === true, note: text(e.note, 500), ...(db.cleanTags(e.tags).length && { tags: db.cleanTags(e.tags) }), got: isDay(e.got) ? e.got : '', at: time(e.at), v: cash(e.v), x: e.k === 'trade' && e.x && isFig(e.x.f) ? { f: e.x.f, i: isId(e.x.i) ? e.x.i : '', was: cash(e.x.was), more: e.x.more === true } : null } : null)],
   pull: [isId, (e) => (isFig(e.f) ? { f: e.f, d: isDay(e.d) ? e.d : '', p: cash(e.p), c: Number.isFinite(e.c) && e.c >= 0 && e.c <= 1 ? Math.round(e.c * 1e4) / 1e4 : null, n: typeof e.n === 'boolean' ? e.n : null } : null)], // c: the chance of a new one before opening it. n: whether it was new
 };
 // Everything goes through here, whether it comes from this device, a backup or the account.

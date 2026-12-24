@@ -35,11 +35,14 @@ const isDay = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !Nu
 const isId = (s) => typeof s === 'string' && /^[\w-]{1,64}$/.test(s) && s !== '__proto__';
 const isFig = (s) => typeof s === 'string' && /^s[am]-[a-z0-9-]{1,120}$/.test(s);
 const num = (v) => (Number.isFinite(v) && v >= 0 ? v : null);
+// Someone's own labels for a figure. No doubles, whatever the capitals.
+export const TAGS = 8;
+export const cleanTags = (l) => { const seen = new Set(); return (Array.isArray(l) ? l : []).filter((t) => typeof t === 'string').map((t) => t.replace(/[#\s]+/g, ' ').trim().slice(0, 24).trim()).filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, TAGS); };
 // Everything arriving from a file or the account goes through here.
 export const clean = (list) => list.filter((i) => i && isId(i.id)).map((i) => ({
   id: i.id, figId: isFig(i.figId) ? i.figId : null, name: String(i.name || '').slice(0, 80), brand: i.brand === 'sonny' ? 'sonny' : 'smiski',
   qty: Math.min(99, Math.max(1, Math.round(i.qty) || 1)), paid: num(i.paid), value: num(i.value), date: isDay(i.date) ? i.date : '', note: String(i.note || '').slice(0, 500),
-  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) && i.thumb.length < 3e5 ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0), stock: i.stock === true, trade: i.trade === true }));
+  added: num(i.added) || Date.now(), thumb: isPic(i.thumb) && i.thumb.length < 3e5 ? i.thumb : null, photoAt: num(i.photoAt) || (i.thumb ? 1 : 0), stock: i.stock === true, trade: i.trade === true, ...(cleanTags(i.tags).length && { tags: cleanTags(i.tags) }) }));
 export function joinHistory(...lists) {
   const days = new Map();
   for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });

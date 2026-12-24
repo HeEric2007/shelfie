@@ -15,6 +15,7 @@ import * as watch from './watch.js';
 import * as sold from './sold.js';
 import * as store from './store.js';
 import * as pulls from './pulls.js';
+import * as tags from './tags.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -137,7 +138,7 @@ function collection() {
   if (ui.tab === 'wish') return wishlist();
   if (ui.tab === 'sold') { if (sold.any()) return sold.page(view, `<h1>My collection</h1>${ownWish()}`); ui.tab = 'owned'; }
   const { total, priced, count, retail } = totalOf(items, prices), cost = costOf(items, prices);
-  const groups = Object.entries(ONLY).map(([k, [name, is]]) => [k, name, items.filter(is).length]).filter(([, , n]) => n); if (!groups.some(([k]) => k === ui.only)) ui.only = '';
+  const groups = Object.entries(ONLY).map(([k, [name, is]]) => [k, name, items.filter(is).length]).filter(([, , n]) => n); if (ui.only && !items.some(fits(ui.only))) ui.only = '';
   const due = !account.user() && items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
   view.innerHTML = `${installNote()}<h1>My collection</h1>${ownWish()}` + (!items.length
     ? `<div class="empty">${GHOST}<p><b>No figures yet</b></p><p class="soft">Scan one, or tick off the ones you own in Sets.</p><div class="row"><a class="btn" href="#scan">Scan a figure</a><a class="btn alt" href="#sets">Browse sets</a></div></div>`
@@ -148,18 +149,20 @@ function collection() {
     ${moves.draw(moves.movers(items, figHist, prices, today(), ui.span), ui.span, { esc, usd, nameOf, picOf: cardPic, seg })}
     ${seg('brand', [['all', 'All'], ['smiski', 'Smiski'], ['sonny', 'Sonny Angel']], ui.brand)}
     <div class="find mine"><label><span class="sr">Search your collection</span><input id="mineq" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search" value="${esc(ui.find)}"></label><label><span class="sr">Sort by</span><select id="sort"><option value="new">Newest first</option><option value="value">Highest value</option><option value="name">Name</option></select></label></div>
-    ${groups.length ? `<div class="chips" role="group" aria-label="Show only" style="margin-bottom:12px">${groups.map(([k, name, n]) => `<button type="button" data-only="${k}" aria-pressed="${ui.only === k}">${name} (${n})</button>`).join('')}</div>` : ''}<p class="soft small" id="howmany" role="status" hidden></p><div id="mylist"></div>`);
+    <div class="chips" role="group" aria-label="Show only" style="margin-bottom:12px">${groups.map(([k, name, n]) => `<button type="button" data-only="${k}" aria-pressed="${ui.only === k}">${name} (${n})</button>`).join('')}${tags.chips(items, ui.only)}<button type="button" id="tagmany">+ Tags</button></div><p class="soft small" id="howmany" role="status" hidden></p><div id="mylist"></div>`);
   roll($('.big', view), 'all', total); wirePlots(view); if (!items.length) return;
   $('#sort').value = ui.sort; $('#sort').onchange = (e) => { ui.sort = e.target.value; fillMine(); };
   $('#mineq').oninput = (e) => { ui.find = e.target.value; fillMine(); }; $('#mineq').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
   view.querySelectorAll('[data-only]').forEach((b) => { b.onclick = () => { ui.only = ui.only === b.dataset.only ? '' : b.dataset.only; view.querySelectorAll('[data-only]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.only === ui.only)); fillMine(); }; });
+  $('#tagmany').onclick = () => tags.many(ui.only[0] === '#' ? ui.only.slice(1) : '');
   fillMine();
 }
 const ONLY = { double: ['Duplicates', (i) => i.qty > 1], trade: ['Up for trade', (i) => !!i.trade] };
+const fits = (k) => (k[0] === '#' ? (i) => tags.wears(i, k.slice(1)) : ONLY[k][1]);
 // The shelf under the search box. Every word has to be in the figure's name, its set, its brand or its notes.
 function fillMine() {
-  const words = plain(ui.find).split(' ').filter(Boolean), says = (i) => plain(`${nameOf(i)} ${seriesOf.get(i.figId)?.name || ''} ${BRAND[brandOf(i)]} ${i.note}`), all = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
-  const list = all.filter((i) => (!ui.only || ONLY[ui.only][1](i)) && (!words.length || words.every((w) => says(i).includes(w)))), worth = (i) => valueOf(i, prices)?.each ?? -1;
+  const words = plain(ui.find).split(' ').filter(Boolean), says = (i) => plain(`${nameOf(i)} ${seriesOf.get(i.figId)?.name || ''} ${BRAND[brandOf(i)]} ${i.note} ${(i.tags || []).join(' ')}`), all = items.filter((i) => ui.brand === 'all' || brandOf(i) === ui.brand);
+  const list = all.filter((i) => (!ui.only || fits(ui.only)(i)) && (!words.length || words.every((w) => says(i).includes(w)))), worth = (i) => valueOf(i, prices)?.each ?? -1;
   list.sort({ new: (a, b) => b.added - a.added, value: (a, b) => worth(b) - worth(a), name: (a, b) => nameOf(a).localeCompare(nameOf(b)) }[ui.sort]);
   const n = $('#howmany'); n.hidden = !(words.length && list.length); n.textContent = `${list.length} of ${all.length}`;
   $('#mylist').classList.toggle('few', words.length > 0); // keeps the search box where it is while the shelf gets shorter
@@ -262,13 +265,14 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><div class="field"><span id="qtyl">Quantity</span><div class="step"><button type="button" data-step="-1" aria-label="One less">−</button><input name="qty" type="text" inputmode="numeric" maxlength="2" aria-labelledby="qtyl" value="${i.qty}"><button type="button" data-step="1" aria-label="One more">+</button></div></div><label>Purchase price ($)<input name="paid" type="text" inputmode="decimal" placeholder="Per figure" value="${n(i.paid)}"></label></div>
     <div class="row"><label>Date acquired<input name="date" type="hidden" data-date value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
+    ${tags.field()}
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
     ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}${fig ? `<button type="button" class="btn alt wide" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<div class="row" style="margin-top:10px"><button type="button" class="btn alt" id="leftit">Sold or traded</button><button type="button" class="btn alt" id="del">Remove</button></div>' : ''}${fig ? `<div id="watchbox">${watch.sheet(fig.id)}</div>` : ''}<div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
   wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i); if (fig) watch.wire(sheet, fig.id);
   sheet.classList.remove('out');
   sheet.style.transform = '';
   if (!sheet.open) sheet.showModal();
-  const form = $('form', sheet);
+  const form = $('form', sheet), tagged = tags.wire(sheet, i);
   $('#grip').focus({ preventScroll: true }); sheet.scrollTop = 0; dragClose();
   const face = () => {
     const mine = own && !(stock && fig?.img);
@@ -286,6 +290,7 @@ async function openSheet({ item, figId, photo, custom }) {
     const next = { ...i, qty: Math.min(99, Math.max(1, Math.round(+d.get('qty')) || 1)), paid: money('paid'), value: money('value'), date: d.get('date') || '', note: d.get('note').trim(), stock };
     if (bad.length) return toast('Prices should be numbers, like 12.50');
     if (!fig) { next.name = d.get('name').trim(); next.brand = d.get('brand'); if (!next.name) return toast('Give it a name first'); }
+    const labels = tagged(); if (!labels) return; next.tags = labels;
     next.updated = Date.now();
     if (shot) { next.thumb = shot.thumb; next.photoAt = next.updated; }
     let done = false;
@@ -303,6 +308,7 @@ async function openSheet({ item, figId, photo, custom }) {
 const price = (text) => { const t = String(text ?? '').replace(/[$,\s]/g, ''), v = +t; return !t ? null : Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN; };
 // Saves one entry that is already on the shelf.
 async function change(next, photo) { await db.put(next, photo); items = [...items.filter((x) => x.id !== next.id), next]; await track(); push(); }
+async function changeAll(list) { if (!list.length) return; await db.putAll(list); const by = new Map(list.map((x) => [x.id, x])); items = items.map((x) => by.get(x.id) || x); push(); }
 // One more of something already on the shelf. The two together cost what they cost.
 const another = (i, paid) => change({ ...i, qty: Math.min(99, i.qty + 1), paid: i.paid == null || paid === null ? i.paid : Math.round(((i.paid * i.qty + paid) / (i.qty + 1)) * 100) / 100, updated: Date.now() });
 // Takes figures off the shelf. When none of an entry is left, its photo and notes go too.
@@ -722,7 +728,7 @@ const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
 const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
-Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, another, doubled: features.double, take, back, lookup, spotted, nameOf, shortDate, histOf: (id) => figHist[id] || [], editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, changeAll, cardPic, another, doubled: features.double, take, back, lookup, spotted, nameOf, shortDate, histOf: (id) => figHist[id] || [], editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, prices: () => prices, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */

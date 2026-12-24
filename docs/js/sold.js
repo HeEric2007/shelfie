@@ -56,7 +56,7 @@ export function open(i) {
 async function leave(i, q, more) {
   const all = q >= i.qty, id = all ? i.id : crypto.randomUUID();
   if (all) await db.setKV(stash(id), { photo: await db.photo(i.id), thumb: i.thumb, hist: app.histOf(i.id) }); // its photo stays on this device, in case it comes back
-  await records.set('sold', id, { q, paid: i.paid, f: i.figId, n: i.name, b: i.brand, i: i.id, all, note: i.note, got: i.date, at: i.added, v: i.value, ...more });
+  await records.set('sold', id, { q, paid: i.paid, f: i.figId, n: i.name, b: i.brand, i: i.id, all, note: i.note, tags: i.tags, got: i.date, at: i.added, v: i.value, ...more });
   await app.take(i, q);
 }
 async function sell(i, q, p, d) {
@@ -76,7 +76,7 @@ async function undo(r) {
   if (r.x) { const g = app.items.find((x) => x.id === r.x.i); if (g) { if (g.qty > 1) await app.change({ ...g, qty: g.qty - 1, paid: r.x.more ? r.x.was : g.paid, updated: Date.now() }); else await app.take(g, 1); } }
   const now = Date.now(), here = app.items.find((x) => x.id === r.i) || (r.f && app.owned(r.f));
   if (here) await app.change({ ...here, qty: Math.min(99, here.qty + r.q), updated: now });
-  else { const s = (await db.getKV(stash(r.id), null)) || {}; await app.back(db.clean([{ id: r.i || crypto.randomUUID(), figId: r.f, name: r.n, brand: r.b, qty: r.q, paid: r.paid, value: r.v, date: r.got, note: r.note, added: r.at || now, thumb: s.thumb, photoAt: s.thumb ? now : 0 }]).map((x) => ({ ...x, updated: now }))[0], db.isPic(s.photo) ? s.photo : null, s.hist); }
+  else { const s = (await db.getKV(stash(r.id), null)) || {}; await app.back(db.clean([{ id: r.i || crypto.randomUUID(), figId: r.f, name: r.n, brand: r.b, qty: r.q, paid: r.paid, value: r.v, date: r.got, note: r.note, tags: r.tags, added: r.at || now, thumb: s.thumb, photoAt: s.thumb ? now : 0 }]).map((x) => ({ ...x, updated: now }))[0], db.isPic(s.photo) ? s.photo : null, s.hist); }
   await gone(r);
 }
 const gone = async (r) => { await records.drop('sold', r.id); await db.setKV(stash(r.id), null); };

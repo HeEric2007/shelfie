@@ -399,5 +399,8 @@ dialog.ask{margin:auto;width:min(calc(100% - 40px),380px);padding:24px 20px 20px
 .gain,.drops{display:inline-block;width:0;height:0;margin-right:5px;border:5px solid transparent;border-bottom:8px solid var(--cherry);border-top:0}.drops{border-top:8px solid var(--soft);border-bottom:0}
 .find.mine label:last-child{flex:0 0 auto;width:158px}.find.mine select,.find.mine .drop{margin:0}.few{min-height:75dvh}
 
+/* tags */
+.field #tagbox{margin-top:8px}.tagrow{display:flex;gap:8px;margin:8px 0 14px}.tagrow input{flex:1;min-width:0;margin:0}.tagrow .btn{flex:none}#tagbox button{background:var(--field)}#tagbox [aria-pressed=true]{background:var(--cherry)}.chips button{max-width:100%;overflow-wrap:anywhere}
+
 /* at the store */
 .shop{padding:18px 18px 16px}.shop p{margin:0}.verdict{font-size:32px;font-weight:750;letter-spacing:-.02em;line-height:1.15}.shop.yes .verdict{color:var(--cherry)}.shop.no .verdict{color:var(--soft)}.shop .along{background:var(--field);margin:9px 0 4px}.shop ul{margin:10px 0 0;padding-left:19px}.shop li{margin-top:6px}

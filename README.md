@@ -51,6 +51,7 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 
 **Collection** shows your total value, total cost, and gain or loss. Tap a figure to see its own price graph. To find one, type its name, its set or a word from your notes in the **Search** box, or tap **Duplicates** or **Up for trade** when you have any.
 
+- **Tags** are your own labels, like "desk", "still in the box" or "gift from Mia". Add them when you open a figure, or tap **+ Tags** in your collection to tag many at once. Tap a tag to see only those figures. Friends can't see your tags.
 - **Biggest movers** shows which of your figures went up or down the most this week or this month. It appears the day after you add a figure with an eBay price.
 - **Prices are a guide.** They're estimated from the lower end of eBay asking prices when available, because cheaper listings tend to sell first. Otherwise they're the official store's price for a new box, which isn't a resale value. The app tells you which one you're looking at.
 - **To see what one really sold for,** open the figure and tap **Sold listings on eBay**. You can enter what you find as a **Custom value**, which replaces the automatic price.
