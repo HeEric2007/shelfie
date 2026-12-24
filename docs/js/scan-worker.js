@@ -65,7 +65,7 @@ const best = (scores) => [...scores].sort((x, y) => y[1] - x[1]);
 // A figure that fills less than this much of the frame gets a second, tighter look.
 const LOOSE = 0.72, closer = new Map(); let line = Promise.resolve();
 // One job at a time, because a matcher can only look at one thing at once.
-onmessage = ({ data }) => { if (data.closer) return closer.get(data.job)?.(data.closer); line = line.then(() => work(data)); };
+onmessage = ({ data }) => { if ('closer' in data) return closer.get(data.job)?.(data.closer); line = line.then(() => work(data)); };
 async function work(data) {
   try {
     ready ??= load();

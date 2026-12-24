@@ -7,7 +7,8 @@ function start() {
   worker.onmessage = ({ data }) => {
     if (data.progress != null) return onProgress(data.progress);
     const w = waiting.get(data.job); if (!w) return;
-    if (data.tighter) { const v = w[2](data.tighter); return worker.postMessage({ job: data.job, closer: v }, v.map((x) => x.px.buffer)); }
+    // If the phone can't make the closer view, the scanner still gets an answer. It would wait for it forever.
+    if (data.tighter) { let v = null; try { v = w[2](data.tighter); } catch { /* it goes on without */ } return worker.postMessage({ job: data.job, closer: v }, v ? v.map((x) => x.px.buffer) : []); }
     waiting.delete(data.job);
     data.error ? w[1](new Error(data.error)) : w[0](data.box !== undefined ? data.box : data.scores);
   };
