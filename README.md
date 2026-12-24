@@ -66,6 +66,8 @@ Standing in front of a shelf of blind boxes? Open **Sets**, tap **I'm at the sto
 - **What you're missing** is listed right there, with your wishlist first, and so are friends who want something from that set.
 - **Bought one?** Tap **I bought one**, open the box and tap the figure inside. A new one joins your shelf, and one you had becomes a duplicate.
 
+**My pulls** keeps every box you open this way: what was inside, what you spent, how many were duplicates, and how lucky you've been. Opened one before you had Shelfie? If the figure is already on your shelf, tap **It's already on my shelf, just log it**. Only you can see your pulls.
+
 The odds count every regular figure as equally likely and leave out secrets, which are much rarer. Sets that aren't blind boxes don't show odds.
 
 ## Sold or traded one?

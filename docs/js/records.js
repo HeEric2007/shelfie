@@ -1,4 +1,4 @@
-// Two private lists: prices being watched, and figures that were sold or traded away.
+// Private lists: prices being watched, figures that were sold or traded away, and blind boxes that were opened.
 // Each entry carries the time it last changed, and the newest one wins, so two devices never undo each other's work.
 import * as db from './db.js';
 import { user, store, doc, read } from './sync.js';
@@ -11,6 +11,7 @@ const KINDS = {
   watch: [isFig, (e) => (cash(e.p) === null ? null : { p: cash(e.p), s: cash(e.s) })], // p: tell me at this price. s: the price it was at when the message was closed
   sold: [isId, (e) => (['sold', 'trade'].includes(e.k) ? { k: e.k, d: isDay(e.d) ? e.d : '', q: many(e.q), p: cash(e.p), paid: cash(e.paid), f: isFig(e.f) ? e.f : null, n: text(e.n, 80), b: e.b === 'sonny' ? 'sonny' : 'smiski',
     i: isId(e.i) ? e.i : '', all: e.all === true, note: text(e.note, 500), got: isDay(e.got) ? e.got : '', at: time(e.at), v: cash(e.v), x: e.k === 'trade' && e.x && isFig(e.x.f) ? { f: e.x.f, i: isId(e.x.i) ? e.x.i : '', was: cash(e.x.was), more: e.x.more === true } : null } : null)],
+  pull: [isId, (e) => (isFig(e.f) ? { f: e.f, d: isDay(e.d) ? e.d : '', p: cash(e.p), c: Number.isFinite(e.c) && e.c >= 0 && e.c <= 1 ? Math.round(e.c * 1e4) / 1e4 : null, n: typeof e.n === 'boolean' ? e.n : null } : null)], // c: the chance of a new one before opening it. n: whether it was new
 };
 // Everything goes through here, whether it comes from this device, a backup or the account.
 export function clean(r) {
@@ -49,7 +50,7 @@ async function once(now) {
   const next = join(R, theirs), news = !same(next, R); if (news) { R = next; await db.setKV('records', R); }
   K.at = Date.now(); K.dirty = false;
   if (!same(next, theirs)) {
-    let out = next; for (let n = MOST; JSON.stringify(out).length > FIT; n -= 100) out = { ...next, sold: Object.fromEntries(Object.entries(next.sold).slice(0, n)) }; // far more than anyone sells
+    let out = next; for (let n = MOST; JSON.stringify(out).length > FIT; n -= 100) out = { ...next, sold: Object.fromEntries(Object.entries(next.sold).slice(0, n)), pull: Object.fromEntries(Object.entries(next.pull).slice(0, n)) }; // far more than anyone has
     // Only if nobody else saved in between. Otherwise it reads again and tries once more.
     try { await commit([put(spot(), { data: JSON.stringify(out), hist: '', updated: Date.now(), deleted: true }, { currentDocument: d ? { updateTime: d.updateTime } : { exists: false } })]); } catch (e) { K.dirty = true; throw e; }
   }

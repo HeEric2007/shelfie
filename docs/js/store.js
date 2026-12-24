@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { ebayUrl, plain, searchText, valueOf } from './pricing.js';
 import { blind, odds } from './odds.js';
+import * as pulls from './pulls.js';
 import { app, on, first, friendList } from './friends/core.js';
 
 const CALL = { yes: 'Worth it', maybe: 'Toss-up', no: 'Nah' }, prices = new Map(); let brand = '', find = '';
@@ -12,7 +13,7 @@ export const entry = () => '<a class="btn alt wide" href="#store" style="margin-
 export function page(view, id) { const s = id && app.catalog.find((x) => x.id === id); if (s) one(view, s); else all(view); }
 function all(view) {
   brand ||= app.cat;
-  view.innerHTML = `<a class="back" href="#sets">‹ Sets</a><h1>At the store</h1><p class="soft">Pick the set you’re looking at. You’ll see what you’re missing and if a box is worth it.</p><div class="seg" role="group" aria-label="Brand">${[['smiski', 'Smiski'], ['sonny', 'Sonny Angel']].map(([k, n]) => `<button type="button" data-brand="${k}" aria-pressed="${brand === k}">${n}</button>`).join('')}</div>
+  view.innerHTML = `<a class="back" href="#sets">‹ Sets</a><h1>At the store</h1><p class="soft">Pick the set you’re looking at. You’ll see what you’re missing and if a box is worth it.</p>${pulls.link()}<div class="seg" role="group" aria-label="Brand">${[['smiski', 'Smiski'], ['sonny', 'Sonny Angel']].map(([k, n]) => `<button type="button" data-brand="${k}" aria-pressed="${brand === k}">${n}</button>`).join('')}</div>
     <div class="find"><label><span class="sr">Search sets</span><input id="shopq" type="search" placeholder="Name on the box" autocomplete="off" enterkeyhint="search" value="${app.esc(find)}"></label></div><div id="shoplist"></div>`;
   const out = view.querySelector('#shoplist'), q = view.querySelector('#shopq');
   const fill = () => {
@@ -54,12 +55,14 @@ function one(view, s) {
 export function bought(s) {
   const sheet = document.querySelector('#sheet'), $ = (q) => sheet.querySelector(q); let sel = ''; const p = app.money(prices.get(s.id));
   app.panel('What did you get?', `<p class="soft">Open the box, then tap the one inside.</p><div class="shelf pick">${s.figs.map((f) => `<button type="button" class="fig" data-one="${f.id}"><span class="pic">${app.pic(f.img)}</span><span class="tag"></span><b>${app.esc(f.name)}</b>${app.owned(f.id) ? '<small>You have it</small>' : ''}</button>`).join('')}${app.gaps(s.figs.length)}</div>
-    <div class="row" style="margin-top:18px"><label>Purchase price ($)<input id="gotpaid" type="text" inputmode="decimal" autocomplete="off" placeholder="Optional" value="${p === null || Number.isNaN(p) ? '' : p.toFixed(2)}"></label><label>Date<input id="gotdate" type="hidden" data-date value="${app.today()}"></label></div><div class="save"><button type="button" class="btn wide" id="gotok"></button></div>`);
-  const draw = () => { sheet.querySelectorAll('[data-one]').forEach((b) => { const is = sel === b.dataset.one; b.setAttribute('aria-pressed', is); b.querySelector('.tag').textContent = is ? '✓' : ''; }); $('#gotok').disabled = !sel; $('#gotok').textContent = !sel ? 'Pick the one you got' : app.owned(sel) ? 'Add as a duplicate' : 'Add to my collection'; };
+    <div class="row" style="margin-top:18px"><label>Purchase price ($)<input id="gotpaid" type="text" inputmode="decimal" autocomplete="off" placeholder="Optional" value="${p === null || Number.isNaN(p) ? '' : p.toFixed(2)}"></label><label>Date<input id="gotdate" type="hidden" data-date value="${app.today()}"></label></div><div class="save"><button type="button" class="btn wide" id="gotok"></button></div>`); const box = blind(s);
+  $('.save').insertAdjacentHTML('beforebegin', `${box ? '<p class="soft small">This box is also saved in My pulls.</p><button type="button" class="btn alt wide" id="gotlog" hidden>It’s already on my shelf, just log it</button>' : ''}`);
+  const draw = () => { sheet.querySelectorAll('[data-one]').forEach((b) => { const is = sel === b.dataset.one; b.setAttribute('aria-pressed', is); b.querySelector('.tag').textContent = is ? '✓' : ''; }); if (box) $('#gotlog').hidden = !sel || !app.owned(sel); $('#gotok').disabled = !sel; $('#gotok').textContent = !sel ? 'Pick the one you got' : app.owned(sel) ? 'Add as a duplicate' : 'Add to my collection'; };
   sheet.querySelectorAll('[data-one]').forEach((b) => { b.onclick = () => { sel = b.dataset.one; draw(); }; }); draw();
+  const said = () => { const paid = app.money($('#gotpaid').value); if (Number.isNaN(paid)) throw new Error('Prices should be numbers, like 12.50'); return [paid, $('#gotdate').value || '']; };
+  if (box) on(sheet, '#gotlog', async () => { const [paid, date] = said(); await pulls.add(sel, date, paid, null, null); app.close(); app.toast('Saved in My pulls'); app.render(true); });
   on(sheet, '#gotok', async () => {
-    const paid = app.money($('#gotpaid').value), date = $('#gotdate').value || '', id = sel; if (Number.isNaN(paid)) throw new Error('Prices should be numbers, like 12.50');
-    const had = app.owned(id), done = had ? [] : await app.bring([db.fresh({ figId: id, brand: s.brand, paid, date, updated: Date.now() })]); if (had) await app.another(had, paid);
+    const [paid, date] = said(), id = sel, { chance } = odds(s, look(s)), had = app.owned(id), done = had ? [] : await app.bring([db.fresh({ figId: id, brand: s.brand, paid, date, updated: Date.now() })]); if (had) await app.another(had, paid); if (box) await pulls.add(id, date, paid, chance, !had);
     app.close(); if (!had) app.burst(!!done.length); app.toast(done.length ? `${s.name} complete!` : had ? `Now you have ${app.owned(id).qty}` : `${app.figOf.get(id).name} added`); app.render(true); if (had) app.doubled(app.owned(id), had.qty);
   });
 }

@@ -14,6 +14,7 @@ import * as records from './records.js';
 import * as watch from './watch.js';
 import * as sold from './sold.js';
 import * as store from './store.js';
+import * as pulls from './pulls.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -849,12 +850,12 @@ document.addEventListener('click', (e) => {
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
-  const pages = { home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), store: () => store.page(view, id), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view, id), pet: () => { pet.page(view, id).catch((e) => toast(`Could not open this page. ${e.message}`)); }, room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }; (Object.hasOwn(pages, tab) ? pages[tab] : home)();
-  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab === 'pet' ? 'home' : tab === 'store' ? 'sets' : ['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const pages = { home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), store: () => store.page(view, id), pulls: () => pulls.page(view), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view, id), pet: () => { pet.page(view, id).catch((e) => toast(`Could not open this page. ${e.message}`)); }, room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }; (Object.hasOwn(pages, tab) ? pages[tab] : home)();
+  document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab === 'pet' ? 'home' : ['store', 'pulls'].includes(tab) ? 'sets' : ['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign(); pet.peek(view, id ? '' : tab);
   if (stay !== true) { scrollTo(0, 0); if (met.has(tab)) view.classList.remove('enter'); else entrance(); met.add(tab); } else view.classList.remove('enter');
 }
-const ORDER = ['home', 'pet', 'collection', 'scan', 'sets', 'store', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help', 'versions']; let at = 0;
+const ORDER = ['home', 'pet', 'collection', 'scan', 'sets', 'store', 'pulls', 'profile', 'feed', 'friends', 'friend', 'room', 'share', 'booth', 'settings', 'help', 'versions']; let at = 0;
 // The new page slides in a little from the side it lives on. The background and tab bar stay put.
 function go() {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/'), n = ORDER.indexOf(tab) + (id ? 0.5 : 0), back = n < at; at = n;
