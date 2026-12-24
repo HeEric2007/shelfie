@@ -18,7 +18,7 @@ const PARTS = {
   },
   place() {
     const n = pet.now(), top = pet.top(), need = (l) => `Level ${l}`;
-    return `<h3>Where it lives</h3><div class="picks">${Object.entries(PLACES).map(([k, [name, l]]) => pick(`data-place="${k}"`, n.place === k, `<i class="mini sky-noon">${k ? `<img src="img/pet/p-${k}.svg" alt="" loading="lazy">` : ''}</i>`, name, l > top ? need(l) : n.place === k ? 'Living here' : 'Yours', l <= top)).join('')}</div><h3>Something of its own</h3><div class="picks">${Object.entries(TOYS).map(([k, [name, l]]) => pick(`data-toy="${k}"`, n.toy === k, `<img src="img/room/${k}.svg" alt="" loading="lazy">`, name, l > top ? need(l) : n.toy === k ? 'Out now' : 'Yours', l <= top)).join('')}</div>
+    return `<h3>Where it lives</h3><div class="picks">${Object.entries(PLACES).map(([k, [name, l]]) => pick(`data-place="${k}"`, n.place === k, `<i class="placepic sky-noon">${k ? `<img src="img/pet/p-${k}.svg" alt="" loading="lazy">` : ''}</i>`, name, l > top ? need(l) : n.place === k ? 'Living here' : 'Yours', l <= top)).join('')}</div><h3>Something of its own</h3><div class="picks">${Object.entries(TOYS).map(([k, [name, l]]) => pick(`data-toy="${k}"`, n.toy === k, `<img src="img/room/${k}.svg" alt="" loading="lazy">`, name, l > top ? need(l) : n.toy === k ? 'Out now' : 'Yours', l <= top)).join('')}</div>
       <h3>Best friend</h3><p class="soft small">${pet.pal() ? `${app.esc(pet.callName(pet.pal()))} lives here too. Tap them on Home to hear them talk.` : 'A second figure can move in. They talk, nap and hang out together.'}</p><div class="row"><button type="button" class="btn alt" data-pal>${pet.pal() ? 'Change' : 'Pick a best friend'}</button>${pet.pal() ? '<button type="button" class="btn alt" data-nopal>Move out</button>' : ''}</div>`;
   },
   tricks() { const l = pet.level(); return `<p class="soft small">Tricks come with friendship. Tap one to see it. It also shows them off when you tap it on Home.</p><div class="picks">${Object.entries(TRICKS).map(([k, [name, n]]) => pick(`data-trick="${k}"`, false, `<img src="${app.esc(app.art(pet.is()))}" alt="" class="t-${k}">`, name, n > l ? `Level ${n}` : 'Knows it', n <= l)).join('')}</div>${sheet()}`; },
@@ -65,8 +65,8 @@ export function draw(view, tab) {
 let fitted = false;
 // While you scroll through clothes, places or tricks, a small copy of the picture stays in the corner, so you see every change.
 function stay(e) {
-  const s = document.querySelector('#view > [data-stays]'); if (!s) return; const was = s.classList.contains('mini'), mini = s.getBoundingClientRect().bottom < 280; s.classList.toggle('mini', mini);
-  if (e && mini && !was && !matchMedia('(prefers-reduced-motion: reduce)').matches) s.firstElementChild.animate([{ scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  const s = document.querySelector('#view > [data-stays]'); if (!s) return; const was = s.classList.contains('tucked'), tucked = s.getBoundingClientRect().bottom < 280; s.classList.toggle('tucked', tucked);
+  if (e && tucked && !was && !matchMedia('(prefers-reduced-motion: reduce)').matches) s.firstElementChild.animate([{ scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
 addEventListener('scroll', stay, { passive: true });
 // Right after the app opens, friends may still be on their way.

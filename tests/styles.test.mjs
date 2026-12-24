@@ -8,8 +8,9 @@ test('no style name is defined from scratch in two places', () => {
   let depth = 0;
   css.split('\n').forEach((line, i) => {
     for (const m of line.matchAll(/(?:(^|[}{])\.([a-z][\w-]*)(?=\{[^}]*(?:display|position|height)\s*:))|[{}]/g)) {
+      if (m[0].startsWith('}')) depth--; // closed first, so the style right after it counts too
       if (m[2] && depth === 0 && m[1] !== '{') { if (seen.has(m[2]) && i - seen.get(m[2]) > 1) twice.push(`${m[2]} on lines ${seen.get(m[2]) + 1} and ${i + 1}`); else seen.set(m[2], i); }
-      if (m[0].startsWith('{')) depth++; if (m[0].startsWith('}')) depth--;
+      if (m[0].startsWith('{')) depth++;
     }
   });
   assert.deepEqual(twice, []);
