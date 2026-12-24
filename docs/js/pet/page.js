@@ -17,7 +17,8 @@ const PARTS = {
   },
   place() {
     const n = pet.now(), top = pet.top(), need = (l) => `Level ${l}`;
-    return `<h3>Where it lives</h3><div class="picks">${Object.entries(PLACES).map(([k, [name, l]]) => pick(`data-place="${k}"`, n.place === k, `<i class="mini sky-noon">${k ? `<img src="img/pet/p-${k}.svg" alt="" loading="lazy">` : ''}</i>`, name, l > top ? need(l) : n.place === k ? 'Living here' : 'Yours', l <= top)).join('')}</div><h3>Something of its own</h3><div class="picks">${Object.entries(TOYS).map(([k, [name, l]]) => pick(`data-toy="${k}"`, n.toy === k, `<img src="img/room/${k}.svg" alt="" loading="lazy">`, name, l > top ? need(l) : n.toy === k ? 'Out now' : 'Yours', l <= top)).join('')}</div>`;
+    return `<h3>Where it lives</h3><div class="picks">${Object.entries(PLACES).map(([k, [name, l]]) => pick(`data-place="${k}"`, n.place === k, `<i class="mini sky-noon">${k ? `<img src="img/pet/p-${k}.svg" alt="" loading="lazy">` : ''}</i>`, name, l > top ? need(l) : n.place === k ? 'Living here' : 'Yours', l <= top)).join('')}</div><h3>Something of its own</h3><div class="picks">${Object.entries(TOYS).map(([k, [name, l]]) => pick(`data-toy="${k}"`, n.toy === k, `<img src="img/room/${k}.svg" alt="" loading="lazy">`, name, l > top ? need(l) : n.toy === k ? 'Out now' : 'Yours', l <= top)).join('')}</div>
+      <h3>Best friend</h3><p class="soft small">${pet.pal() ? `${app.esc(pet.callName(pet.pal()))} lives here too. Tap them on Home to hear them talk.` : 'A second figure can move in. They talk, nap and hang out together.'}</p><div class="row"><button type="button" class="btn alt" data-pal>${pet.pal() ? 'Change' : 'Pick a best friend'}</button>${pet.pal() ? '<button type="button" class="btn alt" data-nopal>Move out</button>' : ''}</div>`;
   },
   tricks() { const l = pet.level(); return `<p class="soft small">Tricks come with friendship. Tap one to see it. It also shows them off when you tap it on Home.</p><div class="picks">${Object.entries(TRICKS).map(([k, [name, n]]) => pick(`data-trick="${k}"`, false, `<img src="${app.esc(app.art(pet.is()))}" alt="" class="t-${k}">`, name, n > l ? `Level ${n}` : 'Knows it', n <= l)).join('')}</div>${sheet()}`; },
   diary() {
@@ -42,6 +43,13 @@ export function draw(view, tab) {
   act('[data-wearit]', 'wearit', async (k) => { await pet.wear(WEAR[k][1], k); });
   act('[data-place]', 'place', (k) => pet.save({ place: k })); act('[data-toy]', 'toy', (k) => pet.save({ toy: n.toy === k ? '' : k }));
   view.querySelectorAll('[data-trick]').forEach((b) => { b.onclick = () => { const k = b.dataset.trick; if (b.classList.contains('shut')) return app.toast(`Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}`); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); move(fig, k); say({ wiggle: 'Wiggle wiggle!', spin: 'Wheee!', jump: 'So high!', dance: 'Dance with me!', flip: 'Ta-da!', moon: 'Smooth…', shine: 'Shiny!' }[k], 2200, fig); }; });
+  on(view, '[data-nopal]', async () => { await pet.save({ pal: '' }); again(); });
+  on(view, '[data-pal]', () => palPicker(again));
   if (now === 'wear' && !fitted) ready().then(() => { fitted = true; if (view.contains(box) && !fits(pet.is(), 'h')) again(); });
 }
 let fitted = false;
+function palPicker(done) {
+  const have = [...new Set([...app.items].sort((a, b) => b.added - a.added).map((i) => i.figId))].filter((id) => app.figOf.get(id)?.img && id !== pet.is());
+  app.panel('Pick a best friend', have.length ? `<p class="soft">It moves in with ${app.esc(pet.callName())}.</p><div class="shelf flush pick2">${have.map((id) => `<button type="button" class="fig" data-palpick="${id}"><span class="pic">${app.pic(app.art(id))}</span><b>${app.esc(app.figOf.get(id).name)}</b></button>`).join('')}${app.gaps(have.length)}</div>` : '<p>Add another figure to your collection first.</p>');
+  on(document.querySelector('#sheet .in'), '[data-palpick]', async (b, d) => { await pet.save({ pal: d.palpick }); app.close(); app.toast(`${pet.callName(d.palpick)} moved in too`); done(); });
+}

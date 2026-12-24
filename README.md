@@ -71,6 +71,7 @@ There's more to do as you get to know each other:
 - **Clothes:** hats, glasses and things for around the neck. Three are yours from the start, and [badges](#badges) unlock the other 21.
 - **Place:** a meadow, a beach, a rooftop, even the moon, plus something of its own to keep next to it. New ones open with friendship.
 - **Tricks:** it learns to spin, dance, do a backflip and more.
+- **Best friend:** let a second figure move in. They talk to each other and nap together.
 - **Diary:** remembers the day it moved in, new levels, finished sets and visits.
 
 ## Badges
