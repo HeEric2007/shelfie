@@ -150,7 +150,7 @@ async function once() {
       const p = await db.photo(id);
       if (p && p.length < 9e5 && !(r && !r.deleted && parse(r.data, {}).photoAt === l.photoAt)) up.push(write(`photos/${id}`, { data: p }));
     } else if (!l) continue;
-    const joined = db.joinHistory(parse(r?.hist, []), hist[id]), text = JSON.stringify(joined);
+    const joined = db.meet(hist[id], parse(r?.hist, [])), text = JSON.stringify(joined);
     newHist[id] = joined;
     if (JSON.stringify(hist[id] || []) !== text) changed = true;
     const mine = lt >= (r?.updated || 0) ? l : null;
@@ -158,7 +158,7 @@ async function once() {
     else up.push(write(`items/${id}`, { deleted: false, updated: mine ? stamp(l) : r.updated, data: mine ? JSON.stringify(l) : r.data, hist: text }));
   }
   const wish = await db.getKV('wishlist', []), wishAt = await db.getKV('wishAt', 0), history = await db.getKV('history', []);
-  const joinedDays = db.joinHistory(parse(state.history, []), history), firstTime = !wishAt && wish.length;
+  const joinedDays = db.meet(history, parse(state.history, [])), firstTime = !wishAt && wish.length;
   // Lists from before the first sign-in are joined; after that the newest list wins.
   const theirs = db.wishes(parse(state.wishlist, []));
   const list = firstTime ? [...new Set([...theirs, ...wish])] : (state.wishAt || 0) > wishAt ? theirs : wish, at = firstTime ? Date.now() : Math.max(wishAt, state.wishAt || 0);
@@ -167,8 +167,8 @@ async function once() {
   if (!state.rev || state.wishlist !== next.wishlist || state.history !== next.history || state.wishAt !== at) up.push(write('meta/state', next, true));
   await commit(up, next);
   // Edits made while syncing are newer than what was read, so join again instead of overwriting.
-  const nowHist = await db.getKV('figHist', {}); for (const id in newHist) nowHist[id] = db.joinHistory(newHist[id], nowHist[id]);
-  await db.setKV('figHist', nowHist); await db.setKV('history', db.joinHistory(joinedDays, await db.getKV('history', [])));
+  const nowHist = await db.getKV('figHist', {}); for (const id in newHist) nowHist[id] = db.meet(nowHist[id], newHist[id]);
+  await db.setKV('figHist', nowHist); await db.setKV('history', db.meet(await db.getKV('history', []), joinedDays));
   if ((await db.getKV('wishAt', 0)) === wishAt) { await db.setKV('wishlist', list); await db.setKV('wishAt', at); }
   for (const i of await db.all()) if (i.photoAt && (await db.photo(i.id)) === null) { const d = await store(`${home()}/photos/${i.id}`), p = d && read(d).data; if (db.isPic(p)) await db.put(i, p); }
   // Only a pass that found nothing to do proves both sides match, so only that one lets the next sync skip.

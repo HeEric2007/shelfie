@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { clean, cleanPics, cleanProfile, fromSpots, joinHistory, isPic, layOut, spotText, wishes } from '../docs/js/db.js';
+import { clean, cleanPics, cleanProfile, daily, fromSpots, joinHistory, isPic, layOut, meet, noted, spotText, wishes } from '../docs/js/db.js';
 import { valueOf } from '../docs/js/pricing.js';
 
 const html = readFileSync('docs/index.html', 'utf8');
@@ -69,4 +69,17 @@ test('favorites keep their spots, and odd ones fall back to the start', () => {
   for (const slots of [undefined, 'x', [4, 1], [1, 1], [0], [0, 6], [-1, 2], [0.5, 1], ['0', '1']]) assert.deepEqual(cleanProfile({ favs: [a, b], slots }).slots, [0, 1], JSON.stringify(slots));
   assert.equal(spotText(layOut(cleanProfile({ favs: [a, b] }))), JSON.stringify([a, b])); assert.equal(spotText(layOut(cleanProfile({}))), '[]'); // the same text as before
   assert.deepEqual(fromSpots(['<b>', a, a, null, {}, '', b]), { favs: [a], slots: [1] }); assert.deepEqual(fromSpots(null), { favs: [], slots: [] }); assert.deepEqual(layOut(p, (id) => id !== a), ['', '', '', '', b, '']);
+});
+
+test('a price history only grows when the price changes, and the graph still has every day', () => {
+  let l = []; for (const [d, v] of [['2026-01-01', 5], ['2026-01-02', 5], ['2026-01-03', 5], ['2026-01-06', 7], ['2026-01-06', 8], ['2026-01-07', 8]]) l = noted(l, d, v);
+  assert.deepEqual(l, [{ d: '2026-01-01', v: 5 }, { d: '2026-01-05', v: 5 }, { d: '2026-01-06', v: 8 }]); // six visits, three points
+  assert.deepEqual(noted(l, '2026-01-07', 8), l); assert.deepEqual(noted([], '2026-01-01', 5), [{ d: '2026-01-01', v: 5 }]);
+  assert.deepEqual(daily(l, '2026-01-08', 8).map((h) => `${h.d.slice(8)}:${h.v}`), ['01:5', '02:5', '03:5', '04:5', '05:5', '06:8', '07:8', '08:8']);
+  assert.deepEqual(daily([], '2026-01-01', 5), [{ d: '2026-01-01', v: 5 }]); assert.deepEqual(daily(l, '2026-01-08', null).at(-1), { d: '2026-01-06', v: 8 });
+  // Two devices that noted different prices end up the same, and stay that way.
+  const day = '2026-01-12', a = noted(l, '2026-01-09', 9), b = noted(l, '2026-01-10', 9.5); let saved = meet(a, l, day); const phone = saved; saved = meet(b, saved, day); const tablet = saved;
+  assert.deepEqual(meet(phone, saved, day), saved); assert.deepEqual(meet(tablet, saved, day), saved); assert.equal(meet([{ d: day, v: 4 }], [{ d: day, v: 3 }], day)[0].v, 4); assert.deepEqual(meet(undefined, l), l); assert.deepEqual(meet(l, 'x'), l);
+  assert.deepEqual(joinHistory([1, 2, 3, 4].map((n) => ({ d: `2026-02-0${n}`, v: 3 }))), [{ d: '2026-02-01', v: 3 }, { d: '2026-02-04', v: 3 }]);
+  assert.equal(daily([{ d: '1990-01-01', v: 1 }, { d: '2026-01-01', v: 1 }]).length, 366); // a date far back can't fill up the page
 });

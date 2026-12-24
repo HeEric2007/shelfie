@@ -57,7 +57,7 @@ const priceNote = () => {
 };
 const shortDate = (d, y) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(y && { year: 'numeric' }) });
 function plot(points, label) {
-  const p = points.slice(-365); if (!p.length) return '';
+  const p = db.daily(points).slice(-365); if (!p.length) return '';
   if (p.length < 2) return `<figure class="plot first"><svg viewBox="0 0 600 96" preserveAspectRatio="none" role="img" aria-label="${label}: ${usd(p[0].v)} today"><line x1="0" x2="600" y1="96" y2="96" stroke="var(--line)" vector-effect="non-scaling-stroke"/><line x1="0" x2="600" y1="44" y2="44" stroke="var(--series)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><i></i><figcaption class="small soft">Tracking started today at ${usd(p[0].v)}. A new point is added each day you open the app.</figcaption></figure>`;
   const W = 600, H = 96, vs = p.map((x) => x.v), lo = Math.min(...vs), hi = Math.max(...vs), t0 = Date.parse(p[0].d), t1 = Date.parse(p.at(-1).d);
   const xy = p.map((x) => [((Date.parse(x.d) - t0) / (t1 - t0)) * W, hi === lo ? H / 2 : H - 8 - ((x.v - lo) / (hi - lo)) * (H - 24)]);
@@ -233,8 +233,7 @@ sheet.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); });
 sheet.addEventListener('close', () => { sheet.innerHTML = ''; });
 function priceBox(item, fig, s, have) {
-  const hist = have ? figHist[item.id] || [] : [];
-  const v = valueOf(item, prices), q = fig ? searchText(s, fig) : `${BRAND[item.brand]} ${item.name}`;
+  const v = valueOf(item, prices), hist = have ? db.daily(figHist[item.id] || [], today(), v?.each) : [], q = fig ? searchText(s, fig) : `${BRAND[item.brand]} ${item.name}`;
   const text = !v ? '<p>No automatic price yet. Check the sold listings below, then enter a custom value.</p>'
     : `<div class="n">${usd(v.each)}</div><p class="soft small">${{ mine: 'Custom value set by you.', figure: `Estimated from the lower end of ${v.n} eBay asking prices (${usd(v.lo || 0)} to ${usd(v.hi || 0)}), ${checked()}.`, series: `Too few listings for this figure, so this is an estimate for its set from eBay asking prices, ${checked()}.`, retail: 'What a new blind box from this set costs at the official store. It is not a resale value, so check the listings below for rare ones.' }[v.from]}</p>`;
   return `<div class="price">${text}<a href="${ebayUrl(q, true)}" target="_blank" rel="noopener">Sold listings on eBay ›</a> <a href="${ebayUrl(q)}" target="_blank" rel="noopener">For sale on eBay ›</a><a class="other" href="https://www.mercari.com/search/?keyword=${encodeURIComponent(q)}" target="_blank" rel="noopener">Search Mercari ›</a>${have ? plot(hist, 'Price since added') || '<p class="small soft" style="margin:8px 0 0">A price history builds up each day you open the app.</p>' : ''}${have && v && item.paid != null ? `<p style="margin:10px 0 0"><b>${v.each < item.paid ? '−' : '+'}${usd(Math.abs(v.each - item.paid))}</b> <span class="soft">against your purchase price of ${usd(item.paid)}</span></p>` : ''}</div>`;
@@ -336,10 +335,10 @@ async function refresh() {
 }
 async function track() {
   const d = today(), v = totalOf(items, prices).total;
-  history = [...history.filter((h) => h.d !== d), { d, v }];
+  history = db.joinHistory(history, [{ d, v }]);
   await db.setKV('history', history);
   const next = {};
-  for (const i of items) { const w = valueOf(i, prices), old = (figHist[i.id] || []).filter((h) => h.d !== d); next[i.id] = w ? [...old, { d, v: w.each }] : old; }
+  for (const i of items) { const w = valueOf(i, prices), old = figHist[i.id] || []; next[i.id] = w ? db.noted(old, d, w.each) : old.filter((h) => h.d !== d); }
   await db.setKV('figHist', (figHist = next));
 }
 

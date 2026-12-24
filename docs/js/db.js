@@ -40,7 +40,23 @@ export const clean = (list) => list.filter((i) => i && isId(i.id)).map((i) => ({
 export function joinHistory(...lists) {
   const days = new Map();
   for (const l of lists) for (const h of Array.isArray(l) ? l : []) if (isDay(h?.d) && Number.isFinite(h.v)) days.set(h.d, { d: h.d, v: h.v });
-  return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1));
+  // While a price stays the same, its first and last day say it all. The days in between are drawn again when shown.
+  return [...days.values()].sort((x, y) => (x.d < y.d ? -1 : 1)).filter((h, i, l) => h.v !== l[i - 1]?.v || h.v !== l[i + 1]?.v);
+}
+// My history and the saved one. Two devices can have noted a different price for the same day. For past days the saved one
+// counts, so they end up the same instead of correcting each other forever. Today, the device that is open knows best.
+export const meet = (mine = [], saved = [], now = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)) => joinHistory(mine, saved, mine.filter((h) => h.d >= now));
+const dayAfter = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+// Adds today's price. A price that didn't change adds nothing, so there is nothing new to save online either.
+export function noted(list, d, v) {
+  const old = list.filter((h) => h.d < d), last = old.at(-1), had = list.some((h) => h.d === d), late = list.filter((h) => h.d > d);
+  if (!last || (last.v === v && !had)) return joinHistory(last ? list : [...late, { d, v }]);
+  return joinHistory(old, last.v !== v && last.d < dayAfter(d, -1) ? [{ d: dayAfter(d, -1), v: last.v }] : [], late, [{ d, v }]);
+}
+// Every day of a price history up to today, for the graph.
+export function daily(list, d, v) {
+  const l = v == null || list.at(-1)?.d >= d ? list : noted([...list, { d, v }], d, v);
+  return l.flatMap((h, i) => { const out = [h]; if (l[i + 1]?.v === h.v) for (let t = dayAfter(h.d, 1); t < l[i + 1].d && out.length < 365; t = dayAfter(t, 1)) out.push({ d: t, v: h.v }); return out; });
 }
 export const isAvatar = (s) => typeof s === 'string' && /^a([1-9]|1\d|2[0-4])$/.test(s); // the ready-made profile pictures
 export const THEMES = { '': 'Classic', wood: 'Wood', cloud: 'Clouds', candy: 'Candy shop', marble: 'Marble', garden: 'Garden', neon: 'Neon', space: 'Space', blossom: 'Blossom', spooky: 'Halloween', snowy: 'Christmas', beach: 'Beach', sunset: 'Sunset', berry: 'Strawberry', cafe: 'Café', forest: 'Forest', rainbow: 'Rainbow', library: 'Library', aurora: 'Aurora', ocean: 'Ocean', picnic: 'Picnic', bubble: 'Bubble bath', matcha: 'Matcha', arcade: 'Arcade', lemon: 'Lemon', cabin: 'Cabin', moon: 'Moonlight', gold: 'Golden' };
