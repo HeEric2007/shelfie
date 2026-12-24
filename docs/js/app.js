@@ -311,7 +311,7 @@ $('#sync').onclick = async () => { $('#sync').disabled = true; await runSync(); 
 async function runSync() {
   if (!account.user()) return;
   syncs++; showSync();
-  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (!sheet.open && !$('#stage') && !$('#hits') && !$('.sorting') && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (!account.user()) syncError = ''; if (needsCode && $('#syncstate')) settings(); }
+  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (quiet() && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (!account.user()) syncError = ''; if (needsCode && $('#syncstate')) settings(); }
   syncs--; showSync();
   if (!syncError) { await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();
@@ -319,7 +319,9 @@ async function runSync() {
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
 // Pages that can be pulled down to refresh. The others have a form, the camera or a video on them.
 const PULLS = ['home', 'collection', 'sets', 'profile', 'feed', 'friends', 'friend'];
-const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('#stage') && !$('#hits') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
+// The page may only redraw by itself when nobody is in the middle of something, such as a form with text that isn't sent yet.
+const typed = () => [...view.querySelectorAll('form input:not([type=checkbox], [type=radio], [type=file]), form textarea')].some((e) => e.value !== e.defaultValue);
+const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('#stage') && !$('#hits') && !typed() && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
 // Draws the page again where it is. The 3D figure stays, so it doesn't blink.
 function redraw() { const keep = $('.home') && $('#mascot'); render(true); holdStill(keep); }
 let pricedAt = Date.now();
@@ -475,7 +477,7 @@ async function runSocial() {
     socialError = '';
   } catch (e) { socialError = e.message; }
   dot();
-  if (before !== now() && /^#(profile|friend|feed)/.test(location.hash) && !$('dialog[open]') && !$('.sorting') && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'))) render(true);
+  if (before !== now() && /^#(profile|friend|feed)/.test(location.hash) && quiet()) render(true);
 }
 // Keeps the picture and banner the same on every device signed in to the account.
 async function sharePics() {
