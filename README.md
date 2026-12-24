@@ -4,13 +4,13 @@ Keep track of your Smiski and Sonny Angel collection: what you have, what you're
 
 **[Open Shelfie](https://heeric2007.github.io/shelfie/)**
 
-![Shelfie's home page: a 3D baby angel in a pink bunny cap on a dusky pink page, and a green Smiski-style figure glowing in the dark](.github/images/home.jpg)
+![Shelfie's home page on five phones, each with its own colors and pet](.github/images/home.jpg)
 
 ![Shelfie on a phone with an example collection: the home page, collection value, sets with their boxes, and scan results](.github/images/phone.jpg)
 
-![More of Shelfie on a phone: a decorated room, the same room with the lights off and Smiski glowing, a photo booth picture, and a pet on the home page](.github/images/play.jpg)
+![More of Shelfie on a phone: a decorated room, the same room with the lights off and Smiski glowing, a photo booth picture, and the color themes](.github/images/play.jpg)
 
-**Two short videos show you around.** One is a tutorial for new people, and the other shows what's new in version 1.0. Shelfie offers each of them once. To watch them again, open **Profile**, tap the settings button and choose **How to** for the tutorial or **Version history** for what's new. Version history also lists past updates.
+**Two short videos show you around.** One is a tutorial for new people, and the other shows what's new in the latest version. Shelfie offers each of them once. To watch them again, open **Profile**, tap the settings button and choose **How to** for the tutorial or **Version history** for what's new. Version history also lists past updates.
 
 ## Put it on your iPhone
 
@@ -55,14 +55,14 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Prices update about every six hours.** From the Home Screen app, pull down from the top of a page to refresh it.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
-## Pick a pet
+## Your pet
 
-Tap **Pick a pet** on the home page, or open a figure you own and tap **Make it my pet**. Give it a name and it moves in on your home page.
+Everyone starts with a pet on the home page, even with an empty shelf. To switch, tap its name, then **Change**, and pick another starter or any figure you own. You can also open a figure and tap **Make it my pet**.
 
 - Tap it and it hops and says hi. Hippers peek up over the hill.
 - The sky follows the time of day. At night it sleeps in a nightcap, and a Smiski glows.
 - It wears a party hat on your birthday and a Santa hat in December, and it celebrates when you add a figure or finish a set.
-- Tap its name to open its own page. From there you can rename it, choose another figure, or go back to the 3D one.
+- Tap its name to open its own page. From there you can rename it or choose another pet.
 
 There's more to do as you get to know each other:
 
@@ -165,9 +165,9 @@ Friends never see your prices, notes or the photos of your figures. To hide your
 
 **A figure isn't listed. What do I do?** In **Sets**, scroll to the bottom and tap **Add a figure that isn't listed**.
 
-**What's on the home page?** Tap the 3D figure to make it hop, drag to spin it, and use the arrows to switch between Smiski and Sonny Angel. You can also [pick a pet](#pick-a-pet) to live there instead.
+**What's on the home page?** Your pet, how many figures you've found and what your shelf is worth. Tap your pet to say hi, and tap its name to open its page.
 
-**Can I make it bright instead of dark?** Yes. Tap **Lights on** on the home page, or open **Profile**, tap the settings button and look under **Look**. The whole app remembers it.
+**Can I change the colors?** Yes. Tap **Customize** on the home page. Pick one of 18 themes or make your own, and choose Light, Dim or Dark. Each device remembers its own.
 
 **There's a colored strip behind the clock.** Remove Shelfie from your Home Screen and add it again. If you don't have an account, make a backup first, because removing it can delete what's saved on the phone.
 

@@ -2,11 +2,7 @@
 @property --edge{syntax:"<color>";inherits:true;initial-value:#f8a9b8}
 *{box-sizing:border-box}
 html{color-scheme:light;background:var(--page,#f8a9b8)}html[data-dark]{color-scheme:dark}
-body{--card:#fff;--glass:rgba(255,255,255,.5);--hi:#fff1ee;--edge:#f8a9b8;--ink:#3a1220;--soft:#6e2f42;--line:#eec3cb;--ledge:#fff;--ledge2:#eb8ea1;--cherry:#c4284f;--on-cherry:#fff;--glow:#ffd9df;--field:#fff0f1;--series:#c4284f;--fill:#e0607f;--bad:#a3123a;--bar:rgb(255,255,255);--tab:#fff}
-body[data-theme=smiski],#splash{--hi:#fbffe6;--edge:#bdd673;--ink:#1f2c0c;--soft:#42541f;--line:#d3e0a8;--ledge2:#93b144;--cherry:#456f12;--glow:#e6f3b4;--field:#f5fadf;--series:#456f12;--fill:#86a92e}
-/* Lights off. Sonny Angel stays pink, turned down to a dusky rose. Smiski goes dark, because they glow. */
-[data-dark] body{--card:#74404f;--glass:rgba(255,255,255,.12);--hi:#8a4d60;--edge:#5f3341;--ink:#fff3f5;--soft:#f3cbd4;--line:#9b6474;--ledge:#c48796;--ledge2:#824b5a;--cherry:#ffb0c2;--on-cherry:#43121f;--glow:#a5566c;--field:#643643;--series:#ffc0ce;--fill:#ffb0c2;--bad:#ffd0c4;--bar:rgb(116,64,79);--tab:#955467}
-[data-dark] body[data-theme=smiski],[data-dark] #splash{--card:#16281b;--glass:rgba(255,255,255,.09);--hi:#1f4029;--edge:#0c0f0c;--bad:#ff9d9d;--ink:#e9fbdc;--soft:#a9c79e;--line:#35513b;--ledge:#46694c;--ledge2:#213a28;--cherry:#9be36f;--on-cherry:#0b1a0c;--glow:#3f6f40;--field:#203826;--series:#a5e57c;--fill:#9be36f;--bar:rgb(22,40,27);--tab:#2c4a33}
+/* The colors themselves come from js/look.js. */
 /* A soft light behind the middle of the page. It stays clear of the top edge, which iPhones read to color the clock area. */
 body::before{content:"";position:fixed;inset:110px 0 70px;z-index:-1;background:radial-gradient(ellipse 95% 50% at 50% 50%,color-mix(in srgb,var(--hi) var(--much),transparent) 0,color-mix(in srgb,var(--hi) calc(var(--much)*.45),transparent) 50%,transparent 100%);transition:opacity .3s}
 body{--much:62%;--lift:0 1px 0 #ffffffb3 inset,0 10px 26px -16px color-mix(in srgb,var(--ink) 55%,transparent)}[data-dark] body{--much:80%;--lift:0 1px 0 #ffffff14 inset,0 12px 28px -18px #000}
@@ -107,12 +103,10 @@ input[type=range]{padding:0;accent-color:var(--cherry);border:0;background:none}
 .home{display:grid;grid-template-areas:"say say" "stage stage" "nums go";grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;gap:0 12px;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 60px - 104px);min-height:400px;padding:12px 0 14px}
 .home h1{font-size:min(10vw,46px);line-height:1.05;margin:0;white-space:nowrap}@media(min-width:860px){.home h1{font-size:66px;line-height:1}}
 .home .say p{margin:10px 0 0;color:var(--soft);font-weight:550}
-.stage3d{grid-area:stage;position:relative;min-height:0;margin:-30px -16px 0;touch-action:pan-y;cursor:grab}
+.stage3d{grid-area:stage;position:relative;min-height:0;margin:-30px -16px 0;touch-action:pan-y}
 .home .say{grid-area:say;position:relative;z-index:1;pointer-events:none}
-.stage3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-user-select:none;user-select:none}
 .arrows{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:18px;pointer-events:none;z-index:1}
 .arrows button{pointer-events:auto;width:52px;height:52px;border-radius:50%;border:0;background:var(--glass);display:grid;place-items:center;cursor:pointer}
-.arrows button:last-child{background:var(--cherry);color:var(--on-cherry)}
 .arrows svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nums{text-decoration:none;grid-area:nums;align-self:end;padding-top:16px}.nums b{display:block;font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.02em}.nums span{color:var(--soft);font-size:14px;font-weight:550}
 .nums .more{display:block;margin-top:3px;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
@@ -390,3 +384,9 @@ dialog.ask{margin:auto;width:min(calc(100% - 40px),380px);padding:24px 20px 20px
 /* the creator's name */
 .maker{background:linear-gradient(100deg,#8a5600 30%,#b8780a 50%,#8a5600 70%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 6s linear infinite}[data-dark] .maker{background-image:linear-gradient(100deg,#ffc93c 30%,#fff4c9 50%,#ffc93c 70%)}@keyframes shimmer{from{background-position:125% 0}to{background-position:-125% 0}}@media(prefers-reduced-motion:reduce){.maker{animation:none}}
 .madeit{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:10px;background:#ffc93c;color:#3b2600;font-size:12px;font-weight:750;line-height:1.5;letter-spacing:0;vertical-align:1px}
+
+/* customize */
+.dyes{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:12px 6px;margin:10px 0 20px}.dyes button{border:0;background:none;color:inherit;padding:4px 0;cursor:pointer;min-width:0}.dyes b{display:block;margin-top:7px;font-size:12.5px;line-height:1.2;font-weight:600}
+.dye{position:relative;display:block;width:54px;height:54px;margin:0 auto;border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 30%,transparent)}.dye i{position:absolute;inset:16px;border-radius:50%}.dyes [aria-pressed=true] .dye{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--cherry)}.dyes [aria-pressed=true] b{color:var(--cherry);font-weight:750}
+.hue{-webkit-appearance:none;appearance:none;width:100%;height:44px;touch-action:pan-y}.hue::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:var(--track)}.hue::-moz-range-track{height:16px;border-radius:8px;background:var(--track)}.hue::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-7px;border-radius:50%;background:#fff;border:3px solid var(--cherry);box-shadow:0 2px 8px #0006}.hue::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--cherry)}
+.more2{margin:10px 0 20px}.more2 .note{width:100%;border:0;background:var(--field);color:inherit;text-align:left;cursor:pointer;margin-bottom:10px;box-shadow:none}.ic{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--cherry)}.ic svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

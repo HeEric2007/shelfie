@@ -82,24 +82,19 @@ function wirePlots(root) {
   });
 }
 /* ---------- Home ---------- */
-const lightsOut = () => 'dark' in document.documentElement.dataset;
-function setLights(out) { document.documentElement.toggleAttribute('data-dark', out); try { localStorage.setItem('shelfie-lights', out ? 'off' : 'on'); } catch { /* private tab: lasts until it closes */ } setTheme(); }
-let no3d = false, figureShown = null, painted = '', repaint;
-function setTheme() {
-  document.body.dataset.theme = ui.cat;
-  const cat = $('#splash') ? 'smiski' : ui.cat, page = lightsOut() ? (cat === 'sonny' ? '#5f3341' : '#0c0f0c') : cat === 'sonny' ? '#f8a9b8' : '#bdd673';
-  document.documentElement.style.setProperty('--page', page);
-  // Newer iPhones colour the area behind the clock from whatever is fixed to the top of the page, and older ones from the
-  // theme-color tag. Both hold on to the old colour unless they see a new element, so each change swaps in fresh ones.
+let figureShown = null, painted = look.first, repaint;
+// Newer iPhones colour the area behind the clock from whatever is fixed to the top of the page, and older ones from the
+// theme-color tag. Both hold on to the old colour unless they see a new element, so each change swaps in fresh ones.
+function paintTop(page) {
   if (page === painted) return; painted = page;
   const was = $('meta[name=theme-color]'), tag = was.cloneNode(); tag.content = page; was.replaceWith(tag);
   const swap = () => { const old = $('#strip'), now = old.cloneNode(); now.style.backgroundColor = page; old.replaceWith(now); };
   swap(); clearTimeout(repaint); repaint = setTimeout(swap, 800); // once more when the page has finished fading
 }
-function setCat(c) { ui.cat = c; db.setKV('home', c).catch(() => {}); setTheme(); }
-// Keeps the 3D canvas in place so the figure can animate through the switch.
-const holdStill = (keep) => { const el = $('#mascot'); if (keep && el && !no3d && keep.dataset.pet === el.dataset.pet) el.replaceWith(keep); };
-function flipHome() { const keep = $('#mascot'); home(); inkAlign(); holdStill(keep); entrance(); }
+const customize = () => import('./customize.js').then((m) => m.open(paintTop)).catch((e) => toast(`Could not open this. ${e.message}`));
+function setCat(c) { ui.cat = c; db.setKV('home', c).catch(() => {}); }
+// Keeps the pet in place when nothing about it changed, so it doesn't blink.
+const holdStill = (keep) => { const el = $('#mascot'); if (keep && el && keep.dataset.pet === el.dataset.pet) el.replaceWith(keep); };
 // Letters carry built-in space on their left that grows with size, so big and small lines look
 // misaligned. This shifts each line by its own first letter, so they all look like they start on one edge.
 // A thin tip, like the top of a Y, may stick out a little: the edge is where a letter has some body.
@@ -119,17 +114,12 @@ function inkAlign() {
 }
 addEventListener('resize', inkAlign);
 function home() {
-  const sonny = ui.cat === 'sonny', mine = items.filter((i) => brandOf(i) === ui.cat), all = catalog.filter((s) => s.brand === ui.cat).flatMap((s) => s.figs);
-  const got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(mine, prices);
-  const arrow = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, mine2 = pet.is(), petKey = esc(pet.key());
-  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">${sonny ? 'angels' : 'hiders'}</span></h1><p>${got ? `${got} of ${all.length} ${BRAND[ui.cat]} figures found` : `${all.length} ${BRAND[ui.cat]} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
-    <div class="stage3d"><div id="mascot" data-pet="${petKey}" style="position:absolute;inset:0">${mine2 ? pet.scene() : ''}</div><div class="arrows"><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M19 12H5M11 6l-6 6 6 6')}</button><button class="petname" ${mine2 ? `data-go="pet" aria-label="${esc(pet.label())}, your pet. Open its page"` : 'data-petpick'}>${esc(pet.label())}</button><button data-flip aria-label="Show ${sonny ? 'Smiski' : 'Sonny Angel'}">${arrow('M5 12h14M13 6l6 6-6 6')}</button></div></div>
+  pet.settle(); const all = catalog.flatMap((x) => x.figs), got = all.filter((f) => owned(f.id)).length, { total, count } = totalOf(items, prices);
+  view.innerHTML = `${installNote()}<section class="home"><div class="say"><h1><span class="line">Your little</span> <span class="line word">shelf</span></h1><p>${got ? `${got} of ${all.length} figures found` : `${all.length} figures to find`}</p><span class="along" aria-hidden="true"><i style="width:${got ? Math.max(2, (got / all.length) * 100) : 0}%"></i></span></div>
+    <div class="stage3d"><div id="mascot" data-pet="${esc(pet.key())}" style="position:absolute;inset:0">${pet.scene()}</div><div class="arrows"><button class="petname" data-go="pet" aria-label="${esc(pet.label())}, your pet. Open its page">${esc(pet.label())}</button></div></div>
     ${count ? `<a class="nums" href="#collection"><b>${usd(total)}</b><span>${count} on your shelf</span><span class="more">See my graph ›</span></a>` : '<div class="nums"><span>Your shelf is empty.<br>Add your first one.</span></div>'}
-    <div class="go"><button class="pill" data-lights><i>${arrow('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z')}</i>${lightsOut() ? 'Lights on' : 'Lights off'}</button></div></section>`;
-  roll($('.nums b'), ui.cat, total);
-  if (mine2) { figureShown = pet.wire($('#mascot')); return; }
-  if (no3d) $('#mascot').innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`;
-  else figureShown = import('./mascot.js').then((m) => { const el = $('#mascot'); return el && m.show(el, ui.cat, lightsOut() && !sonny); }).catch((e) => { console.error(e); no3d = true; const el = $('#mascot'); if (el) el.innerHTML = `<div class="hero" style="height:100%">${GHOST}</div>`; });
+    <div class="go"><button class="pill" data-customize><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 1.900-.800 1.900-1.700 0-1.300-1-1.600-1-2.700 0-.900.700-1.600 1.800-1.600h2.100a3.700 3.700 0 0 0 3.700-3.800c0-4.100-3.800-7.200-8.500-7.200zM7.500 12v.010M9.700 8.200v.010M14.300 8.200v.010"/></svg></i>Customize</button></div></section>`;
+  roll($('.nums b'), 'home', total); figureShown = pet.wire($('#mascot'));
 }
 
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
@@ -683,7 +673,7 @@ const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
 const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
-Object.assign(fr.app, { art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
@@ -776,7 +766,7 @@ async function codesCard() {
   try { codeList = await listCodes(); if (!$('#codes')?.contains(document.activeElement)) draw(); } catch { /* offline: the card shows next time */ }
 }
 function settings() {
-  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1><a class="note group how-card" href="#help"><span class="play" aria-hidden="true"></span><span><b>How to</b><small>Watch the tutorial</small></span><i aria-hidden="true">›</i></a><a class="note group how-card" href="#versions"><span class="play num" aria-hidden="true">${howto.VERSIONS[0].name}</span><span><b>Version history</b><small>What’s new in ${howto.VERSIONS[0].name}, and past updates</small></span><i aria-hidden="true">›</i></a>${accountCard()}<div class="note"><h2 style="margin-top:0">Look</h2><button class="btn alt wide" data-lights>${lightsOut() ? 'Turn the lights on' : 'Turn the lights off'}</button></div><div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user()?.member ? 'Your collection is saved to your account automatically. A backup file is optional.' : 'You’re not signed in, so your collection is stored only on this device. If you don’t have an account, back up regularly. It’s the only way to recover your collection if this phone is lost or replaced, or the app is removed.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
+  view.innerHTML = `<a class="back" href="#profile">‹ Profile</a><h1>Settings</h1><a class="note group how-card" href="#help"><span class="play" aria-hidden="true"></span><span><b>How to</b><small>Watch the tutorial</small></span><i aria-hidden="true">›</i></a><a class="note group how-card" href="#versions"><span class="play num" aria-hidden="true">${howto.VERSIONS[0].name}</span><span><b>Version history</b><small>What’s new in ${howto.VERSIONS[0].name}, and past updates</small></span><i aria-hidden="true">›</i></a>${accountCard()}<div class="note"><h2 style="margin-top:0">Look</h2><button class="btn alt wide" data-customize>Customize colors and more</button></div><div class="note"><h2 style="margin-top:0">Backup</h2><p>${account.user()?.member ? 'Your collection is saved to your account automatically. A backup file is optional.' : 'You’re not signed in, so your collection is stored only on this device. If you don’t have an account, back up regularly. It’s the only way to recover your collection if this phone is lost or replaced, or the app is removed.'}</p><div class="row"><button class="btn" id="out">Back up</button><label class="btn alt">Restore<input class="sr" id="in" type="file" accept=".json,application/json"></label></div><p class="small soft" style="margin-top:10px">${ui.backup ? `Last backup ${new Date(ui.backup).toLocaleDateString()}` : ''}</p></div>
   <div class="note"><h2 style="margin-top:0">Prices</h2><p>${prices?.updated ? `${priceNote()}, for ${Object.keys(prices.figs).length} figures.` : 'Automatic eBay prices are not switched on yet. Until then, sets still sold at the official stores use its price for a new box. For anything else, open the figure to check listings and type in a value.'}</p><p class="small soft">Automatic prices are estimates from the lower end of current eBay asking prices, because cheaper listings tend to sell first. They are not sold prices, exclude shipping, and are not advice on what to buy or sell for. Shelfie is not affiliated with or endorsed by eBay.</p></div>
   <div class="note"><h2 style="margin-top:0">About</h2><p class="small soft">A fan-made tracker. Figure names and pictures come from the official Smiski and Sonny Angel websites and belong to Dreams Inc. ${account.available ? 'Scans never leave your device. Your collection only leaves it if you sign in.' : 'Nothing you save or scan leaves your device.'} <a href="privacy.html">Privacy notice</a></p><p><b>Made for Amanda He</b></p></div>`;
   wireAccount();
@@ -805,12 +795,10 @@ document.addEventListener('click', (e) => {
   else if (d.go) location.hash = `#${d.go}`;
   else if (d.cat) { setCat(d.cat); render(true); }
   else if ('petpick' in d) pet.panel(d.petpick);
-  else if ('flip' in d) { setCat(ui.cat === 'sonny' ? 'smiski' : 'sonny'); flipHome(); }
-  else if ('lights' in d) { setLights(!lightsOut()); if ($('.home')) { const keep = $('#mascot'); home(); inkAlign(); holdStill(keep); $('[data-lights]').focus({ preventScroll: true }); } else settings(); }
+  else if ('customize' in d) customize();
 });
 function render(stay) {
   const [tab, id] = (location.hash.slice(1) || 'home').split('/');
-  setTheme();
   const pages = { home, collection, profile: () => profilePage(), friends: () => { if (id && canSocial() && friends) (id === 'group' ? features.groupPage(view) : features.roomPage(view, id, stay)); else friendsPage(); if (stay !== true && account.user() && Date.now() - fr.S.loadedAt > 15e3) runSync(); }, feed: () => feedPage(stay), friend: () => { friendPage(id); if (stay !== true) checkFriend(id).catch(() => {}); }, sets: () => (id ? seriesPage(id) : setsPage()), scan, settings, help: () => howto.page(view), versions: () => howto.versions(view, id), pet: () => { pet.page(view, id).catch((e) => toast(`Could not open this page. ${e.message}`)); }, room: () => { if (!id || canSocial()) myroom.page(view, id); else friendsPage(); }, share: () => { sharing.page(view, id).catch((e) => toast(e.message)); }, booth: () => openBooth(id) }; (Object.hasOwn(pages, tab) ? pages[tab] : home)();
   document.querySelectorAll('#tabs a').forEach((a) => { a.getAttribute('href') === `#${tab === 'pet' ? 'home' : ['settings', 'help', 'versions', 'friend', 'friends', 'feed', 'room', 'share', 'booth'].includes(tab) ? 'profile' : tab}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   inkAlign(); pet.peek(view, id ? '' : tab);
@@ -825,14 +813,16 @@ function go() {
 }
 const met = new Set(); // pages opened since the app started
 async function loadMine() {
-  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); ui.newest = await db.getKV('newestSets', false); prof = db.cleanProfile(await db.getKV('profile', null)); await pet.load(); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
+  items = await db.all(); wish = new Set(await db.getKV('wishlist', [])); history = await db.getKV('history', []); ui.backup = await db.getKV('backup', 0); ui.newest = await db.getKV('newestSets', false); prof = db.cleanProfile(await db.getKV('profile', null)); myPics = db.cleanPics(await db.getKV('pics', null)); figHist = await db.getKV('figHist', {}); ui.cat = (await db.getKV('home', 'smiski')) === 'sonny' ? 'sonny' : 'smiski'; // Smiski first, then whichever was open last
+  await pet.load();
+  if (look.fresh) paintTop(look.set(ui.cat === 'sonny' ? { t: 'rose', m: look.now.m === 'light' ? 'light' : 'dim' } : {})); // from when the colors followed the figure on the home page
 }
 // The opening animation stays up for at least 3 seconds, and until the home figure is ready.
 const updated = (() => { try { return !!sessionStorage.getItem('updated'); } catch { return false; } finally { try { sessionStorage.removeItem('updated'); } catch { /* fine */ } } })(); // reopened by itself for a new version
 async function curtain() {
   const wait = (ms) => new Promise((ok) => setTimeout(ok, Math.max(0, ms))), el = $('#splash'); if (!el) return;
   await Promise.all([wait((updated ? 0 : 3000) - performance.now()), Promise.race([figureShown, wait(5000)])]);
-  el.classList.add('off'); entrance(); setTimeout(() => { el.remove(); setTheme(); }, 500);
+  el.classList.add('off'); entrance(); setTimeout(() => el.remove(), 500);
 }
 // While typing, the tab bar would sit on top of the form, so it steps aside.
 if (matchMedia('(pointer:coarse)').matches) {
