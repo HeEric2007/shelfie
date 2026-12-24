@@ -1,11 +1,12 @@
 // The pet's own page: friendship, clothes, its place, tricks, visits and its diary. It is only loaded when someone opens it.
-import { app, on } from '../friends/core.js';
+import { S, app, first, friendList, on } from '../friends/core.js';
 import * as pet from './state.js';
 import { PLACES, SLOTS, SNACKS, TOYS, TRICKS, WEAR, fits, opens, ready } from './wear.js';
 import { draw as scene, clock, dress, mine, move, speaker } from './scene.js';
+import * as visit from './visit.js';
 import { all as badges } from '../friends/badge.js';
 
-const TABS = { wear: 'Clothes', place: 'Place', tricks: 'Tricks', diary: 'Diary' };
+const TABS = { wear: 'Clothes', place: 'Place', tricks: 'Tricks', visits: 'Visits', diary: 'Diary' };
 const lock = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const pick = (data, on2, art, name, small, open = true) => `<button type="button" class="pickme${open ? '' : ' shut'}" ${data} aria-pressed="${on2}"${open ? '' : ` aria-label="${app.esc(name)}, locked. ${app.esc(small)}"`}><span>${art}${open ? '' : lock}</span><b>${name}</b><small>${small}</small></button>`;
 const when = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
@@ -21,6 +22,11 @@ const PARTS = {
       <h3>Best friend</h3><p class="soft small">${pet.pal() ? `${app.esc(pet.callName(pet.pal()))} lives here too. Tap them on Home to hear them talk.` : 'A second figure can move in. They talk, nap and hang out together.'}</p><div class="row"><button type="button" class="btn alt" data-pal>${pet.pal() ? 'Change' : 'Pick a best friend'}</button>${pet.pal() ? '<button type="button" class="btn alt" data-nopal>Move out</button>' : ''}</div>`;
   },
   tricks() { const l = pet.level(); return `<p class="soft small">Tricks come with friendship. Tap one to see it. It also shows them off when you tap it on Home.</p><div class="picks">${Object.entries(TRICKS).map(([k, [name, n]]) => pick(`data-trick="${k}"`, false, `<img src="${app.esc(app.art(pet.is()))}" alt="" class="t-${k}">`, name, n > l ? `Level ${n}` : 'Knows it', n <= l)).join('')}</div>${sheet()}`; },
+  visits() {
+    if (!visit.can()) return `<p>${app.prof.handle ? 'Visits aren’t available right now.' : 'Pets can visit each other. For that you need an account, a username and a friend on Shelfie.'}</p>${app.prof.handle ? '' : '<a class="btn alt wide" href="#friends">Go to Friends</a>'}`;
+    const n = pet.now(), out = pet.away();
+    return `<label class="tick note"><input type="checkbox" data-open ${n.open ? 'checked' : ''}><span>Let pets visit<small>Friends can see your pet and send theirs over. You can turn this off anytime.</small></span></label>${out ? `<div class="note"><p><b>${app.esc(pet.callName())} is visiting ${app.esc(out.name)}.</b> It comes home by ${new Date(out.t + pet.AWAY).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.</p><button type="button" class="btn alt wide" data-home2>Call it home</button></div>` : ''}<h3>Friends to visit</h3><div id="mates"><p class="soft small">${friendList().length || !S.loadedAt ? 'Looking for open doors…' : 'Add a friend first, on the Friends page.'}</p></div>`;
+  },
   diary() {
     const name = (e) => app.esc(pet.callName(e.v)), T = { met: (e) => `${name(e)} moved in.`, lvl: (e) => `${name(e)} and you reached level ${e.x}: ${pet.title(Number(e.x)) || ''}.`, fav: (e) => `Found out ${name(e)}’s favorite snack: ${app.esc(e.x)}.`, set: (e) => `Finished ${app.esc(e.x)} together.`, found: (e) => `Found ${name(e)} hiding.`, visit: (e) => `${name(e)} visited ${app.esc(e.x)}.`, guest: (e) => `${app.esc(e.x)}’s pet came over.`, day: (e) => `${e.x} days with ${name(e)}!` }, l = pet.now().log;
     return `<ul class="diary">${l.map((e) => `<li><b>${T[e.k](e)}</b><small>${when(e.t)}</small></li>`).join('')}</ul>${l.length ? '' : '<p class="soft">Moments you share show up here.</p>'}`;
@@ -45,11 +51,20 @@ export function draw(view, tab) {
   act('[data-place]', 'place', (k) => pet.save({ place: k })); act('[data-toy]', 'toy', (k) => pet.save({ toy: n.toy === k ? '' : k }));
   view.querySelectorAll('[data-trick]').forEach((b) => { b.onclick = () => { const k = b.dataset.trick; if (b.classList.contains('shut')) return app.toast(`Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}`); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); move(fig, k); say({ wiggle: 'Wiggle wiggle!', spin: 'Wheee!', jump: 'So high!', dance: 'Dance with me!', flip: 'Ta-da!', moon: 'Smooth…', shine: 'Shiny!' }[k], 2200, fig); }; });
   on(view, '[data-hide]', async () => { await pet.save({ hide: !n.hide }); again(); });
+  on(view, '[data-open]', async () => { try { await visit.setOpen(!n.open); } catch (e) { await pet.save({ open: n.open }); throw e.status === 403 ? new Error('Visits aren’t available right now.') : e; } again(); });
+  on(view, '[data-home2]', async () => { await visit.callHome(); again(); });
   on(view, '[data-nopal]', async () => { await pet.save({ pal: '' }); again(); });
   on(view, '[data-pal]', () => palPicker(again));
   if (now === 'wear' && !fitted) ready().then(() => { fitted = true; if (view.contains(box) && !fits(pet.is(), 'h')) again(); });
+  if (now === 'visits' && visit.can() && (friendList().length || !S.loadedAt)) friendsReady(view).then(visit.cards).then((l) => {
+    const el = view.querySelector('#mates'); if (!el) return; if (!friendList().length) { el.innerHTML = '<p class="soft small">Add a friend first, on the Friends page.</p>'; return; } const free = !pet.away();
+    el.innerHTML = l.length ? `<ul class="mates">${l.map(({ who, card }) => `<li><span class="pic">${app.pic(app.art(card.v))}</span><span><b>${app.esc(card.name)}</b><small>${app.esc(first(who))}, level ${card.level}</small></span><button type="button" class="btn alt" data-go2="${app.esc(who)}" ${free ? '' : 'disabled'}>Visit</button></li>`).join('')}</ul>` : '<p class="soft small">None of your friends let pets visit yet. They can turn it on here, on their own pet’s page.</p>';
+    el.querySelectorAll('[data-go2]').forEach((b) => { b.onclick = () => visit.notePicker(b.dataset.go2, again); });
+  }).catch(() => { const el = view.querySelector('#mates'); if (el) el.innerHTML = '<p class="soft small">Could not look right now. Try again in a moment.</p>'; });
 }
 let fitted = false;
+// Right after the app opens, friends may still be on their way.
+async function friendsReady(view) { for (let i = 0; !S.loadedAt && i < 50 && view.querySelector('#mates'); i++) await new Promise((ok) => setTimeout(ok, 300)); if (!S.loadedAt) throw new Error('No friends yet'); }
 function palPicker(done) {
   const have = [...new Set([...app.items].sort((a, b) => b.added - a.added).map((i) => i.figId))].filter((id) => app.figOf.get(id)?.img && id !== pet.is());
   app.panel('Pick a best friend', have.length ? `<p class="soft">It moves in with ${app.esc(pet.callName())}.</p><div class="shelf flush pick2">${have.map((id) => `<button type="button" class="fig" data-palpick="${id}"><span class="pic">${app.pic(app.art(id))}</span><b>${app.esc(app.figOf.get(id).name)}</b></button>`).join('')}${app.gaps(have.length)}</div>` : '<p>Add another figure to your collection first.</p>');

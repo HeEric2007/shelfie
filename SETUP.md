@@ -26,7 +26,7 @@ Only people with an access code can store anything, which keeps strangers from u
 - **Make a code:** sign in with the owner's account and open **Profile > settings button > Access codes**. Type a name, tap **Make code**, then **Share**. Each code works once.
 - **Remove someone:** tap **Remove** next to their name. They can't save or read online after that, their profile and its pictures are deleted, and their username is free again. What they already stored stays in the database until you delete `users/<their id>` in the [Firebase console](https://console.firebase.google.com/project/shelfie-e14d4f/firestore).
 
-Profiles and friends use the same project. The rules make sure each username belongs to one person, can change once every 7 days, and that a profile only opens for friends. Profile photos and banners are small files in `pics/<their id>`, with the same readers.
+Profiles and friends use the same project. The rules make sure each username belongs to one person, can change once every 7 days, and that a profile only opens for friends. A pet's card in `pets/<their id>` opens for friends only while its owner lets pets visit. Profile photos and banners are small files in `pics/<their id>`, with the same readers.
 
 Someone can delete their own account in the app. That also uses up their access code. The code's record stays in the list until you remove it.
 

@@ -74,6 +74,7 @@ There's more to do as you get to know each other:
 - **Best friend:** let a second figure move in. They talk to each other and nap together.
 - **Hide and seek:** some days it hides on another tab. Find it and tap it, or call it home. You can turn this off.
 - **Diary:** remembers the day it moved in, new levels, finished sets and visits.
+- **Visits:** turn on **Let pets visit**, and friends can see your pet on your profile and send theirs over with a note. Give a visitor a snack to send it home happy. This needs an account, and nobody can visit until you turn it on.
 
 ## Badges
 
@@ -141,6 +142,7 @@ New accounts start with one friend: **@er1che**, who made Shelfie, shown in gold
 - **Finish a set together:** on a shared shelf, tap **Pick a set**. Everyone who joins in shares which figures they have from that set, so you can see who has which one and what's still missing. It updates as you find more, and you can stop any time.
 - **Group shelf:** see what you and your friends have together, who has what, and which figures nobody has found yet.
 - **Birthdays:** add yours in **Edit profile** and friends get a reminder two weeks before. It's only a month and day, never a year.
+- **Pet visits:** send your pet to a friend who has turned on **Let pets visit**. It's away for up to four hours, and you can call it home anytime.
 - **Notes:** leave a ready-made note, like "Cutest shelf ever".
 
 A red dot on **Profile** means something new is waiting. Shelfie doesn't send notifications.

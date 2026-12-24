@@ -260,4 +260,19 @@ test('database rules', { skip: !host && 'needs the Firebase emulator' }, async (
     assert.equal(await call('hal', 'PATCH', `${F}/p-1`, img), 200); assert.equal(await call('gia', 'GET', `${F}/p-1`), 200); assert.equal(await call('gia', 'GET', F), 403, 'listing'); assert.equal(await call('jon', 'GET', `${F}/p-1`), 403); assert.equal(await call('gia', 'PATCH', `${F}/p-1`, img), 403); assert.equal(await call('gia', 'DELETE', `${F}/p-1`), 403);
     for (const d of ['https://x.y/z.png', 'data:text/html;base64,AAAA', `data:image/png;base64,${'A'.repeat(150001)}`]) assert.equal(await call('hal', 'PATCH', `${F}/p-2`, { data: s(d) }), 403);
   });
+  await t.test('pets and their visits', async () => {
+    const card = (open, d = '{}', more) => ({ data: s(d), open: b(open), updated: n(1), ...more }), trip = (by, more) => ({ by: s(by), data: s('{}'), t: n(5), back: s(''), ...more }), V = 'pets/hal/visits'; // hal and gia are friends, jon and hal are not
+    assert.equal(await call('gia', 'PATCH', 'pets/hal', card(true)), 403, 'someone else’s card'); assert.equal(await call('eve', 'PATCH', 'pets/eve', card(true)), 403, 'without a code');
+    assert.equal(await call('gia', 'PATCH', `${V}/gia`, trip('gia')), 403, 'before there is a card'); assert.equal(await call('hal', 'PATCH', 'pets/hal', card(false)), 200);
+    assert.equal(await call('gia', 'GET', 'pets/hal'), 403, 'closed'); assert.equal(await call('gia', 'PATCH', `${V}/gia`, trip('gia')), 403, 'visiting while closed'); assert.equal(await call('hal', 'GET', 'pets/hal'), 200);
+    for (const [why, f] of [['too long', card(true, 'x'.repeat(2001))], ['extra', card(true, '{}', { x: s('') })], ['no open', { data: s('{}'), updated: n(1) }], ['odd open', card(true, '{}', { open: s('yes') })]]) assert.equal(await call('hal', 'PATCH', 'pets/hal', f), 403, why);
+    assert.equal(await call('hal', 'PATCH', 'pets/hal', card(true)), 200); assert.equal(await call('gia', 'GET', 'pets/hal'), 200); for (const w of [null, 'eve', 'jon']) { assert.equal(await call(w, 'GET', 'pets/hal'), 403, `${w} looks`); assert.equal(await call(w, 'PATCH', `${V}/${w}`, trip(String(w))), 403, `${w} visits`); }
+    assert.equal(await call('gia', 'GET', 'pets'), 403, 'listing every pet');
+    for (const [why, id, f] of [['as someone else', 'jon', trip('gia')], ['signed as someone else', 'gia', trip('hal')], ['too long', 'gia', trip('gia', { data: s('x'.repeat(601)) })], ['with an answer', 'gia', trip('gia', { back: s('s1') })], ['extra', 'gia', trip('gia', { x: s('') })]]) assert.equal(await call('gia', 'PATCH', `${V}/${id}`, f), 403, why);
+    assert.equal(await call('gia', 'PATCH', `${V}/gia`, trip('gia')), 200); assert.equal(await call('hal', 'PATCH', `${V}/hal`, trip('hal')), 403, 'visiting myself'); assert.equal(await call('gia', 'GET', V), 403, 'who else is there'); assert.equal(await call('hal', 'GET', V), 200); assert.equal(await call('jon', 'GET', `${V}/gia`), 403);
+    const back = (who, v) => call(who, 'PATCH', `${V}/gia?updateMask.fieldPaths=back`, { back: s(v) });
+    assert.equal(await back('gia', 's1'), 403, 'answering myself'); assert.equal(await back('jon', 's1'), 403); assert.equal(await back('hal', '<b>'), 403, 'an odd snack'); assert.equal(await back('hal', 's'.repeat(13)), 403); assert.equal(await call('hal', 'PATCH', `${V}/gia`, trip('gia', { data: s('mine'), back: s('s1') })), 403, 'changing what it brought');
+    assert.equal(await back('hal', 's1'), 200); assert.equal(await call('gia', 'GET', `${V}/gia`), 200); assert.equal(await call('jon', 'DELETE', `${V}/gia`), 403); assert.equal(await call('gia', 'DELETE', `${V}/gia`), 200);
+    assert.equal(await call('gia', 'PATCH', `${V}/gia`, trip('gia')), 200); assert.equal(await call('hal', 'DELETE', `${V}/gia`), 200, 'sent home'); assert.equal(await call('gia', 'DELETE', 'pets/hal'), 403); assert.equal(await call('hal', 'DELETE', 'pets/hal'), 200);
+  });
 });

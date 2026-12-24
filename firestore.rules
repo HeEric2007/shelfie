@@ -150,6 +150,27 @@ service cloud.firestore {
       allow delete: if member() && me() == uid || owner();
     }
 
+    // The card friends see of someone's pet, and only while that person lets pets visit. A visiting pet brings a small card of its own.
+    // The person visited can only answer it with a snack.
+    match /pets/{uid} {
+      function card() { return /databases/$(database)/documents/pets/$(uid); }
+      allow get: if member() && (me() == uid || resource != null && resource.data.open == true && friends(uid));
+      allow create, update: if member() && me() == uid && exactly(['data', 'open', 'updated']) && short('data', 2000) && request.resource.data.open is bool && request.resource.data.updated is int;
+      allow delete: if member() && me() == uid || owner();
+      match /visits/{who} {
+        allow get: if member() && (me() == uid || me() == who);
+        allow list: if member() && me() == uid;
+        allow create: if member() && me() == who && arrives();
+        allow update: if member() && (me() == who && arrives()
+          || me() == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['back']) && short('back', 12) && request.resource.data.back.matches('^[a-z0-9]{1,12}$'));
+        allow delete: if member() && (me() == uid || me() == who) || owner();
+        function arrives() {
+          return who != uid && friends(uid) && exists(card()) && get(card()).data.open == true && exactly(['by', 'data', 't', 'back'])
+            && request.resource.data.by == me() && short('data', 600) && request.resource.data.t is int && request.resource.data.back == '';
+        }
+      }
+    }
+
     // Shelves that a few friends fill together. Someone who was invited sees the name and who is in it, and nothing else until they join.
     match /groups/{gid} {
       function was() { return resource.data; }
