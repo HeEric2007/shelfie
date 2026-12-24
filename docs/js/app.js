@@ -12,6 +12,7 @@ import * as several from './several.js';
 import * as moves from './movers.js';
 import * as records from './records.js';
 import * as watch from './watch.js';
+import * as sold from './sold.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -129,9 +130,10 @@ function home() {
 const installNote = () => (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
   ? `<div class="note"><p><b>Put this on your Home Screen first.</b> Tap Share, then Add to Home Screen, and open it from there. Figures saved here in Safari will not show up in the Home Screen app${account.available ? ' unless you sign in' : ''}.</p></div>` : '');
 
-const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist']], ui.tab);
+const ownWish = () => seg('tab', [['owned', 'Owned'], ['wish', 'Wishlist'], ...(sold.any() ? [['sold', 'Sold']] : [])], ui.tab);
 function collection() {
   if (ui.tab === 'wish') return wishlist();
+  if (ui.tab === 'sold') { if (sold.any()) return sold.page(view, `<h1>My collection</h1>${ownWish()}`); ui.tab = 'owned'; }
   const { total, priced, count, retail } = totalOf(items, prices), cost = costOf(items, prices);
   const groups = Object.entries(ONLY).map(([k, [name, is]]) => [k, name, items.filter(is).length]).filter(([, , n]) => n); if (!groups.some(([k]) => k === ui.only)) ui.only = '';
   const due = !account.user() && items.length >= 5 && Date.now() - (ui.backup || 0) > 30 * 864e5;
@@ -259,7 +261,7 @@ async function openSheet({ item, figId, photo, custom }) {
     <div class="row"><label>Date acquired<input name="date" type="hidden" data-date value="${esc(i.date)}"></label><label>Custom value ($)<input name="value" type="text" inputmode="decimal" placeholder="Automatic" value="${n(i.value)}"></label></div>
     <label>Notes<textarea name="note" rows="2" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="btn alt wide" style="margin-bottom:10px"><span id="ownl"></span><input class="sr" type="file" accept="image/*" id="own"></label>
-    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}<div class="row">${fig ? `<button type="button" class="btn alt" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<button type="button" class="btn alt" id="del">Remove from collection</button>' : ''}</div>${fig ? `<div id="watchbox">${watch.sheet(fig.id)}</div>` : ''}<div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
+    ${fig && have ? `<button type="button" class="btn alt wide" id="fav" style="margin-bottom:10px">${favLabel(fig.id)}</button>${fig.img ? `<div class="row" style="margin-bottom:10px"><a class="btn alt" href="#booth/${fig.id}">Take a photo</a><button type="button" class="btn alt" data-petpick="${fig.id}">${pet.is() === fig.id ? 'Your pet' : 'Make it my pet'}</button></div>` : ''}${features.draw('sheet', i)}` : ''}${fig ? `<button type="button" class="btn alt wide" id="wish">${wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'}</button>` : ''}${have ? '<div class="row" style="margin-top:10px"><button type="button" class="btn alt" id="leftit">Sold or traded</button><button type="button" class="btn alt" id="del">Remove</button></div>' : ''}${fig ? `<div id="watchbox">${watch.sheet(fig.id)}</div>` : ''}<div class="save"><button class="btn wide" id="save">${have ? 'Save changes' : 'Add to collection'}</button></div></form>`;
   wirePlots(sheet); if (fig && have) features.wireSheet(sheet, i); if (fig) watch.wire(sheet, fig.id);
   sheet.classList.remove('out');
   sheet.style.transform = '';
@@ -292,12 +294,20 @@ async function openSheet({ item, figId, photo, custom }) {
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); $('#watchbox').innerHTML = watch.sheet(fig.id); watch.wire(sheet, fig.id); render(true); });
-  $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); await myroom.left(i.figId); push(); close(); toast('Removed'); render(true); });
+  $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await take(i); close(); toast('Removed'); render(true); });
+  $('#leftit')?.addEventListener('click', () => sold.open(i));
 }
 // An amount someone typed. Empty is null, and anything that isn't a price is NaN.
 const price = (text) => { const t = String(text ?? '').replace(/[$,\s]/g, ''), v = +t; return !t ? null : Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN; };
 // Saves one entry that is already on the shelf.
 async function change(next, photo) { await db.put(next, photo); items = [...items.filter((x) => x.id !== next.id), next]; await track(); push(); }
+// Takes figures off the shelf. When none of an entry is left, its photo and notes go too.
+async function take(i, q = i.qty) {
+  if (q < i.qty) { const left = i.qty - q; return change({ ...i, qty: left, trade: !!i.trade && left > 1, updated: Date.now() }); } // the extra is gone, so it isn't offered anymore
+  await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); await myroom.left(i.figId); push();
+}
+// Puts an entry back the way it was. Unlike a new one, nobody is told.
+async function back(i, photo, hist) { const { [i.id]: _, ...gone } = await db.getKV('gone', {}); await db.setKV('gone', gone); if (hist?.length) figHist[i.id] = db.joinHistory(hist, figHist[i.id]); await change(i, photo); }
 // New entries join the shelf: the wishlist, the feed and the pet hear about it. Gives back the sets this finished.
 async function bring(list, photo) {
   const ids = [...new Set(list.map((i) => i.figId))].filter((id) => figOf.has(id) && !owned(id));
@@ -311,7 +321,7 @@ async function bring(list, photo) {
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); await watch.tidy(); };
 let pushTimer, syncError = '';
 const push = () => { if (account.user()) { clearTimeout(pushTimer); pushTimer = setTimeout(sendNow, 1500); } };
-const sendNow = () => { clearTimeout(pushTimer); pushTimer = null; return runSync(); };
+const sendNow = (now) => { clearTimeout(pushTimer); pushTimer = null; return runSync(now); };
 // The small note at the top. It waits a moment, so a quick sync shows nothing. Once up, it stays long enough to read,
 // and a problem stays until it is solved.
 let syncs = 0, slow = 0, since = 0, needsCode = false;
@@ -322,13 +332,13 @@ function showSync() {
   const left = since + 900 - Date.now(); if (left > 0) { slow = setTimeout(() => { slow = since = 0; showSync(); }, left); return; }
   if (syncError && !needsCode && account.user()) { say('Not synced', false); b.setAttribute('aria-label', 'Not synced. Try again'); } else { b.hidden = true; b.removeAttribute('aria-label'); }
 }
-$('#sync').onclick = async () => { $('#sync').disabled = true; await runSync(); toast(syncError || 'Everything is synced'); };
-async function runSync() {
-  if (!account.user()) return;
+$('#sync').onclick = async () => { $('#sync').disabled = true; await runSync(true); toast(syncError || 'Everything is synced'); };
+async function runSync(now) {
+  if (!account.user()) return; let changed = false;
   syncs++; showSync();
-  try { const changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (quiet() && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (!account.user()) syncError = ''; if (needsCode && $('#syncstate')) settings(); }
+  try { changed = await account.sync(); syncError = ''; if (changed) { await loadMine(); if (items.length) await track(); if (quiet() && !view.contains(document.activeElement)) render(true); } } catch (e) { syncError = e.message; needsCode = e.code === 'NEEDS_CODE'; if (!account.user()) syncError = ''; if (needsCode && $('#syncstate')) settings(); }
   syncs--; showSync();
-  if (!syncError) { if (await records.sync().catch(() => false) && quiet() && /^#?(home|collection)?$/.test(location.hash)) render(true); await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
+  if (!syncError) { if (await records.sync(now === true || changed).catch(() => false) && quiet() && /^#?(home|collection)?$/.test(location.hash)) render(true); await myroom.tidy(); if (await pet.sync().catch(() => false) && ['', '#', '#home'].includes(location.hash) && quiet()) render(true); await runSocial(); }
   const st = $('#syncstate'); if (st) st.textContent = syncText();
 }
 const syncText = () => syncError || (account.user()?.synced ? `Everything is saved to your account. Last synced ${new Date(account.user().synced).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Saving to your account…');
@@ -346,7 +356,7 @@ async function freshPrices() {
 }
 async function refresh() {
   fr.S.loadedAt = 0; navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
-  const [, got] = await Promise.allSettled([sendNow(), freshPrices()]);
+  const [, got] = await Promise.allSettled([sendNow(true), freshPrices()]);
   if (!navigator.onLine || got.status === 'rejected' || (syncError && !needsCode)) return toast('Could not refresh. Check your connection, then try again.');
   if (quiet()) redraw(); toast('Up to date');
 }
@@ -433,6 +443,16 @@ function crop(img) {
       if (stat.isConnected) results(c, scores);
     } catch (e) { console.error(e); if (stat.isConnected) { stat.textContent = ''; $('#go').disabled = false; stage.classList.remove('looking'); $('.finder', view)?.remove(); stat.insertAdjacentHTML('afterend', finder('The scanner could not load', 'Check your connection and tap Find it again, or search by name here. Your photo stays with it.')); wireFinder(shrink(c)); $('.finder', view).scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } }
   };
+}
+// A scan in one go, for places without room to line the photo up: it finds the figure by itself and gives back the best matches.
+async function spotted(file, say) {
+  let img; try { img = await loadImage(file); } catch { throw new Error('That photo could not be opened'); }
+  const iw = img.naturalWidth, ih = img.naturalHeight, tell = (p) => say(p < 1 ? `Getting the scanner ready, ${Math.round(p * 100)}%. This only happens once.` : ''); warm(tell);
+  try {
+    const [x, y, w, h] = (await find(img, [0, 0, iw, ih]).catch(() => null)) || [0, 0, iw, ih], c = document.createElement('canvas'), H = Math.min(1100, h), k = H / h, g = c.getContext('2d'); c.height = Math.round(H); c.width = Math.round(H * 0.8);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, c.width / 2 - (x + w / 2) * k, -y * k, iw * k, ih * k);
+    const scores = (await match(c, tell)).filter(([id]) => figOf.has(id)); return { ids: scores.map(([id]) => id), sure: scores[0][1] >= SURE, shot: shrink(c) };
+  } catch (e) { console.error(e); throw new Error('The scanner could not load. Search by name instead.'); }
 }
 // Photos of a real figure score 0.74 or more, photos without one stay under 0.52.
 const SURE = 0.58;
@@ -698,7 +718,7 @@ const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
 const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
-Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { usd, tab: (t) => { ui.tab = t; }, money: price, bring, change, take, back, lookup, spotted, nameOf, shortDate, histOf: (id) => figHist[id] || [], editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, prices: () => prices, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
@@ -741,7 +761,7 @@ function wireAccount() {
     $('#mode')?.addEventListener('click', () => { const email = f.elements.email.value; authMode = authMode === 'up' ? 'in' : 'up'; settings(); $('#auth').elements.email.value = email; });
     $('#forgot')?.addEventListener('click', async () => { const email = f.elements.email.value.trim(); if (!email) return say('Type your email above first.'); say('Sending…'); try { await account.reset(email); say('If that email has an account, a reset link is on its way.'); } catch (err) { say(err.message); } });
   }
-  $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(); });
+  $('#syncnow')?.addEventListener('click', async () => { $('#syncstate').textContent = 'Syncing…'; await runSync(true); });
   $('#leave')?.addEventListener('click', async () => {
     if (!await ask('Sign out?', account.user().member === false ? 'Your collection stays on this phone.' : 'Your collection stays in your account and is removed from this device.', 'Sign out')) return;
     try { if (account.user()?.member) { await pet.sync(true); await myroom.sync(true); await records.sync(true); } await account.signOut(); codeList = null; friends = null; asks = []; people.clear(); fr.reset(); features.reset(); pet.reset(); records.reset(); booth?.reset(); nudged = false; syncError = ''; showSync(); dot(); await loadMine(); toast('Signed out'); settings(); } catch (err) { const e = $('#syncstate') || $('#autherr'); e.textContent = `Not signed out, so nothing is lost. ${err.message}`; }

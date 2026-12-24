@@ -58,6 +58,17 @@ When you add a figure you can also save what you paid, the date, a note, your ow
 - **Prices update about every six hours.** From the Home Screen app, pull down from the top of a page to refresh it.
 - **Graphs grow over time.** Tap your total on the home page to see your collection's graph. It adds a point each day you open the app.
 
+## Sold or traded one?
+
+Open the figure and tap **Sold or traded**. Only you can see any of this.
+
+- **Sold:** type what you got for it. Shelfie works out what you made if you saved a purchase price. If you have more than one, choose how many you sold.
+- **Traded:** search for the one you got, or scan it. Your old one leaves the shelf, the new one goes on it, and what you paid carries over. If you added cash, type that in too.
+- **Your history:** once you've sold or traded something, **Collection** has a **Sold** tab with every one of them and what you made in total.
+- **Changed your mind?** Tap it in that list, then **Put it back**.
+
+This only keeps a record. Shelfie doesn't handle money or shipping, and nothing changes on a friend's shelf.
+
 ## Watch a price
 
 Put a figure on your **Wishlist**, then open it and type the price you'd like under **Tell me at or under**. When its eBay estimate gets there, Shelfie shows it on the home page the next time you open the app, with a link to the listings.
