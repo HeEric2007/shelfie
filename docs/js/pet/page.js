@@ -5,7 +5,7 @@ import { PLACES, SLOTS, SNACKS, TOYS, TRICKS, WEAR, fits, opens, ready } from '.
 import { draw as scene, clock, dress, mine, move, speaker } from './scene.js';
 import { all as badges } from '../friends/badge.js';
 
-const TABS = { wear: 'Clothes', place: 'Place', diary: 'Diary' };
+const TABS = { wear: 'Clothes', place: 'Place', tricks: 'Tricks', diary: 'Diary' };
 const lock = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const pick = (data, on2, art, name, small, open = true) => `<button type="button" class="pickme${open ? '' : ' shut'}" ${data} aria-pressed="${on2}"${open ? '' : ` aria-label="${app.esc(name)}, locked. ${app.esc(small)}"`}><span>${art}${open ? '' : lock}</span><b>${name}</b><small>${small}</small></button>`;
 const when = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
@@ -19,11 +19,14 @@ const PARTS = {
     const n = pet.now(), top = pet.top(), need = (l) => `Level ${l}`;
     return `<h3>Where it lives</h3><div class="picks">${Object.entries(PLACES).map(([k, [name, l]]) => pick(`data-place="${k}"`, n.place === k, `<i class="mini sky-noon">${k ? `<img src="img/pet/p-${k}.svg" alt="" loading="lazy">` : ''}</i>`, name, l > top ? need(l) : n.place === k ? 'Living here' : 'Yours', l <= top)).join('')}</div><h3>Something of its own</h3><div class="picks">${Object.entries(TOYS).map(([k, [name, l]]) => pick(`data-toy="${k}"`, n.toy === k, `<img src="img/room/${k}.svg" alt="" loading="lazy">`, name, l > top ? need(l) : n.toy === k ? 'Out now' : 'Yours', l <= top)).join('')}</div>`;
   },
+  tricks() { const l = pet.level(); return `<p class="soft small">Tricks come with friendship. Tap one to see it. It also shows them off when you tap it on Home.</p><div class="picks">${Object.entries(TRICKS).map(([k, [name, n]]) => pick(`data-trick="${k}"`, false, `<img src="${app.esc(app.art(pet.is()))}" alt="" class="t-${k}">`, name, n > l ? `Level ${n}` : 'Knows it', n <= l)).join('')}</div>${sheet()}`; },
   diary() {
     const name = (e) => app.esc(pet.callName(e.v)), T = { met: (e) => `${name(e)} moved in.`, lvl: (e) => `${name(e)} and you reached level ${e.x}: ${pet.title(Number(e.x)) || ''}.`, fav: (e) => `Found out ${name(e)}’s favorite snack: ${app.esc(e.x)}.`, set: (e) => `Finished ${app.esc(e.x)} together.`, found: (e) => `Found ${name(e)} hiding.`, visit: (e) => `${name(e)} visited ${app.esc(e.x)}.`, guest: (e) => `${app.esc(e.x)}’s pet came over.`, day: (e) => `${e.x} days with ${name(e)}!` }, l = pet.now().log;
     return `<ul class="diary">${l.map((e) => `<li><b>${T[e.k](e)}</b><small>${when(e.t)}</small></li>`).join('')}</ul>${l.length ? '' : '<p class="soft">Moments you share show up here.</p>'}`;
   },
 };
+// Every level and what it brings.
+const sheet = () => `<h3>What’s next</h3><ul class="diary">${Array.from({ length: 9 }, (_, i) => i + 2).filter((n) => n > pet.level()).slice(0, 3).map((n) => `<li><b>Level ${n}: ${pet.title(n)}</b><small>${opens(n).map((s) => s[0].toUpperCase() + s.slice(1)).join('. ') || 'You’re closer than ever'}</small></li>`).join('') || '<li><b>You’ve reached the top level.</b></li>'}</ul>`;
 
 export function draw(view, tab) {
   if (!pet.is()) { view.innerHTML = '<a class="back" href="#home">‹ Home</a><h1>Your pet</h1><p>One of your figures can live on your home page. Give it snacks, dress it up and become friends.</p><button type="button" class="btn wide" data-petpick>Pick a pet</button>'; return; }
@@ -38,6 +41,7 @@ export function draw(view, tab) {
   const act = (sel, key, f) => on(view, sel, async (b, d) => { if (b.classList.contains('shut')) { app.toast(b.querySelector('small').textContent.startsWith('Level') ? `Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}` : `To unlock it: ${b.querySelector('small').textContent}`); return; } await f(d[key]); again(); view.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true }); });
   act('[data-wearit]', 'wearit', async (k) => { await pet.wear(WEAR[k][1], k); });
   act('[data-place]', 'place', (k) => pet.save({ place: k })); act('[data-toy]', 'toy', (k) => pet.save({ toy: n.toy === k ? '' : k }));
+  view.querySelectorAll('[data-trick]').forEach((b) => { b.onclick = () => { const k = b.dataset.trick; if (b.classList.contains('shut')) return app.toast(`Opens at friendship ${b.querySelector('small').textContent.toLowerCase()}`); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); move(fig, k); say({ wiggle: 'Wiggle wiggle!', spin: 'Wheee!', jump: 'So high!', dance: 'Dance with me!', flip: 'Ta-da!', moon: 'Smooth…', shine: 'Shiny!' }[k], 2200, fig); }; });
   if (now === 'wear' && !fitted) ready().then(() => { fitted = true; if (view.contains(box) && !fits(pet.is(), 'h')) again(); });
 }
 let fitted = false;

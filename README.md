@@ -70,6 +70,7 @@ There's more to do as you get to know each other:
 - **Friendship:** saying hi, giving snacks and adding figures bring you closer. There are 10 levels, and they only go up. Your pet never gets sad or hungry while you're away.
 - **Clothes:** hats, glasses and things for around the neck. Three are yours from the start, and [badges](#badges) unlock the other 21.
 - **Place:** a meadow, a beach, a rooftop, even the moon, plus something of its own to keep next to it. New ones open with friendship.
+- **Tricks:** it learns to spin, dance, do a backflip and more.
 - **Diary:** remembers the day it moved in, new levels, finished sets and visits.
 
 ## Badges
