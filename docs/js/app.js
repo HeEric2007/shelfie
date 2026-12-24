@@ -17,6 +17,7 @@ import * as store from './store.js';
 import * as pulls from './pulls.js';
 import * as tags from './tags.js';
 import * as wanted from './wanted.js';
+import * as shelves from './shelves.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -492,7 +493,7 @@ const people = new Map();
 let myPics = db.cleanPics(null);
 const isDone = (s, has) => { const f = s.figs.filter((x) => !x.secret); return f.length > 0 && f.every((x) => has(x.id)); };
 // What friends may see: which catalog figures are on the shelf and wishlist. Nothing about prices, notes or photos.
-const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: wanted.first([...wish].filter((id) => figOf.has(id)).sort()), top: wanted.list().length, count: items.reduce((n, i) => n + i.qty, 0) });
+const have = () => ({ shelf: [...new Set(items.map((i) => i.figId).filter((id) => figOf.has(id)))].sort(), wish: wanted.first([...wish].filter((id) => figOf.has(id)).sort()), top: wanted.list().length, shelves: shelves.list(), count: items.reduce((n, i) => n + i.qty, 0) });
 const favs = () => prof.favs.filter((id) => owned(id));
 const favSpots = () => db.layOut(prof, (id) => owned(id));
 // Whatever stays keeps its spot. New ones go on the spot that was tapped, or the first free one.
@@ -592,8 +593,8 @@ function profilePage() {
     <button class="btn wide editme" data-edit><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/></svg>Edit profile</button>
     <div class="doors"><a class="roomlink" href="#room"><span class="view" aria-hidden="true">${myroom.look()}</span><b>My room</b><small>${myroom.about()}</small></a><a href="#share"><span class="view cards" aria-hidden="true">${shareArt()}</span><b>Share card</b><small>Make a picture to post or send</small></a><a class="long" href="#booth"><span class="view" aria-hidden="true">${boothArt()}</span><span><b>Photo booth</b><small>Take a photo with your figures in it, or a strip of four with friends</small></span></a></div>
     <h2>Favorites</h2>${mine.length ? `<p class="soft small">${matchMedia('(pointer:coarse)').matches ? 'Hold one and drag it' : 'Drag one'} to any spot.</p>` : ''}<div class="shelf ${themed(prof)}" id="favs">${favSpots().map((id, i) => (id ? figCard(figOf.get(id)).replace(/<span class="tag">.*?<\/span><\/span>/, '') + '</button>' : `<button class="fig slot" data-pick="${i}"><span class="pic"><i aria-hidden="true">+</i></span><b>Pick one</b></button>`)).join('')}</div>
-    ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
-  wireFriends(); features.wire(view);
+    ${mine.length ? '<p style="margin:16px 0 0"><button class="link" data-pick>Change favorites</button></p>' : ''}${shelves.mine(themed(prof))}${features.draw('mine')}${account.available && !account.user()?.member ? `<p class="soft small quiet">Only you can see this profile. Have an access code? ${account.user() ? '<a class="link" href="#settings">Enter it</a>' : '<button type="button" class="link" data-auth="up">Create an account</button> or <button type="button" class="link" data-auth="in">sign in</button>'}</p>` : ''}`;
+  wireFriends(); features.wire(view); shelves.wire(view);
   const tiles = [...$('#favs').querySelectorAll('.fig')]; reorder($('#favs'), tiles, async (order) => { await keepProfile(db.fromSpots(order.map((i) => tiles[i].dataset.fig || ''))); if (location.hash === '#profile') render(true); });
 }
 function friendsPage() {
@@ -639,6 +640,7 @@ function friendPage(uid) {
     <div class="tiles"><div><b>${p.count}</b><span>Figure${p.count === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? done : 'Hidden'}</b><span>Full set${done === 1 ? '' : 's'}</span></div><div><b>${p.shelf ? both : 'Hidden'}</b><span>You both have</span></div></div>
     <div class="row acts">${features.draw('act', p)}</div>
     ${known(p.favs).length ? `<h2>Favorites</h2><div class="shelf ${themed(p)}" id="theirfavs">${standing.map((id) => (id ? card(id) : '<span class="gap" aria-hidden="true"></span>')).join('')}${gaps(standing.length)}</div>` : '<p class="soft">No favorites picked yet.</p>'}
+    ${shelves.theirs(p, themed(p))}
     ${features.draw('friend', p, { shelf, want })}
     ${p.shelf === null ? `<p class="soft" style="margin-top:22px">${first} keeps their full shelf private.</p>` : shelf.length ? part('Their shelf', shelf, 'A check mark means you have it too.', themed(p)) : ''}
     <button class="btn alt wide" id="bye" style="margin-top:28px;background:var(--card)">Remove friend</button>`;

@@ -1,4 +1,4 @@
-// Private lists: prices being watched, figures that were sold or traded away, blind boxes that were opened, and the wishes wanted most.
+// Private lists: prices being watched, figures that were sold or traded away, blind boxes that were opened, the wishes wanted most, and the tags shown on the profile.
 // Each entry carries the time it last changed, and the newest one wins, so two devices never undo each other's work.
 import * as db from './db.js';
 import { user, store, doc, read } from './sync.js';
@@ -13,6 +13,7 @@ const KINDS = {
     i: isId(e.i) ? e.i : '', all: e.all === true, note: text(e.note, 500), ...(db.cleanTags(e.tags).length && { tags: db.cleanTags(e.tags) }), got: isDay(e.got) ? e.got : '', at: time(e.at), v: cash(e.v), x: e.k === 'trade' && e.x && isFig(e.x.f) ? { f: e.x.f, i: isId(e.x.i) ? e.x.i : '', was: cash(e.x.was), more: e.x.more === true } : null } : null)],
   pull: [isId, (e) => (isFig(e.f) ? { f: e.f, d: isDay(e.d) ? e.d : '', p: cash(e.p), c: Number.isFinite(e.c) && e.c >= 0 && e.c <= 1 ? Math.round(e.c * 1e4) / 1e4 : null, n: typeof e.n === 'boolean' ? e.n : null } : null)], // c: the chance of a new one before opening it. n: whether it was new
   top: [isFig, () => ({})],
+  show: [isId, (e) => { const [t] = db.cleanTags([e.t]); return t ? { t, o: time(e.o) } : null; }],
 };
 // Everything goes through here, whether it comes from this device, a backup or the account.
 export function clean(r) {

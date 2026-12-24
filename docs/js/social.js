@@ -2,7 +2,7 @@
 // Prices, notes and photos are never part of a profile. The database rules decide who can read what.
 import { store, doc, DOCS, read, user } from './sync.js';
 import config from './account-config.js';
-import { cleanPics, fromSpots, getKV, setKV, isBday, isAvatar, isBanner, isTheme, layOut, spotText } from './db.js';
+import { cleanPics, cleanTags, fromSpots, getKV, setKV, isBday, isAvatar, isBanner, isTheme, layOut, spotText } from './db.js';
 
 export const FAVS = 6;
 export const handleOf = (s) => String(s).trim().toLowerCase().replace(/^@/, '');
@@ -11,13 +11,15 @@ const list = (s) => { try { const l = JSON.parse(s); return Array.isArray(l) ? l
 const spots = (d) => { let l = []; try { l = JSON.parse(d.favs); } catch { /* nothing picked */ } const on = d.shelf ? new Set(list(d.shelf)) : null; return fromSpots(Array.isArray(l) && on ? l.map((id) => (on.has(id) ? id : '')) : l); };
 // The wishlist starts with the ones wanted most, and a mark like "*2" says how many those are. Older versions of the app skip the mark.
 const wanted = (s, l) => { try { const n = JSON.parse(s)[0]; return /^\*[1-5]$/.test(n) ? l.slice(0, Number(n[1])) : []; } catch { return []; } };
+// Tags they chose to show come after the figures on their shelf. Older versions of the app skip those too.
+const shown = (s) => { try { const l = JSON.parse(s), on = new Set(list(s)); return l.filter((x) => x && typeof x === 'object' && !Array.isArray(x)).slice(0, 3).map((x) => ({ t: cleanTags([x.t])[0] || '', f: [...new Set(Array.isArray(x.f) ? x.f : [])].filter((id) => on.has(id)).slice(0, 60) })).filter((x) => x.t && x.f.length); } catch { return []; } };
 // Everything that arrives from another person goes through here.
-const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: d.avatar === 'photo' || isAvatar(d.avatar) ? d.avatar : list(JSON.stringify([d.avatar]))[0] || '', bio: String(d.bio || '').slice(0, 160), banner: isBanner(d.banner) || d.banner === 'photo' ? d.banner : '', pics: Number(d.pics) || 0, ...spots(d), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, wish: d.wish ? [...new Set(list(d.wish))] : null, top: d.wish ? wanted(d.wish, [...new Set(list(d.wish))]) : [], count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, feed: d.feed !== false, bday: isBday(d.bday) ? d.bday : '', theme: isTheme(d.theme) ? d.theme : '', raw: [d.shelf || '', d.wish || '', d.count] });
+const clean = (uid, d) => ({ uid, name: String(d.name || '').slice(0, 30), handle: okHandle(d.handle) ? d.handle : '', avatar: d.avatar === 'photo' || isAvatar(d.avatar) ? d.avatar : list(JSON.stringify([d.avatar]))[0] || '', bio: String(d.bio || '').slice(0, 160), banner: isBanner(d.banner) || d.banner === 'photo' ? d.banner : '', pics: Number(d.pics) || 0, ...spots(d), shelf: d.shelf ? [...new Set(list(d.shelf))] : null, shelves: d.shelf ? shown(d.shelf) : [], wish: d.wish ? [...new Set(list(d.wish))] : null, top: d.wish ? wanted(d.wish, [...new Set(list(d.wish))]) : [], count: Math.max(0, Math.min(99999, Math.round(d.count) || 0)), updated: Number(d.updated) || 0, handleAt: Number(d.handleAt) || 0, feed: d.feed !== false, bday: isBday(d.bday) ? d.bday : '', theme: isTheme(d.theme) ? d.theme : '', raw: [d.shelf || '', d.wish || '', d.count] });
 export const commit = (writes) => store(`${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
 export const put = (path, f, more) => ({ update: { name: doc(path), fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Array.isArray(v) ? { arrayValue: { values: v.map((x) => ({ stringValue: x })) } } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v }])) }, ...more });
 
 export async function profile(uid) { const d = await store(doc(`profiles/${uid}`)); return d && clean(uid, read(d)); }
-const fields = (p, have) => ({ name: p.name, handle: p.handle, avatar: p.avatar || '', favs: spotText(layOut(p, (id) => have.shelf.includes(id))), shelf: p.showShelf ? JSON.stringify(have.shelf) : '', wish: p.showWish ? JSON.stringify([...(have.top ? [`*${have.top}`] : []), ...have.wish]) : '', count: have.count, updated: p.updated, feed: p.showFeed, bday: p.bday, theme: p.theme, ...((p.extras || p.bio || p.banner || p.pics) && { bio: p.bio || '', banner: p.banner || '', pics: p.pics || 0 }) });
+const fields = (p, have) => ({ name: p.name, handle: p.handle, avatar: p.avatar || '', favs: spotText(layOut(p, (id) => have.shelf.includes(id))), shelf: p.showShelf ? JSON.stringify([...have.shelf, ...(have.shelves || [])]) : '', wish: p.showWish ? JSON.stringify([...(have.top ? [`*${have.top}`] : []), ...have.wish]) : '', count: have.count, updated: p.updated, feed: p.showFeed, bday: p.bday, theme: p.theme, ...((p.extras || p.bio || p.banner || p.pics) && { bio: p.bio || '', banner: p.banner || '', pics: p.pics || 0 }) });
 // Profile picture and banner live on their own, so checking on friends stays small.
 export async function pictures(uid) { const d = await store(doc(`pics/${uid}`)); return cleanPics(d && read(d)); }
 export const savePictures = (p) => commit([put(`pics/${user().uid}`, { photo: p.photo, banner: p.banner, v: p.v })]);
