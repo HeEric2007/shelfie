@@ -65,7 +65,7 @@ const MOVES = {
   spin: [[{ transform: 'none' }, { transform: 'scaleX(0)', offset: 0.2 }, { transform: 'scaleX(-1)', offset: 0.4 }, { transform: 'scaleX(0)', offset: 0.6 }, { transform: 'scaleX(1)', offset: 0.8 }, { transform: 'none' }], 760, 2],
   jump: [HOP(44), 900],
   dance: [[{ transform: 'none' }, { transform: 'translateX(-9%) rotate(-7deg) scaleY(.95)' }, { transform: 'translate(0,-5%)' }, { transform: 'translateX(9%) rotate(7deg) scaleY(.95)' }, { transform: 'translate(0,-5%)' }, { transform: 'none' }], 760, 3],
-  flip: [[{ transform: 'none' }, { transform: 'scale(1.08,.88)', offset: 0.14 }, { transform: 'translateY(-34%) rotate(-180deg)', offset: 0.5 }, { transform: 'translateY(0) rotate(-360deg)', offset: 0.82 }, { transform: 'rotate(-360deg) scale(1.08,.9)', offset: 0.9 }, { transform: 'rotate(-360deg)' }], 1100],
+  flip: [[[0, 1, 1, 0, 0], [0, 1.08, 0.88, 0, 0.14], [-30, 0.98, 1.03, -180, 0.48], [0, 1, 1, -360, 0.8], [0, 1.08, 0.9, -360, 0.89], [0, 1, 1, -360, 1]].map(([y, a, b, r, offset]) => ({ transform: `translateY(${y}%) scale(${a},${b}) translateY(-50%) rotate(${r}deg) translateY(50%)`, offset })), 1100], // around its middle, so it stays above the ground
   moon: [[{ transform: 'none' }, { transform: 'translateX(20%) rotate(3deg)', offset: 0.25 }, { transform: 'translateX(20%) scaleX(-1) rotate(3deg)', offset: 0.3 }, { transform: 'translateX(-20%) scaleX(-1) rotate(3deg)', offset: 0.75 }, { transform: 'translateX(-20%)', offset: 0.8 }, { transform: 'none' }], 2200],
   shine: [HOP(26), 900],
   chew: [[{ transform: 'none' }, { transform: 'scale(1.04,.95)' }, { transform: 'none' }], 260, 4],
