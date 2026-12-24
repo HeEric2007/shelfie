@@ -43,6 +43,8 @@ No two people can have the same username. You can change yours once a week.
 
 **Or pick from the list.** Open **Sets**, choose a set, and tap a figure. Sets are in release order; tap **Oldest first** to switch to newest. Faded figures are the ones you're missing. In your **Collection**, tap the set name under a figure to jump to its set.
 
+**Or add several at once.** Open a set and tap **Add several at once**. Tap every figure you have, or **Select all**, then add them together. This is the fastest way to fill your shelf the first time.
+
 When you add a figure you can also save what you paid, the date, a note, your own photo, and how many you have. If you added a photo, open the figure and choose **My photo** or **Official picture** to set which one shows on your shelf.
 
 ## See what it's worth

@@ -88,7 +88,7 @@ export function speaker(box) {
 
 // Something good happened: it celebrates the next time it is seen.
 let news = null;
-export const cheer = (n) => { news = n; pet.added(n.set)?.catch?.(() => {}); };
+export const cheer = (n) => { news = n; pet.added(n.set, n.n)?.catch?.(() => {}); };
 pet.ongrow((n) => { const open = opens(n); app.toast(`You and ${pet.callName()} are now level ${n}: ${pet.title(n)}!${open.length ? ` You unlocked ${open[0]}.` : ''}`); app.burst?.(); });
 export const forget = () => { news = null; };
 
@@ -130,7 +130,7 @@ export function wire(root) {
   return Promise.all([...box.querySelectorAll('.who')].map((i) => i.decode().catch(() => {}))).then(() => dress(box)).then(() => {
     const back = visit.welcome(); if (back && fig) { say(back, 5000, fig); move(fig, 'cheer'); return; }
     if (guest && !visit.met(g)) { say(`${g.name} came to visit!`, 4200, guest); move(guest, 'hop'); return; }
-    if (!news || !fig) return; const n = news; news = null; setTimeout(() => { if (!box.isConnected) return; say(n.set ? `We finished ${n.set}!` : n.fig === pet.is() ? 'That’s me!' : `Welcome home, ${n.fig2}!`, 5000, fig); move(fig, 'cheer'); if (n.set) app.burst(true); }, 700);
+    if (!news || !fig) return; const n = news; news = null; setTimeout(() => { if (!box.isConnected) return; say(n.set ? `We finished ${n.set}!` : n.fig === pet.is() ? 'That’s me!' : n.n > 1 ? `Welcome home, all ${n.n} of you!` : `Welcome home, ${n.fig2}!`, 5000, fig); move(fig, 'cheer'); if (n.set) app.burst(true); }, 700);
   });
 }
 

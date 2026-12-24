@@ -90,7 +90,7 @@ export async function treat(k) {
   return { loved, news };
 }
 export const found = () => gain(5, { seen: me.seen + 1 }, [note('found')]);
-export const added = (set) => (is() ? gain(set ? 5 : 2, {}, set ? [note('set', set)] : []) : null);
+export const added = (set, n = 1) => (is() ? gain(2 * n + (set ? 3 : 0), {}, set ? [note('set', set)] : []) : null);
 export const cameBack = (name, snack) => gain(5, { treats: me.treats + (snack ? 1 : 0) }, [note('visit', name)]);
 export const hosted = (name) => save({ guests: me.guests + 1, log: [note('guest', name), ...me.log] });
 

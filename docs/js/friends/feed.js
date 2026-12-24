@@ -30,7 +30,7 @@ const KNOWN = 2; // raised when badges are added, so having earned one long ago 
 let off = new Set(), badges = null, seen = 0, from = '', openTalk = '', drafts = new Map();
 export async function start() { off = new Set(await db.getKV('feedOff', [])); seen = await db.getKV('feedSeen', 0); badges = await db.getKV('badgesHad', null); if (await db.getKV('badgesKnown', 0) !== KNOWN) { badges = null; await db.setKV('badgesKnown', KNOWN); } }
 export const tell = async (o) => { if (!off.has(o.k)) await post(o); };
-export const gotWish = (id) => tell({ id: `w-${app.today()}-${id.slice(-24).replace(/^-+/, '')}`, k: 'wish', f: [id], n: 1 });
+export const gotWish = (ids) => tell({ id: `w-${app.today()}-${ids[0].slice(-24).replace(/^-+/, '')}`, k: 'wish', f: ids, n: ids.length });
 export async function changed(was, now) {
   if (now.theme !== was.theme) await tell({ id: `l-${app.today()}`, k: 'look', x: now.theme });
   const fresh = now.favs.filter((f) => !was.favs.includes(f)); if (fresh.length) await tell({ id: `f-${app.today()}`, k: 'fav', f: fresh, n: fresh.length });

@@ -15,6 +15,9 @@ async function tx(stores, mode, fn) {
 export const all = () => tx('items', 'readonly', (t) => t.objectStore('items').getAll());
 export const photo = (id) => tx('photos', 'readonly', (t) => t.objectStore('photos').get(id)).then((v) => (typeof v === 'string' ? v : null));
 export const put = (item, pic) => tx(['items', 'photos'], 'readwrite', (t) => { t.objectStore('items').put(item); if (pic) t.objectStore('photos').put(pic, item.id); });
+export const putAll = (list) => tx('items', 'readwrite', (t) => { for (const i of list) t.objectStore('items').put(i); });
+// A new entry, with everything that isn't said left empty.
+export const fresh = (i) => ({ id: crypto.randomUUID(), figId: null, name: '', brand: 'smiski', qty: 1, paid: null, value: null, date: '', note: '', added: Date.now(), thumb: null, ...i });
 export const del = (id) => tx(['items', 'photos'], 'readwrite', (t) => { t.objectStore('items').delete(id); t.objectStore('photos').delete(id); });
 export const dropPhoto = (id) => tx('photos', 'readwrite', (t) => { t.objectStore('photos').delete(id); });
 export const getKV = (k, d) => tx('kv', 'readonly', (t) => t.objectStore('kv').get(k)).then((v) => (v instanceof IDBRequest || v === undefined ? d : v));

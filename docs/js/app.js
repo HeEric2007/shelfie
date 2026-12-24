@@ -8,6 +8,7 @@ import * as howto from './howto.js';
 import { picks } from './pick.js';
 import { ask } from './pop.js';
 import { pull } from './pull.js';
+import * as several from './several.js';
 import * as fr from './friends/core.js';
 import * as myroom from './room/room.js';
 import * as pet from './pet/index.js';
@@ -193,7 +194,7 @@ function setsPage() {
 }
 function seriesPage(id) {
   const s = catalog.find((x) => x.id === id); if (!s) return setsPage();
-  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><span class="along setbar" aria-hidden="true"><i style="width:${(s.figs.filter((f) => owned(f.id)).length / s.figs.length) * 100}%"></i></span><div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
+  view.innerHTML = `<a class="back" href="#sets">‹ All sets</a>${s.pic ? `<div class="setpic wide"><img src="${setPic(s)}" alt=""></div>` : ''}<h1>${esc(s.name)}</h1><p class="soft">${s.figs.filter((f) => owned(f.id)).length} of ${s.figs.length} collected${s.figs.some((f) => !owned(f.id)) ? '. Faded ones are still missing. Tap one to add it.' : '. You have them all!'}</p><span class="along setbar" aria-hidden="true"><i style="width:${(s.figs.filter((f) => owned(f.id)).length / s.figs.length) * 100}%"></i></span>${several.button(s)}<div class="shelf">${s.figs.map((f) => figCard(f, 'missing') + '</button>').join('')}${gaps(s.figs.length)}</div><p style="margin-top:26px"><a class="small" href="${esc(s.url)}" target="_blank" rel="noopener">See the official lineup</a></p>`;
   $('.shelf', view).insertAdjacentHTML('afterend', `${s.figs.some((f) => owned(f.id)) ? `<a class="btn alt wide" href="#share/set-${s.id}" style="margin-top:22px">Share this set as a picture</a>` : ''}`); features.wire(view);
 }
 function wishlist() {
@@ -231,7 +232,7 @@ function priceBox(item, fig, s, have) {
 async function openSheet({ item, figId, photo, custom }) {
   item ??= figId && owned(figId);
   const have = !!item, fig = figOf.get(item?.figId || figId), s = fig && seriesOf.get(fig.id);
-  const i = item || { id: crypto.randomUUID(), figId: fig?.id || null, name: '', brand: s?.brand || ui.cat, qty: 1, paid: null, value: null, date: today(), note: '', added: Date.now(), thumb: null };
+  const i = item || db.fresh({ figId: fig?.id || null, brand: s?.brand || ui.cat, date: today() });
   let shot = photo || null;
   let own = shot?.full || (have && ((await db.photo(i.id)) || i.thumb)) || null, stock = !!i.stock;
   const n = (v) => (v == null ? '' : v);
@@ -263,25 +264,35 @@ async function openSheet({ item, figId, photo, custom }) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const d = new FormData(form), bad = [];
-    const money = (k) => { const t = String(d.get(k)).replace(/[$,\s]/g, ''); if (!t) return null; const v = +t; if (!Number.isFinite(v) || v < 0) bad.push(k); return Math.round(v * 100) / 100; };
+    const money = (k) => { const v = price(d.get(k)); if (Number.isNaN(v)) bad.push(k); return v; };
     const next = { ...i, qty: Math.min(99, Math.max(1, Math.round(+d.get('qty')) || 1)), paid: money('paid'), value: money('value'), date: d.get('date') || '', note: d.get('note').trim(), stock };
     if (bad.length) return toast('Prices should be numbers, like 12.50');
     if (!fig) { next.name = d.get('name').trim(); next.brand = d.get('brand'); if (!next.name) return toast('Give it a name first'); }
     next.updated = Date.now();
     if (shot) { next.thumb = shot.thumb; next.photoAt = next.updated; }
-    try { await db.put(next, shot?.full); } catch (err) { return toast(`Could not save: ${err.message}`); }
-    items = [...items.filter((x) => x.id !== next.id), next];
-    const wished = fig && !have && wish.delete(fig.id); if (wished) await saveWish();
-    navigator.storage?.persist?.();
-    const done = !have && s && isDone(s, owned); if (fig && !have) { await fr.added(fig.id, done, wished); if (wished) await features.gotWish(fig.id); }
+    let done = false;
+    try { if (have) await change(next, shot?.full); else done = (await bring([next], shot?.full)).length > 0; } catch (err) { return toast(`Could not save: ${err.message}`); }
     features.double(next, have ? i.qty : 0);
-    if (!have && fig) pet.cheer({ fig: fig.id, fig2: fig.name, set: done ? s.name : '' });
-    await track(); push(); close(); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
+    close(); if (!have) burst(done); toast(have ? 'Saved' : done ? `${s.name} complete!` : 'Added to your collection'); if (location.hash === '#scan') location.hash = '#collection'; else render(true);
   };
   $('#toset')?.addEventListener('click', () => { if (location.hash === $('#toset').hash) close(); });
   $('#fav')?.addEventListener('click', async () => { if (await toggleFav(fig.id)) { $('#fav').textContent = favLabel(fig.id); render(true); } });
   $('#wish')?.addEventListener('click', async () => { wish.has(fig.id) ? wish.delete(fig.id) : wish.add(fig.id); await saveWish(); push(); $('#wish').textContent = wish.has(fig.id) ? 'Remove from wishlist' : 'Add to wishlist'; toast(wish.has(fig.id) ? 'Added to wishlist' : 'Removed from wishlist'); render(true); });
   $('#del')?.addEventListener('click', async () => { if (!await ask(`Remove ${nameOf(i)}?`, 'It leaves your collection, and its photo and notes are deleted too.', 'Remove')) return; await db.setKV('gone', { ...(await db.getKV('gone', {})), [i.id]: Date.now() }); await db.del(i.id); items = items.filter((x) => x.id !== i.id); await track(); await myroom.left(i.figId); push(); close(); toast('Removed'); render(true); });
+}
+// An amount someone typed. Empty is null, and anything that isn't a price is NaN.
+const price = (text) => { const t = String(text ?? '').replace(/[$,\s]/g, ''), v = +t; return !t ? null : Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN; };
+// Saves one entry that is already on the shelf.
+async function change(next, photo) { await db.put(next, photo); items = [...items.filter((x) => x.id !== next.id), next]; await track(); push(); }
+// New entries join the shelf: the wishlist, the feed and the pet hear about it. Gives back the sets this finished.
+async function bring(list, photo) {
+  const ids = [...new Set(list.map((i) => i.figId))].filter((id) => figOf.has(id) && !owned(id));
+  if (photo) await db.put(list[0], photo); else await db.putAll(list);
+  items = [...items, ...list]; navigator.storage?.persist?.();
+  const wished = ids.filter((id) => wish.delete(id)); if (wished.length) await saveWish();
+  const done = [...new Set(ids.filter((id) => !figOf.get(id).secret).map((id) => seriesOf.get(id)))].filter((s) => isDone(s, owned));
+  if (ids.length) { await fr.added(ids.filter((id) => !wished.includes(id)), done.map((s) => s.id)); if (wished.length) await features.gotWish(wished); pet.cheer({ fig: ids.includes(pet.is()) ? pet.is() : ids[0], fig2: figOf.get(ids[0]).name, set: done[0]?.name || '', n: ids.length }); }
+  await track(); push(); return done;
 }
 const saveWish = async () => { await db.setKV('wishlist', [...wish]); await db.setKV('wishAt', Date.now()); };
 let pushTimer, syncError = '';
@@ -673,7 +684,7 @@ const setOf = new Map();
 // Standing on its own, without the colored circle some official pictures come on.
 const art = (id) => { const f = figOf.get(id); return f?.cut ? `img/cut/${id}.webp?${f.cut}` : f?.img || ''; };
 const faceOf = (id) => { const f = figOf.get(id); return f?.cut && f.spot || f?.face || [0.5, 0.3, 0.8]; };
-Object.assign(fr.app, { editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
+Object.assign(fr.app, { money: price, bring, change, editProfile: () => editProfile(), art, faceOf, figOf, seriesOf, people, esc, named, pic, face, gaps, panel, close, toast, burst, render, push, owned, today, have, me, dot, setPic, meter, isDone, favs, card: friendCard, setOf: (id) => setOf.get(id), setDone: (id) => isDone(setOf.get(id), owned) });
 Object.defineProperties(fr.app, Object.fromEntries(Object.entries({ items: () => items, wish: () => wish, prof: () => prof, friends: () => friends, catalog: () => catalog, cat: () => ui.cat }).map(([k, get]) => [k, { get }])));
 
 /* ---------- Settings ---------- */
@@ -789,6 +800,7 @@ document.addEventListener('click', (e) => {
   else if (d.fig) openSheet({ figId: d.fig });
   else if (d.series) location.hash = `#sets/${d.series}`;
   else if ('custom' in d) openSheet({ custom: true });
+  else if (d.several) several.open(setOf.get(d.several));
   else if (d.brand) { ui.brand = d.brand; collection(); }
   else if (d.tab) { ui.tab = d.tab; collection(); }
   else if (d.auth) { authMode = d.auth; location.hash = '#settings'; }

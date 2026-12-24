@@ -41,7 +41,7 @@ export async function post(o) {
 // One post a day for new figures, so filling in a whole shelf doesn't flood anyone.
 let tell = post; // the Feed swaps in one that respects what someone chose to share
 export const telling = (f) => { tell = f; };
-export async function added(figId, done, wished) { if (!wished) await tell({ id: `a-${app.today()}`, k: 'add', f: [figId] }); const s = app.seriesOf.get(figId).id; if (done) await tell({ id: `s-${s}`, k: 'set', s }); }
+export async function added(ids, sets = []) { if (ids.length) await tell({ id: `a-${app.today()}`, k: 'add', f: ids }); for (const s of sets) await tell({ id: `s-${s}`, k: 'set', s }); }
 export async function syncMine() {
   const ops = S.ops.slice(), d = await store(doc(`feeds/${uid()}`)), raw = d && read(d), own = raw && cleanFeed(raw);
   let posts = sharing() ? apply(own?.posts || [], ops) : []; while (JSON.stringify(posts).length > FIT) posts = posts.slice(0, -1);
