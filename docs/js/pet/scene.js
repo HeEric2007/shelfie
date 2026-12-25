@@ -112,6 +112,7 @@ function carry(b, { pointerId: id, clientX: x0, clientY: y0 }, started, drop) {
   on(b, 'touchend', (e) => { if (!e.targetTouches.length) end(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }); on(b, 'touchcancel', () => end());
   on(document, 'visibilitychange', () => { if (document.hidden) end(); }); on(window, 'hashchange', () => end());
 }
+const FULL = ['I’m full! No more snacks today.', 'So full… maybe tomorrow!', 'Too full! Not another bite.'];
 
 let said = 0;
 export function wire(root) {
@@ -123,7 +124,7 @@ export function wire(root) {
   const go = box.querySelector('.snackgo'), tray = box.querySelector('.tray'); let target = fig || guest;
   let feeding = false;
   const open = (on, who = fig || guest) => { target = who; tray.hidden = !on; go?.setAttribute('aria-expanded', on); root.closest('.stage3d')?.classList.toggle('snacking', on); };
-  if (go) go.onclick = () => { open(tray.hidden); if (!tray.hidden) say(pet.full() ? 'I’m pretty full, but okay!' : 'Snack time?', 2200, fig); };
+  if (go) go.onclick = () => { open(tray.hidden); if (!tray.hidden) say(pet.full() ? 'I’m full! More snacks tomorrow?' : 'Snack time?', 2200, fig); };
   box.querySelector('.trayx').onclick = () => { open(false); go?.focus({ preventScroll: true }); };
   tray.querySelectorAll('[data-snack]').forEach((b) => {
     let moved = false;
@@ -140,7 +141,8 @@ export function wire(root) {
     const span = who.querySelector('.breathe'), r = span.getBoundingClientRect(), css = getComputedStyle(span), x = r.left + (r.width * (parseFloat(css.getPropertyValue('--mx')) || 50)) / 100, y = r.top + (r.height * (parseFloat(css.getPropertyValue('--my')) || 40)) / 100;
     if (!calm.matches) { const s = document.createElement('img'); s.src = `img/pet/${k}.svg`; s.className = 'flying'; s.alt = ''; document.body.append(s); const go = (a, b2, z) => `translate(${a}px,${b2}px) translate(-50%,-50%) scale(${z})`; await s.animate([{ transform: go(from.left + from.width / 2, from.top + from.height / 2, 1) }, { transform: go(x, y, 0.8), offset: 0.45 }, { transform: go(x, y + 2, 0.55), offset: 0.7 }, { transform: go(x, y, 0.1) }], { duration: 760, easing: 'ease-in-out' }).finished.catch(() => {}); s.remove(); if (!who.isConnected) return; await move(who, 'chew'); }
     if (who === guest) { say('Thank you! Time to go home. Bye!', 2600, guest); bits(guest, '♥'); await visit.thank(k); await new Promise((ok) => setTimeout(ok, 1900)); if (box.isConnected && ['', '#', '#home'].includes(location.hash)) app.render(true); return; }
-    const was = pet.full(), { loved, news: first } = await pet.treat(k); say(first ? `My favorite! I love ${SNACKS[k].toLowerCase()}!` : loved ? 'My favorite!' : was ? 'So full… but yum!' : ['Yum!', 'Crunch crunch!', 'Tasty!', 'More, please!'][pet.now().treats % 4], 2600, who); if (loved) bits(who, '♥'); move(who, loved ? 'cheer' : 'hop');
+    const was = pet.full(), { loved, news: first } = await pet.treat(k), full = pet.full(), n = pet.now().treats, happy = first || loved && !was;
+    say(was && !first ? FULL[n % FULL.length] : `${first ? `My favorite! I love ${SNACKS[k].toLowerCase()}!` : loved ? 'My favorite!' : full ? 'Yum!' : ['Yum!', 'Crunch crunch!', 'Tasty!', 'More, please!'][n % 4]}${full ? ' Now I’m full.' : ''}`, 2600, who); if (happy) bits(who, '♥'); move(who, happy ? 'cheer' : was ? 'wiggle' : 'hop');
   }
   box.querySelector('[data-callhome]')?.addEventListener('click', () => visit.callHome().then(() => app.render(true)).catch((e) => app.toast(e.message)));
   box.querySelector('[data-giveup]')?.addEventListener('click', () => seek.end(false).then(() => app.render(true)));
