@@ -92,6 +92,27 @@ export const cheer = (n) => { news = n; pet.added(n.set, n.n)?.catch?.(() => {})
 pet.ongrow((n) => { const open = opens(n); app.toast(`You and ${pet.callName()} are now level ${n}: ${pet.title(n)}!${open.length ? ` You unlocked ${open[0]}.` : ''}`); app.burst?.(); });
 export const forget = () => { news = null; };
 
+// A snack in someone's hand. The page can be redrawn halfway, which takes the button away from under the finger for a moment. So the whole
+// window is watched and not only the button, and every way a drag can end puts the snack away.
+let letGo = null;
+function carry(b, { pointerId: id, clientX: x0, clientY: y0 }, started, drop) {
+  letGo?.(); const off = new AbortController(), on = (who, type, f) => who.addEventListener(type, f, { signal: off.signal, capture: true }); let ghost = null;
+  const end = (x, y) => {
+    off.abort(); letGo = null; b.classList.remove('gone'); if (!ghost) return; const g = ghost, from = g.getBoundingClientRect();
+    if (x !== undefined && drop(x, y, from)) g.remove(); else { g.animate([{ opacity: 1 }, { opacity: 0 }], 180); setTimeout(() => g.remove(), 170); }
+  };
+  letGo = () => end(); try { b.setPointerCapture(id); } catch { /* already let go */ }
+  on(window, 'pointermove', (e) => {
+    if (e.pointerId !== id || !ghost && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+    if (!ghost) { started(); ghost = b.firstElementChild.cloneNode(); ghost.className = 'flying'; document.body.append(ghost); b.classList.add('gone'); }
+    ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-70%)`;
+  });
+  on(window, 'pointerup', (e) => { if (e.pointerId === id) end(e.clientX, e.clientY); }); on(window, 'pointercancel', (e) => { if (e.pointerId === id) end(); });
+  // A finger's touch always reports back to where it started, even when its pointer got lost.
+  on(b, 'touchend', (e) => { if (!e.targetTouches.length) end(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }); on(b, 'touchcancel', () => end());
+  on(document, 'visibilitychange', () => { if (document.hidden) end(); }); on(window, 'hashchange', () => end());
+}
+
 let said = 0;
 export function wire(root) {
   const box = root?.querySelector('.pet'); if (!box) return Promise.resolve(); const fig = box.querySelector('.as-me'), pal = box.querySelector('.as-pal'), guest = box.querySelector('.as-guest'), c = clock(), l = lines(c), say = speaker(box), g = visit.guest(); said = 0;
@@ -105,15 +126,11 @@ export function wire(root) {
   if (go) go.onclick = () => { open(tray.hidden); if (!tray.hidden) say(pet.full() ? 'I’m pretty full, but okay!' : 'Snack time?', 2200, fig); };
   box.querySelector('.trayx').onclick = () => { open(false); go?.focus({ preventScroll: true }); };
   tray.querySelectorAll('[data-snack]').forEach((b) => {
-    let ghost = null, x0 = 0, y0 = 0, moved = false;
-    const at = (e) => { ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-70%)`; };
-    b.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); b.setPointerCapture(e.pointerId); [x0, y0, moved] = [e.clientX, e.clientY, false]; };
-    b.onpointermove = (e) => { if (!b.hasPointerCapture(e.pointerId)) return; if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; if (!moved) { moved = true; ghost = b.firstElementChild.cloneNode(); ghost.className = 'flying'; document.body.append(ghost); b.classList.add('gone'); } at(e); };
-    const drop = (e, given) => {
-      const was = ghost; ghost = null; b.classList.remove('gone'); if (!moved) return; const over = given && [fig, guest].filter(Boolean).find((f) => { const r = f.getBoundingClientRect(); return e.clientX > r.left - 14 && e.clientX < r.right + 14 && e.clientY > r.top - 20 && e.clientY < r.bottom + 20; }), p = was.getBoundingClientRect();
-      if (over) { was.remove(); feed(b.dataset.snack, over, p); } else was.animate([{ opacity: 1 }, { opacity: 0 }], 180).finished.then(() => was.remove(), () => was.remove());
-    };
-    b.onpointerup = (e) => drop(e, true); b.onpointercancel = (e) => drop(e, false);
+    let moved = false;
+    b.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); moved = false; carry(b, e, () => { moved = true; }, (x, y, from) => {
+      const over = [fig, guest].filter(Boolean).find((f) => { const r = f.getBoundingClientRect(); return f.isConnected && x > r.left - 14 && x < r.right + 14 && y > r.top - 20 && y < r.bottom + 20; });
+      if (over) feed(b.dataset.snack, over, from); return !!over;
+    }); };
     b.onclick = () => { if (moved) { moved = false; return; } feed(b.dataset.snack, target, b.getBoundingClientRect()); };
   });
   async function feed(k, who, from) {

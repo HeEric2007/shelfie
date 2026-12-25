@@ -358,7 +358,7 @@ const syncText = () => syncError || (account.user()?.synced ? `Everything is sav
 const PULLS = ['home', 'collection', 'sets', 'profile', 'feed', 'friends', 'friend'];
 // The page may only redraw by itself when nobody is in the middle of something, such as a form with text that isn't sent yet.
 const typed = () => [...view.querySelectorAll('form input:not([type=checkbox], [type=radio], [type=file]), form textarea')].some((e) => e.value !== e.defaultValue);
-const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('#stage') && !$('#hits') && !typed() && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
+const quiet = () => !$('dialog[open]') && !$('.sorting') && !$('.flying') && !$('#stage') && !$('#hits') && !typed() && !(view.contains(document.activeElement) && document.activeElement.matches('input, textarea, select, .drop'));
 // Draws the page again where it is. The 3D figure stays, so it doesn't blink.
 function redraw() { const keep = $('.home') && $('#mascot'); render(true); holdStill(keep); }
 let pricedAt = Date.now();
